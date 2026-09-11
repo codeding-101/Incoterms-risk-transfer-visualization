@@ -5,6 +5,10 @@
 
 纯 HTML + CSS + JSON 数据 + JavaScript，无构建步骤，双击 `index.html` 即可打开。
 
+脚本用经典脚本（顶层作用域共享 `NODE_ORDER` / `TERMS`）而不是 ES module：
+`file://` 协议下浏览器会以 CORS 为由拒绝加载 module 脚本，双击打开就白屏。
+改为 HTTP 托管后 ESM 也能用，但双击可用更符合这个项目的用途。
+
 ---
 
 ## 交付方式（本次的硬规矩）

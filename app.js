@@ -1,5 +1,5 @@
 // 交互与渲染：把 data.js 的责任矩阵画到链条上，并输出说明文字
-import { NODE_ORDER, TERMS } from './data.js'
+// NODE_ORDER 与 TERMS 由 data.js 声明在顶层作用域，作为经典脚本共享（原因见 data.js 注释）
 
 const OWNER_LABEL = { seller: '卖方', buyer: '买方' }
 const MODE_LABEL = { any: '任何运输方式', sea: '仅水运' }

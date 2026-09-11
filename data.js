@@ -1,10 +1,14 @@
 // Incoterms 2020 责任矩阵数据
 //
+// 经典脚本而非 ES module：NODE_ORDER 与 TERMS 声明在顶层作用域，由后加载的
+// app.js 直接读取。这样双击 index.html（file:// 协议）也能运行——file:// 下
+// 浏览器会以 CORS 为由拒绝加载 module 脚本。
+//
 // responsibilities 用 10 位模式串生成，顺序与 NODE_ORDER 一致：
 // S = 该节点的费用/操作由卖方承担，B = 由买方承担。
 // 模式串可直接与 PLAN.md 里的责任矩阵表逐字对照。
 
-export const NODE_ORDER = [
+const NODE_ORDER = [
   'seller-factory',    // 1 卖方工厂
   'loading',           // 2 装货
   'export-clearance',  // 3 出口清关
@@ -22,7 +26,7 @@ const split = (pattern) =>
     NODE_ORDER.map((node, index) => [node, pattern[index] === 'S' ? 'seller' : 'buyer']),
   )
 
-export const TERMS = {
+const TERMS = {
   EXW: {
     name: 'Ex Works',
     nameZh: '工厂交货',
