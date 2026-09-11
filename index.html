@@ -10,7 +10,7 @@
 
   <header class="page-header">
     <h1 class="page-title">Incoterms 2020 风险与费用可视化</h1>
-    <p class="page-subtitle">选择贸易术语，查看买卖双方的责任划分与风险转移点</p>
+    <p class="page-subtitle">选择贸易术语，看清「费用由谁承担」与「风险在何处转移」</p>
   </header>
 
   <main class="page-main">
@@ -32,7 +32,7 @@
         <label class="term-option" for="term-FAS" title="FAS — 船边交货 Free Alongside Ship">FAS</label>
 
         <input class="term-radio" type="radio" name="incoterm" id="term-FOB" value="FOB">
-        <label class="term-option" for="term-FOB" title="FOB — 船上交货 Free On Board">FOB</label>
+        <label class="term-option" for="term-FOB" title="FOB — 装运港船上交货 Free On Board">FOB</label>
 
         <input class="term-radio" type="radio" name="incoterm" id="term-CFR" value="CFR">
         <label class="term-option" for="term-CFR" title="CFR — 成本加运费 Cost and Freight">CFR</label>
@@ -59,14 +59,14 @@
       <ul class="legend" id="legend">
         <li class="legend-item">
           <span class="legend-swatch legend-swatch--seller" aria-hidden="true"></span>
-          <span class="legend-label">卖方责任</span>
+          <span class="legend-label">卖方承担</span>
         </li>
         <li class="legend-item">
           <span class="legend-swatch legend-swatch--buyer" aria-hidden="true"></span>
-          <span class="legend-label">买方责任</span>
+          <span class="legend-label">买方承担</span>
         </li>
         <li class="legend-item">
-          <span class="legend-marker legend-marker--risk" aria-hidden="true"></span>
+          <span class="legend-marker legend-marker--risk" aria-hidden="true">★</span>
           <span class="legend-label">风险转移点</span>
         </li>
       </ul>
@@ -81,70 +81,80 @@
           <span class="chain-node__index">1</span>
           <span class="chain-node__label">卖方工厂</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-loading" data-node="loading">
           <span class="chain-node__index">2</span>
           <span class="chain-node__label">装货</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-export-clearance" data-node="export-clearance">
           <span class="chain-node__index">3</span>
           <span class="chain-node__label">出口清关</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-carrier" data-node="carrier">
           <span class="chain-node__index">4</span>
           <span class="chain-node__label">承运人</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-on-board" data-node="on-board">
           <span class="chain-node__index">5</span>
           <span class="chain-node__label">装船</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-main-carriage" data-node="main-carriage">
           <span class="chain-node__index">6</span>
           <span class="chain-node__label">国际运输</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-destination-port" data-node="destination-port">
           <span class="chain-node__index">7</span>
           <span class="chain-node__label">目的港</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-import-clearance" data-node="import-clearance">
           <span class="chain-node__index">8</span>
           <span class="chain-node__label">进口清关</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-duties" data-node="duties">
           <span class="chain-node__index">9</span>
           <span class="chain-node__label">缴税</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
 
         <li class="chain-node" id="node-destination" data-node="destination">
           <span class="chain-node__index">10</span>
           <span class="chain-node__label">目的地</span>
           <span class="chain-node__owner" data-owner></span>
-          <span class="chain-node__risk" data-risk hidden>风险转移点</span>
+          <span class="chain-node__tag" data-tag hidden></span>
+          <span class="chain-node__risk" data-risk hidden><span class="chain-node__risk-icon" aria-hidden="true">★</span>风险在此转移</span>
         </li>
       </ol>
     </section>
@@ -152,7 +162,7 @@
     <!-- 下部：说明文字区域（由 app.js 注入） -->
     <section class="notes" aria-labelledby="notes-title">
       <h2 class="section-title" id="notes-title">费用与风险说明</h2>
-      <div class="notes__body" id="notes-body"></div>
+      <div class="notes__body" id="notes-body" aria-live="polite"></div>
     </section>
 
   </main>

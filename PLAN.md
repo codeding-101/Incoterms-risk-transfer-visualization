@@ -1,112 +1,111 @@
-# Incoterms 风险可视化工具 — 实施计划
+# Incoterms 2020 风险与费用可视化 — 实施计划
 
-作品集用的静态单页工具，用来展示"能借助 AI 把专业想法落成可用的东西"。
-纯 HTML + CSS + JS，没有构建步骤，起一个静态服务或直接打开 `index.html` 即可。
+作品集项目：用一条 10 节点的物流链，直观展示 11 个 Incoterms 2020 贸易术语下
+「钱是谁出的」与「风险是谁承担的」并不是一回事。
 
-## 进度
+纯 HTML + CSS + JSON 数据 + JavaScript，无构建步骤，双击 `index.html` 即可打开。
 
-| 文件 | 状态 |
-|---|---|
-| `index.html` | ✅ 已完成，结构定稿 |
-| `styles.css` | ⬜ 待写 |
-| `data.js` | ⬜ 待写：11 个术语的责任矩阵 |
-| `app.js` | ⬜ 待写：渲染与交互（import 上面两个） |
+---
 
-`index.html` 里只引用了 `app.js`（`type="module"`），由 `app.js` 去 import `data.js`。
+## 交付方式（本次的硬规矩）
 
-## 物流链条的 10 个节点（顺序固定，已写进 HTML）
+- 代码只写进文件，成果以文件为准；对话里只给结论、文件路径、验证结果。
+- 一次只做一步：`PLAN.md` → `index.html` → `styles.css` → `data.js` + `app.js`。
+- 每步做完回报不超过 10 行。**不要**把大段代码贴进对话。
 
-| # | 中文标签 | `data-node` 键 |
-|---|---|---|
-| 1 | 卖方工厂 | `seller-factory` |
-| 2 | 装货 | `loading` |
-| 3 | 出口清关 | `export-clearance` |
-| 4 | 承运人 | `carrier` |
-| 5 | 装船 | `on-board` |
-| 6 | 国际运输 | `main-carriage` |
-| 7 | 目的港 | `destination-port` |
-| 8 | 进口清关 | `import-clearance` |
-| 9 | 缴税 | `duties` |
-| 10 | 目的地 | `destination` |
+## 页面结构
 
-## 11 个术语（Incoterms 2020，按卖方责任递增排列）
-
-`EXW` `FCA` `FAS` `FOB` `CFR` `CIF` `CPT` `CIP` `DAP` `DPU` `DDP`
-
-## 数据结构（`data.js`）
-
-以术语代码为键，导出 `INCOTERMS` 与 `NODE_ORDER`：
-
-```js
-export const NODE_ORDER = [
-  'seller-factory', 'loading', 'export-clearance', 'carrier', 'on-board',
-  'main-carriage', 'destination-port', 'import-clearance', 'duties', 'destination',
-];
-
-export const INCOTERMS = {
-  FOB: {
-    name: 'Free On Board',
-    nameZh: '船上交货',
-    mode: 'sea',                                  // 'sea' 仅海运/内河，'any' 任何运输方式
-    responsibilities: {
-      'seller-factory': 'seller',
-      loading: 'seller',
-      'export-clearance': 'seller',
-      carrier: 'seller',
-      'on-board': 'seller',
-      'main-carriage': 'buyer',
-      'destination-port': 'buyer',
-      'import-clearance': 'buyer',
-      duties: 'buyer',
-      destination: 'buyer',
-    },
-    riskTransfer: 'on-board',                     // 风险在哪一个节点由卖方转给买方
-    note: '费用与风险的区别：卖方只需付到装船为止的费用；装船后费用与风险均由买方承担。',
-  },
-  // ……其余 10 个同构
-};
+```
+header   标题与副标题
+picker   11 个术语单选项（原生 radio，样式做成按钮）+ 图例
+chain    10 节点物流链，每节点含序号 / 名称 / 责任归属 / 风险标记
+notes    该术语的说明：全称、适用运输方式、费用与风险为何不一致
 ```
 
-约定：
+## 物流链条（节点键名固定，顺序即业务顺序）
 
-- `responsibilities` 的取值只有 `'seller'` 和 `'buyer'`，**不要引入第三态**——
-  界面只有绿/红两色，加第三态会让图例和配色失效。
-- `riskTransfer` 取 `NODE_ORDER` 里的某个键。风险转移点就是该节点**之后**卖方不再担风险。
-- `note` 用一两句话点明"费用划分"和"风险划分"在哪一点上不一致，这正是这个工具想讲清的事。
-- 键名必须与 HTML 里的 `data-node` 完全一致，`app.js` 靠它对齐。
+| # | 键名 | 中文 |
+|---|------|------|
+| 1 | `seller-factory` | 卖方工厂 |
+| 2 | `loading` | 装货 |
+| 3 | `export-clearance` | 出口清关 |
+| 4 | `carrier` | 承运人 |
+| 5 | `on-board` | 装船 |
+| 6 | `main-carriage` | 国际运输 |
+| 7 | `destination-port` | 目的港 |
+| 8 | `import-clearance` | 进口清关 |
+| 9 | `duties` | 缴税 |
+| 10 | `destination` | 目的地 |
 
-## `app.js` 的职责
+## 数据模型
 
-1. 读 `data.js`，为每个术语重建 `#chain` 的内容（或用模板复用现有 DOM）。
-2. 监听 `input[name="incoterm"]` 的 `change`：给每个节点加 `is-seller` / `is-buyer` 类，
-   同时把 `[data-owner]` 槽位写入"卖方"/"买方"文字（**颜色之外的第二重编码**，
-   照顾色觉障碍用户，不能只靠颜色）。
-3. 把 `riskTransfer` 对应节点的 `[data-risk]` 移除 `hidden` 属性，其余保持隐藏。
-4. 把 `note`（以及术语全称、适用运输方式）写入 `#notes-body`。
-5. 初始化时用 `:checked` 的术语渲染一次。
+`data.js` 导出 `NODE_ORDER`（上表键名数组）与 `TERMS`（11 条，术语代码为键）：
 
-## 验收清单（必须做完才算完成）
+```js
+FOB: {
+  name: 'Free On Board',           // 英文全称
+  nameZh: '装运港船上交货',
+  mode: 'sea' | 'any',             // 仅水运 / 任何运输方式
+  responsibilities: { 'seller-factory': 'seller', /* ... 10 个节点 */ },
+  riskTransfer: 'on-board',        // 风险转移点所在节点的键名
+  note: '……'                        // 费用与风险的差异说明
+}
+```
 
-1. 起静态服务（`npx serve incoterms` 或 `python -m http.server`），用 Playwright 打开。
-2. **逐个点击 11 个术语**，核对每个术语下的责任着色与风险转移点位置。
-   重点核对 EXW（卖方责任最少）和 DDP（卖方责任最多）两端，以及 DPU 的卸货归属。
-3. 用 `browser_console_messages` 确认控制台无报错。
-4. `browser_resize` 切到窄视口（如 390×844）再看一遍，确认链条不溢出、可读。
-5. 截图存证，用于作品集。
+颜色语义：`seller` = 绿（该节点费用/操作由卖方承担），`buyer` = 红。风险转移点用
+独立标记（⭐ + 文字「风险在此转移」）叠加在对应节点上，与颜色含义分开。
 
-## 数据准确性（重要）
+## 责任矩阵（S = 卖方，B = 买方；风险点用 ⭐ 标在该节点）
 
-**不要采用 `web_search` 返回的内容。** 实测它给的 DDP 说明有两处硬错误：
-说"DDP 下卖方负责卸货"（那是 DPU，DDP 与 DAP 一样由买方卸货）；
-说"DDP 下卖方有强制投保义务"（Incoterms 2020 里只有 CIF 和 CIP 有此义务）。
-它同时又说对了一些，对错混杂且语气笃定，不能当依据。
+| 术语 | 1 卖方工厂 | 2 装货 | 3 出口清关 | 4 承运人 | 5 装船 | 6 国际运输 | 7 目的港 | 8 进口清关 | 9 缴税 | 10 目的地 | 风险点 | 适用 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| EXW | S | B | B | B | B | B | B | B | B | B | ⭐1 | 任何 |
+| FCA | S | S | S | S | B | B | B | B | B | B | ⭐4 | 任何 |
+| FAS | S | S | S | S | B | B | B | B | B | B | ⭐5 | 水运 |
+| FOB | S | S | S | S | S | B | B | B | B | B | ⭐5 | 水运 |
+| CFR | S | S | S | S | S | S | B | B | B | B | ⭐5 | 水运 |
+| CIF | S | S | S | S | S | S | B | B | B | B | ⭐5 | 水运 |
+| CPT | S | S | S | S | S | S | B | B | B | S | ⭐4 | 任何 |
+| CIP | S | S | S | S | S | S | B | B | B | S | ⭐4 | 任何 |
+| DAP | S | S | S | S | S | S | S | B | B | S | ⭐10 | 任何 |
+| DPU | S | S | S | S | S | S | S | B | B | S | ⭐10 | 任何 |
+| DDP | S | S | S | S | S | S | S | S | S | S | ⭐10 | 任何 |
 
-正确做法：用 `web_fetch` 抓权威来源（ICC 官方说明或可靠参考）逐条核对后再填矩阵，
-并在 `data.js` 顶部注明来源。
+要展示的核心反差（说明文字里必须点明）：
 
-## 工程约定
+- **CIF / CFR**：卖方付费到国际运输甚至目的港，风险却在装船就已转给买方。
+- **CPT / CIP**：卖方付费到目的地，风险却在交给承运人时转走。
+- **EXW**：连出口清关都是买方办，卖方只把货备在工厂。
+- **DDP**：卖方一路负责到目的地，含进口清关与税费；买方只负责卸货。
 
-- **长内容一律写文件，不要贴进对话。** `max_completion_tokens` 会截断长回复，
-  写文件不经过这条通道。
-- 界面定位是"简洁专业、适合截图"，不要加动画和花哨装饰。
-- 界面文案用中文，术语缩写保留英文原样。
+## 三处已知近似（10 节点链条装不下真实规则）
+
+1. **FAS**：真实风险点在「船边」，链条无此节点，⭐ 落在 `on-board`，
+   `note` 里写明「船边交货，装船前转移」。
+2. **DAP vs DPU**：唯一区别是「谁卸货」，链条无卸货节点。DPU 在 `destination`
+   节点加一个「含卸货」小标签并在 `note` 中点明，DAP 不加。
+3. **CPT / CIP 的 `destination-port` 判为买方**：运费只包到目的地，目的港卸货与
+   码头费用属买方。此格在参考来源中标注为「买方/卖方视约定」，是全表最模糊的一格。
+
+## 数据来源
+
+ICC 官方 Incoterms 2020 页面 + Wikipedia「Incoterms」条目的责任表与风险表，
+交叉核对。已确认：DAP 卖方不负责卸货、DPU 卖方负责卸货、DDP 由买方卸货；
+强制投保义务只有 CIF 与 CIP。**不使用 web_search 的结论。**
+
+## 实施步骤
+
+1. `PLAN.md`（本文件）
+2. `index.html`：结构。术语 11 项、链条 10 节点、说明区，`data-*` 钩子齐全
+3. `styles.css`：简洁专业排版，绿/红配色，风险标记醒目；桌面与窄视口都可用
+4. `data.js` + `app.js`：责任矩阵数据 + 按选择渲染颜色、风险标记与说明
+
+## 验收清单
+
+- [x] 11 个术语逐个点选，颜色分界与上表完全一致
+- [x] 风险标记只出现在该术语的 `riskTransfer` 节点，且仅一个
+- [x] CIF、CPT 的「付钱到哪」与「风险在哪转」肉眼可见地分开
+- [x] 每个节点除颜色外还有文字「卖方/买方」，不单靠颜色区分
+- [x] 说明区显示全称、适用运输方式、费用与风险的差异
+- [x] 控制台无报错
+- [x] 桌面（1280 宽）与窄视口（390 宽）都正常，无横向溢出

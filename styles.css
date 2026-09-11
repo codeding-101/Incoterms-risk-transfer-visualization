@@ -1,0 +1,441 @@
+/* Incoterms 2020 风险与费用可视化 — 样式
+   颜色语义：绿 = 卖方承担，红 = 买方承担，琥珀 = 风险转移点（与责任色相互独立） */
+
+:root {
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --page: #f8fafc;
+  --card: #ffffff;
+
+  --seller: #15803d;
+  --seller-line: #16a34a;
+  --seller-soft: #f0fdf4;
+  --seller-chip: #dcfce7;
+
+  --buyer: #b91c1c;
+  --buyer-line: #dc2626;
+  --buyer-soft: #fef2f2;
+  --buyer-chip: #fee2e2;
+
+  --risk: #92400e;
+  --risk-line: #f59e0b;
+  --risk-soft: #fffbeb;
+  --risk-chip: #fef3c7;
+
+  --radius: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding: 40px 20px 64px;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Segoe UI", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 页头 ---------- */
+
+.page-header {
+  max-width: 880px;
+  margin: 0 auto 28px;
+}
+
+.page-title {
+  margin: 0 0 6px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.page-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.page-main {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.section-title {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- 术语选择 ---------- */
+
+.term-picker {
+  margin-bottom: 32px;
+}
+
+.term-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.term-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.term-option {
+  display: inline-block;
+  padding: 8px 15px;
+  border: 1px solid #d8dee9;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.term-option:hover {
+  border-color: #94a3b8;
+  color: var(--ink);
+}
+
+.term-radio:checked + .term-option {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+.term-radio:focus-visible + .term-option {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+/* ---------- 图例 ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.legend-swatch--seller {
+  background: var(--seller-chip);
+  border: 1px solid var(--seller-line);
+}
+
+.legend-swatch--buyer {
+  background: var(--buyer-chip);
+  border: 1px solid var(--buyer-line);
+}
+
+.legend-marker--risk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--risk-chip);
+  border: 1px dashed var(--risk-line);
+  color: var(--risk);
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ---------- 物流链条 ---------- */
+
+.chain-section {
+  margin-bottom: 32px;
+}
+
+.chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #cbd5e1;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.chain-node:last-child {
+  margin-bottom: 0;
+}
+
+/* 节点之间的连接线，对齐在序号圆点正下方成为一条流程轨道 */
+.chain-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 32px;
+  bottom: -12px;
+  width: 2px;
+  height: 12px;
+  background: #cbd5e1;
+}
+
+.chain-node__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chain-node__label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chain-node__owner {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chain-node__tag {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.chain-node__risk {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px dashed var(--risk-line);
+  border-radius: 6px;
+  background: var(--risk-soft);
+  color: var(--risk);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.chain-node__risk-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* 责任归属配色 */
+.chain-node.is-seller {
+  border-left-color: var(--seller-line);
+  background: linear-gradient(90deg, var(--seller-soft), var(--card) 42%);
+}
+
+.chain-node.is-seller .chain-node__owner {
+  background: var(--seller-chip);
+  color: var(--seller);
+}
+
+.chain-node.is-buyer {
+  border-left-color: var(--buyer-line);
+  background: linear-gradient(90deg, var(--buyer-soft), var(--card) 42%);
+}
+
+.chain-node.is-buyer .chain-node__owner {
+  background: var(--buyer-chip);
+  color: var(--buyer);
+}
+
+/* ---------- 说明区 ---------- */
+
+.notes__body {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #1e293b;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.notes__title {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.notes__full {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.notes__mode {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f8fafc;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.notes__mode + .notes__mode {
+  margin-left: 6px;
+}
+
+.notes__text {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+}
+
+.notes__text:last-child {
+  margin-bottom: 0;
+}
+
+.notes__contrast {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: var(--risk-soft);
+  border: 1px dashed var(--risk-line);
+  color: #78350f;
+  font-size: 14px;
+}
+
+.notes__contrast strong {
+  color: #92400e;
+}
+
+/* ---------- 窄视口 ---------- */
+
+@media (max-width: 600px) {
+  body {
+    padding: 24px 14px 48px;
+    font-size: 14px;
+  }
+
+  .page-title {
+    font-size: 21px;
+  }
+
+  .term-group {
+    gap: 6px;
+  }
+
+  .term-option {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .legend {
+    gap: 12px;
+  }
+
+  .chain-node {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 11px 12px;
+  }
+
+  .chain-node:not(:last-child)::after {
+    left: 28px;
+  }
+
+  .chain-node__tag {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .chain-node__risk {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+
+  .chain-node__owner {
+    padding: 2px 9px;
+    font-size: 12px;
+  }
+
+  .notes__body {
+    padding: 15px 16px;
+  }
+}
