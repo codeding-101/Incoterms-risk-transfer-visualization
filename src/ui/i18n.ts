@@ -35,6 +35,10 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     fx: '汇率暗扣',
     incoterm: '术语越界',
     benchmark: '市场基准',
+    weight_volume: '泡重/计费方',
+    prior_duplicate: '跨月重请款',
+    lcl_trap: '拼箱高收陷阱',
+    junk_fee: '隐形杂费/兜底项',
   },
   en: {
     arithmetic: 'Arithmetic',
@@ -44,6 +48,10 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     fx: 'FX Markup',
     incoterm: 'Incoterm',
     benchmark: 'Benchmark',
+    weight_volume: 'Chg. Wt/Vol',
+    prior_duplicate: 'Prior Duplicate',
+    lcl_trap: 'LCL Dest Trap',
+    junk_fee: 'Junk / Vague Fee',
   },
 }
 

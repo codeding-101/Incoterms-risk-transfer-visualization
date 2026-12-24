@@ -1,17 +1,19 @@
 import {
+  ArrowLeftRight,
   BookmarkCheck,
   Check,
   Clock,
   Database,
   FileOutput,
   Languages,
+  Layers,
   Scale,
   Settings2,
   ShieldCheck,
 } from 'lucide-react'
 import { UI_TEXT, type Locale } from '../i18n'
 
-export type WorkspaceView = 'audit' | 'dd' | 'ledger'
+export type WorkspaceView = 'audit' | 'soa' | 'compare' | 'dd' | 'ledger'
 
 interface TopBarProps {
   locale: Locale
@@ -54,16 +56,16 @@ export function TopBar({
                 {t.appName}
               </span>
               <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
-                v1.0
+                v1.4
               </span>
             </div>
-            <p className="hidden text-[11px] text-slate-500 sm:block">{t.appTagline}</p>
+            <p className="hidden text-[11px] text-slate-500 2xl:block">{t.appTagline}</p>
           </div>
         </div>
 
-        {/* 3-Module Workspace Switcher */}
+        {/* 5-Module Workspace Switcher */}
         <nav
-          className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
+          className="flex flex-wrap items-center gap-0.5 rounded-lg bg-slate-100 p-1"
           aria-label="Workspace modules"
         >
           <button
@@ -75,7 +77,31 @@ export function TopBar({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {t.tabAudit}
+            {locale === 'zh' ? '单票审计' : 'Single Bill'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchView('soa')}
+            className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+              activeView === 'soa'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 text-teal-600" />
+            {locale === 'zh' ? '月结 SOA' : 'SOA Batch'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchView('compare')}
+            className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+              activeView === 'compare'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5 text-teal-600" />
+            {locale === 'zh' ? '报价 PK' : 'Quote PK'}
           </button>
           <button
             type="button"
@@ -87,7 +113,7 @@ export function TopBar({
             }`}
           >
             <Clock className="h-3.5 w-3.5 text-teal-600" />
-            {t.tabDD}
+            {locale === 'zh' ? 'D&D 核查' : 'D&D'}
           </button>
           <button
             type="button"
@@ -99,7 +125,7 @@ export function TopBar({
             }`}
           >
             <Database className="h-3.5 w-3.5 text-teal-600" />
-            {locale === 'zh' ? '历史台账' : 'Ledger'}
+            {locale === 'zh' ? '台账' : 'Ledger'}
             {ledgerCount > 0 && (
               <span className="num-tabular rounded-full bg-teal-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
                 {ledgerCount}

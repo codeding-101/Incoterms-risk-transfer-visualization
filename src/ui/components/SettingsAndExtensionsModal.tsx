@@ -1,11 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Cpu,
   Download,
+  HardDriveDownload,
   ImagePlus,
   Layers,
+  Link2,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -27,6 +30,12 @@ import {
   type AiExtractorSettings,
   type AiProviderPreset,
 } from '@/storage/aiSettings'
+import { encodeRuleShareHash } from '@/storage/shareLink'
+import {
+  buildWorkspaceBackup,
+  restoreWorkspaceBackup,
+  type WorkspaceRestoreSummary,
+} from '@/storage/workspaceBackup'
 import { extractChargesWithAi } from '@/importers/aiExtractor'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import type { ParsedChargeDraft } from '@/importers/textParser'
@@ -40,6 +49,7 @@ interface SettingsAndExtensionsModalProps {
   shipment: ShipmentContext
   onApplyRuleOverride: (kind: RulePackKind, data: RulesPack[RulePackKind]) => void
   onResetRuleOverride: (kind?: RulePackKind) => void
+  onRestoreWorkspace?: (summary: WorkspaceRestoreSummary) => void
   onApplyAiDrafts: (drafts: ParsedChargeDraft[], mode: 'replace' | 'append') => void
   onClose: () => void
 }
@@ -94,6 +104,7 @@ export function SettingsAndExtensionsModal({
   shipment,
   onApplyRuleOverride,
   onResetRuleOverride,
+  onRestoreWorkspace,
   onApplyAiDrafts,
   onClose,
 }: SettingsAndExtensionsModalProps) {
@@ -101,12 +112,20 @@ export function SettingsAndExtensionsModal({
 
   // Rule Pack Manager state
   const ruleFileRef = useRef<HTMLInputElement>(null)
+  const backupFileRef = useRef<HTMLInputElement>(null)
   const [uploadKind, setUploadKind] = useState<RulePackKind>('portBenchmarks')
   const [ruleStatus, setRuleStatus] = useState<{
     type: 'ok' | 'err'
     title: string
     issues?: RuleValidationIssue[]
   } | null>(null)
+
+  // Team Share Link & Workspace Backup state
+  const [teamNote, setTeamNote] = useState('')
+  const [shareFallbackKind, setShareFallbackKind] = useState<RulePackKind>('portBenchmarks')
+  const [generatedShareUrl, setGeneratedShareUrl] = useState<string | null>(null)
+  const [shareCopied, setShareCopied] = useState(false)
+  const [backupStatus, setBackupStatus] = useState<string | null>(null)
 
   // AI Extractor state
   const [aiSettings, setAiSettings] = useState<AiExtractorSettings>(() => loadAiSettings())
@@ -244,6 +263,61 @@ export function SettingsAndExtensionsModal({
 
   const overrideCount = Object.keys(customOverrides).length
 
+  const handleGenerateShareLink = async () => {
+    const payloadToShare: Partial<RulesPack> =
+      overrideCount > 0
+        ? customOverrides
+        : { [shareFallbackKind]: activeRulesPack[shareFallbackKind] }
+
+    const hash = await encodeRuleShareHash(payloadToShare, teamNote)
+    const baseUrl = `${window.location.origin}${window.location.pathname}`
+    const fullUrl = `${baseUrl}${hash}`
+    setGeneratedShareUrl(fullUrl)
+    try {
+      await navigator.clipboard.writeText(fullUrl)
+      setShareCopied(true)
+      setTimeout(() => setShareCopied(false), 2000)
+    } catch {
+      // ignore clipboard permission blocks; user can still copy from input
+    }
+  }
+
+  const handleExportFullBackup = async () => {
+    const snapshot = await buildWorkspaceBackup(customOverrides)
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    })
+    triggerLocalDownload(
+      blob,
+      `freightlint-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    )
+    setBackupStatus(
+      locale === 'zh'
+        ? `已导出全量备份（${snapshot.ledgerRecords.length} 条台账 + ${snapshot.mappingPresets.length} 套映射模板 + ${snapshot.contractRateCards?.length ?? 0} 套协议价目表 + ${Object.keys(snapshot.customRuleOverrides).length} 项自定义规则）。`
+        : `Exported backup (${snapshot.ledgerRecords.length} ledger items, ${snapshot.mappingPresets.length} presets, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${Object.keys(snapshot.customRuleOverrides).length} rule overrides).`,
+    )
+  }
+
+  const handleRestoreFullBackup = async (file: File) => {
+    setBackupStatus(null)
+    try {
+      const text = await file.text()
+      const restored = await restoreWorkspaceBackup(text)
+      onRestoreWorkspace?.(restored)
+      setBackupStatus(
+        locale === 'zh'
+          ? `恢复成功：已加载 ${restored.ledgerCount} 条台账、${restored.presetCount} 套列映射模板、${restored.rateCardCount} 套协议价目表与 ${restored.ruleOverrideKinds.length} 项规则包。`
+          : `Restored ${restored.ledgerCount} ledger records, ${restored.presetCount} presets, ${restored.rateCardCount} rate cards, and ${restored.ruleOverrideKinds.length} rule pack(s).`,
+      )
+    } catch (err) {
+      setBackupStatus(
+        locale === 'zh'
+          ? `备份恢复失败：${err instanceof Error ? err.message : '无效备份文件'}`
+          : `Backup restore failed: ${err instanceof Error ? err.message : 'Invalid snapshot'}`,
+      )
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-5 backdrop-blur-xs"
@@ -257,8 +331,8 @@ export function SettingsAndExtensionsModal({
           <div>
             <h2 id="extensions-modal-title" className="text-base font-bold text-slate-900">
               {locale === 'zh'
-                ? '规则包热加载与可选扩展插件 (Phase 6)'
-                : 'Rule Packs & Optional Local Extensions'}
+                ? '规则包热加载、团队零服务器分享与可选扩展'
+                : 'Rule Packs, Zero-Server Team Share & Extensions'}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               {locale === 'zh'
@@ -451,6 +525,152 @@ export function SettingsAndExtensionsModal({
                   </button>
                 </div>
               )}
+
+              {/* Zero-Server Team Rule Share & Full Local Workspace Backup */}
+              <div className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 md:grid-cols-2">
+                {/* Team Share via URL #Hash */}
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
+                      <Link2 className="h-4 w-4 text-indigo-600" />
+                      {locale === 'zh' ? '零服务器团队规则分享链接' : 'Zero-Server Team Share Link'}
+                    </h3>
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      URL #Hash · Gzip
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    {locale === 'zh'
+                      ? '将公司协议价/港口基准压缩编码进 URL #Hash（永不经服务器上传），微信/飞书发给财务或采购，对方点开校验后即可同步。'
+                      : 'Gzip-encodes your team rule pack into a local URL #hash (never sent to any server). Teammates validate & import in 1 click.'}
+                  </p>
+
+                  <div className="mt-2.5 space-y-2">
+                    <input
+                      type="text"
+                      value={teamNote}
+                      onChange={(e) => setTeamNote(e.target.value)}
+                      placeholder={
+                        locale === 'zh'
+                          ? '可选备注（如：2026 美西美森合约价与华东港口基准）'
+                          : 'Optional note (e.g. 2026 APAC Port Benchmarks)'
+                      }
+                      className="w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                    />
+
+                    {overrideCount === 0 && (
+                      <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                        <span className="shrink-0">
+                          {locale === 'zh' ? '选择分享规则包：' : 'Pack to share:'}
+                        </span>
+                        <select
+                          value={shareFallbackKind}
+                          onChange={(e) => setShareFallbackKind(e.target.value as RulePackKind)}
+                          className="flex-1 rounded-md border border-indigo-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                        >
+                          {RULE_PACK_META.map((m) => (
+                            <option key={m.kind} value={m.kind}>
+                              {locale === 'zh' ? m.titleZh : m.titleEn}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void handleGenerateShareLink()}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      {shareCopied ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Link2 className="h-3.5 w-3.5" />
+                      )}
+                      {shareCopied
+                        ? locale === 'zh'
+                          ? '已生成并复制分享链接！'
+                          : 'Share Link Copied!'
+                        : overrideCount > 0
+                          ? locale === 'zh'
+                            ? `生成当前 ${overrideCount} 项自定义规则分享链接`
+                            : `Generate Share Link (${overrideCount} custom pack(s))`
+                          : locale === 'zh'
+                            ? '生成并复制团队规则分享链接'
+                            : 'Generate & Copy Team Share Link'}
+                    </button>
+
+                    {generatedShareUrl && (
+                      <div className="space-y-1">
+                        <input
+                          type="text"
+                          readOnly
+                          value={generatedShareUrl}
+                          onFocus={(e) => e.target.select()}
+                          className="w-full rounded border border-indigo-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-600"
+                        />
+                        <p className="text-[10px] text-indigo-700">
+                          {locale === 'zh'
+                            ? `链接体积约 ${(generatedShareUrl.length / 1024).toFixed(1)} KB · 仅存浏览器地址栏 Hash，零服务器经手。`
+                            : `Link size ~${(generatedShareUrl.length / 1024).toFixed(1)} KB · Fragment-only (never sent to HTTP servers).`}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Full Local Workspace Snapshot Backup & Restore */}
+                <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <HardDriveDownload className="h-4 w-4 text-teal-600" />
+                      {locale === 'zh'
+                        ? '本地全量工作区备份 / 换机迁移'
+                        : 'Full Local Workspace Backup / Migration'}
+                    </h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      {locale === 'zh'
+                        ? '一键打包导出所有 IndexedDB 历史审计台账、货代列映射模板与自定义规则包为单个 JSON 快照，换电脑或清缓存时可无损还原。'
+                        : 'Export all IndexedDB audit ledger records, saved column mapping presets, and custom rule overrides into one portable JSON file.'}
+                    </p>
+                    {backupStatus && (
+                      <p className="mt-2 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-medium text-teal-900">
+                        {backupStatus}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <input
+                      ref={backupFileRef}
+                      type="file"
+                      accept=".json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) void handleRestoreFullBackup(f)
+                        e.target.value = ''
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleExportFullBackup()}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    >
+                      <Download className="h-3.5 w-3.5 text-teal-600" />
+                      {locale === 'zh' ? '导出全量备份' : 'Export Full Backup'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => backupFileRef.current?.click()}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      {locale === 'zh' ? '从备份恢复' : 'Restore Backup'}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </>
           )}
 

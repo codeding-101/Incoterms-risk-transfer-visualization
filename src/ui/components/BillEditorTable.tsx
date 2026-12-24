@@ -1,15 +1,19 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
+  BookmarkPlus,
+  Check,
   CheckCircle2,
   ClipboardPaste,
   FileSpreadsheet,
   Info,
   Plus,
+  ScrollText,
   Trash2,
 } from 'lucide-react'
 import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode } from '@/rules'
+import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type {
   AuditReport,
   BillLineItem,
@@ -47,6 +51,8 @@ interface BillEditorTableProps {
   onChangeQuoteItems: (items: QuoteBaselineItem[]) => void
   onOpenPasteModal: (target: 'bill' | 'quote') => void
   onOpenFileModal: (target: 'bill' | 'quote') => void
+  contractRateCards?: ContractRateCard[]
+  onSaveAsRateCard?: (name: string, items: QuoteBaselineItem[]) => void
 }
 
 function getWorstSeverity(summary?: LineAuditSummary): 'error' | 'warning' | 'advisory' | 'clean' {
@@ -70,9 +76,12 @@ export function BillEditorTable({
   onChangeQuoteItems,
   onOpenPasteModal,
   onOpenFileModal,
+  contractRateCards = [],
+  onSaveAsRateCard,
 }: BillEditorTableProps) {
   const t = UI_TEXT[locale]
   const normalizer = useMemo(() => new ChargeNormalizer(DEFAULT_RULES_PACK.taxonomy), [])
+  const [savedCardNotice, setSavedCardNotice] = useState(false)
 
   const summaryByLineId = useMemo(
     () => new Map(report.lineSummaries.map((s) => [s.lineItemId, s])),
@@ -191,6 +200,65 @@ export function BillEditorTable({
           </button>
         </div>
       </div>
+
+      {/* Contract Rate Card Quick Bar (visible on Pre-Booking Quote tab) */}
+      {activeTab === 'quote' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/50 px-4 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 font-semibold text-indigo-900">
+              <ScrollText className="h-3.5 w-3.5 text-indigo-600" />
+              {locale === 'zh' ? '套用长期协议价目表：' : 'Apply Contract Rate Card:'}
+            </span>
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const picked = contractRateCards.find((c) => c.id === e.target.value)
+                if (picked) {
+                  onChangeQuoteItems(picked.items.map((item) => ({ ...item })))
+                }
+                e.target.value = ''
+              }}
+              className="rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
+            >
+              <option value="">
+                {locale === 'zh'
+                  ? `选择已存协议 (${contractRateCards.length} 套)...`
+                  : `Choose saved card (${contractRateCards.length})...`}
+              </option>
+              {contractRateCards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.transportMode} · {c.items.length}项)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {onSaveAsRateCard && quoteItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const label = `${shipment.forwarderName || 'Forwarder'} · ${shipment.originPortCode || 'ANY'} ${shipment.transportMode === 'FCL' ? (shipment.containerSize ?? '40HQ') : shipment.transportMode}`
+                onSaveAsRateCard(label, quoteItems)
+                setSavedCardNotice(true)
+                setTimeout(() => setSavedCardNotice(false), 1800)
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            >
+              {savedCardNotice ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  {locale === 'zh' ? '已存协议库' : 'Saved to Library'}
+                </>
+              ) : (
+                <>
+                  <BookmarkPlus className="h-3.5 w-3.5 text-indigo-600" />
+                  {locale === 'zh' ? '存为长期协议价目表' : 'Save as Rate Card'}
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Bill Table */}
       {activeTab === 'bill' && (

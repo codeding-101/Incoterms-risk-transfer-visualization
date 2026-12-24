@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { AlertCircle, Download, Upload } from 'lucide-react'
+import { AlertCircle, CalendarDays, Download, Layers, Upload } from 'lucide-react'
 import type { DDTariffTemplate, RulesPack } from '@/rules/types'
 import { DEFAULT_RULES_PACK } from '@/rules'
 import {
@@ -8,12 +8,15 @@ import {
   type DisputedDayEntry,
   type DisputeReasonCode,
 } from '@/domain/dd/ddCalculator'
+import type { DDContainerRowInput } from '@/domain/dd/ddBatchCalculator'
 import { buildDDInputFromTemplate } from '@/domain/dd/ddTemplates'
+import { DD_BATCH_DEMO_ROWS } from '@/demos/ddBatchDemo'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { DDKpiStrip } from './DDKpiStrip'
 import { DDConfigPanel } from './DDConfigPanel'
 import { DDTierEditor } from './DDTierEditor'
 import { DDTimelineGrid } from './DDTimelineGrid'
+import { DDBatchPanel } from './DDBatchPanel'
 import type { Locale } from '../../i18n'
 
 interface DDWorkbenchProps {
@@ -33,6 +36,13 @@ export function DDWorkbench({
 }: DDWorkbenchProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  const [workMode, setWorkMode] = useState<'single' | 'batch'>('single')
+  const [batchRows, setBatchRows] = useState<DDContainerRowInput[]>(() =>
+    DD_BATCH_DEMO_ROWS.map((r) => ({ ...r, disputedDays: r.disputedDays ? [...r.disputedDays] : [] })),
+  )
+  const [selectedBatchRowId, setSelectedBatchRowId] = useState<string | null>(
+    DD_BATCH_DEMO_ROWS[0]?.id ?? null,
+  )
 
   const calcOutcome = useMemo(() => {
     try {
@@ -121,24 +131,60 @@ export function DDWorkbench({
     tiers: [{ fromDay: 1, toDay: null, dailyRate: 175 }],
   }
 
+  const activeTemplateName = useMemo(() => {
+    const found = rulesPack.ddTariffs.templates.find((t) => t.id === activeTemplateId)
+    return found ? (locale === 'zh' ? found.portNameZh : found.portNameEn) : undefined
+  }, [rulesPack.ddTariffs.templates, activeTemplateId, locale])
+
   return (
     <div className="space-y-4">
-      {/* Workbench Header + JSON Config Import/Export */}
+      {/* Workbench Header + Mode Switch + JSON Config Import/Export */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
         <div>
           <h1 className="text-sm font-bold text-slate-900">
             {locale === 'zh'
-              ? 'D&D 滞港滞箱费逐日核查与抗辩工作台'
-              : 'Demurrage & Detention (D&D) Day-by-Day Verifier'}
+              ? 'D&D 滞港滞箱费逐日核查与多柜批量抗辩台'
+              : 'Demurrage & Detention (D&D) Day-by-Day & Multi-Container Verifier'}
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {locale === 'zh'
-              ? '基于纯 UTC 日历算术（免疫美欧夏令时差 1 天坑），支持 FMC 未放行扣减、工作日顺延、阶梯重算与逐日抗辩模拟。'
-              : 'Pure UTC calendar arithmetic (DST-immune) with FMC pre-availability, working-day skips, tiered tariffs & interactive dispute days.'}
+              ? '基于纯 UTC 日历算术（免疫夏令时差 1 天坑），支持单柜精算或直接导入船东多柜 Excel/CSV 账单逐箱核减。'
+              : 'Pure UTC calendar arithmetic (DST-immune) with single-container & multi-container carrier invoice batch auditing.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Single vs Multi-Container Mode Switch */}
+          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+            <button
+              type="button"
+              onClick={() => setWorkMode('single')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                workMode === 'single'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5 text-teal-600" />
+              {locale === 'zh' ? '单柜逐日精算' : 'Single Cntr'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkMode('batch')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                workMode === 'batch'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 text-indigo-600" />
+              {locale === 'zh' ? '多柜账单批量复核' : 'Multi-Cntr Batch'}
+              <span className="rounded-full bg-indigo-100 px-1.5 text-[10px] font-bold text-indigo-700">
+                {batchRows.length}
+              </span>
+            </button>
+          </div>
+
           <input
             ref={jsonInputRef}
             type="file"
@@ -176,7 +222,9 @@ export function DDWorkbench({
         </div>
       )}
 
-      {calcOutcome.result && <DDKpiStrip locale={locale} result={calcOutcome.result} />}
+      {workMode === 'single' && calcOutcome.result && (
+        <DDKpiStrip locale={locale} result={calcOutcome.result} />
+      )}
 
       <DDConfigPanel
         locale={locale}
@@ -199,7 +247,25 @@ export function DDWorkbench({
         onChangeDetention={(sched) => onChange({ ...input, detentionSchedule: sched }, null)}
       />
 
-      {calcOutcome.error ? (
+      {workMode === 'batch' ? (
+        <DDBatchPanel
+          locale={locale}
+          baseInput={input}
+          activeTemplateName={activeTemplateName}
+          rows={batchRows}
+          selectedRowId={selectedBatchRowId}
+          onChangeRows={setBatchRows}
+          onSelectRow={setSelectedBatchRowId}
+          onLoadDemo={() => {
+            const fresh = DD_BATCH_DEMO_ROWS.map((r) => ({
+              ...r,
+              disputedDays: r.disputedDays ? [...r.disputedDays] : [],
+            }))
+            setBatchRows(fresh)
+            setSelectedBatchRowId(fresh[0]?.id ?? null)
+          }}
+        />
+      ) : calcOutcome.error ? (
         <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-xs font-medium text-rose-800">
           <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
           <span>

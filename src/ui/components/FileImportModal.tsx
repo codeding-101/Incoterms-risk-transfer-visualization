@@ -41,7 +41,7 @@ import type { Locale } from '../i18n'
 
 interface FileImportModalProps {
   locale: Locale
-  target: 'bill' | 'quote'
+  target: 'bill' | 'quote' | 'soa'
   shipment: ShipmentContext
   onApply: (
     billItems: BillLineItem[],
@@ -53,6 +53,7 @@ interface FileImportModalProps {
 
 const COLUMN_ROLES: ColumnRole[] = [
   'ignore',
+  'blNo',
   'rawName',
   'currency',
   'unitPrice',
@@ -67,6 +68,7 @@ const COLUMN_ROLES: ColumnRole[] = [
 const ROLE_LABELS: Record<Locale, Record<ColumnRole, string>> = {
   zh: {
     ignore: '忽略此列',
+    blNo: '提单号 / 单号 (月结SOA)',
     rawName: '费用项目 (必填)',
     currency: '币种',
     unitPrice: '单价',
@@ -79,6 +81,7 @@ const ROLE_LABELS: Record<Locale, Record<ColumnRole, string>> = {
   },
   en: {
     ignore: 'Ignore',
+    blNo: 'B/L / Ref No. (SOA)',
     rawName: 'Charge Name *',
     currency: 'Currency',
     unitPrice: 'Unit Price',
@@ -269,8 +272,8 @@ export function FileImportModal({
             <div>
               <h2 id="file-import-title" className="text-base font-bold text-slate-900">
                 {locale === 'zh'
-                  ? `本地导入 ${target === 'bill' ? '货代账单' : '事前报价'}（Excel / CSV / PDF）`
-                  : `Local Import ${target === 'bill' ? 'Invoice' : 'Quote'} (Excel / CSV / PDF)`}
+                  ? `本地导入 ${target === 'soa' ? '月结对账单 (SOA)' : target === 'bill' ? '货代账单' : '事前报价'}（Excel / CSV / PDF）`
+                  : `Local Import ${target === 'soa' ? 'Monthly SOA' : target === 'bill' ? 'Invoice' : 'Quote'} (Excel / CSV / PDF)`}
               </h2>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-700">
                 <ShieldCheck className="h-3.5 w-3.5" />

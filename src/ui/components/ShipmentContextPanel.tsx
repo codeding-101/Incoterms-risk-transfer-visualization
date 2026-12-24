@@ -10,6 +10,7 @@ import {
   type TransportMode,
 } from '@/rules'
 import type { ShipmentContext } from '@/domain/audit/types'
+import { computeChargeableMetrics } from '@/domain/audit/rules/chargeableWeightRule'
 import { fetchPublicBenchmarkFxRates } from '@/importers/fxFetcher'
 import { UI_TEXT, type Locale } from '../i18n'
 
@@ -36,6 +37,7 @@ export function ShipmentContextPanel({
   const [fxNote, setFxNote] = useState<string | null>(null)
   const t = UI_TEXT[locale]
   const ports = Object.entries(rulesPack.portBenchmarks.ports)
+  const cwMetrics = computeChargeableMetrics(shipment)
 
   const update = <K extends keyof ShipmentContext>(key: K, value: ShipmentContext[K]) => {
     onChange({ ...shipment, [key]: value })
@@ -293,6 +295,80 @@ export function ShipmentContextPanel({
               {locale === 'zh' ? '参考汇率状态：' : 'FX status: '}
               {fxNote}
             </p>
+          )}
+
+          {/* R7 LCL/AIR Actual Volume & Gross Weight Verification Strip */}
+          {(shipment.transportMode === 'LCL' || shipment.transportMode === 'AIR') && (
+            <div className="col-span-2 grid grid-cols-1 gap-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 sm:col-span-3 sm:grid-cols-4 lg:col-span-6">
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-semibold text-indigo-900">
+                  {locale === 'zh' ? '实际体积 (CBM · R7 核查)' : 'Actual Volume (CBM)'}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={shipment.volumeCbm ?? ''}
+                  placeholder="4.20"
+                  onChange={(e) => {
+                    const v = Number(e.target.value)
+                    update('volumeCbm', e.target.value === '' || !Number.isFinite(v) ? undefined : Math.max(0, v))
+                  }}
+                  className="num-tabular rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-semibold text-indigo-900">
+                  {locale === 'zh' ? '实际毛重 (KG)' : 'Actual Gross Wt (KG)'}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={shipment.actualGrossWeightKg ?? ''}
+                  placeholder="1100"
+                  onChange={(e) => {
+                    const v = Number(e.target.value)
+                    update(
+                      'actualGrossWeightKg',
+                      e.target.value === '' || !Number.isFinite(v) ? undefined : Math.max(0, v),
+                    )
+                  }}
+                  className="num-tabular rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-semibold text-indigo-900">
+                  {locale === 'zh' ? '计泡比 (KG / CBM)' : 'Vol. Ratio (KG/CBM)'}
+                </span>
+                <select
+                  value={shipment.volumetricRatioKgPerCbm ?? (shipment.transportMode === 'AIR' ? 167 : 1000)}
+                  onChange={(e) => update('volumetricRatioKgPerCbm', Number(e.target.value))}
+                  className="rounded-md border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-slate-900"
+                >
+                  <option value={1000}>1:1000 ({locale === 'zh' ? '海运拼箱标准' : 'LCL Standard'})</option>
+                  <option value={500}>1:500 ({locale === 'zh' ? '快船/欧美专线' : 'Fast-Boat'})</option>
+                  <option value={363}>1:363 ({locale === 'zh' ? '美森海派常见' : 'Matson LCL'})</option>
+                  <option value={167}>1:167 ({locale === 'zh' ? 'IATA 空运 /6000' : 'IATA Air /6000'})</option>
+                  <option value={200}>1:200 ({locale === 'zh' ? '快递 /5000' : 'Express /5000'})</option>
+                </select>
+              </label>
+
+              <div className="flex flex-col justify-center rounded-md bg-white/80 px-3 py-1.5 text-xs">
+                <span className="text-[11px] text-slate-500">
+                  {locale === 'zh' ? 'R7 核算标准计费量' : 'R7 Expected Chargeable'}
+                </span>
+                <span className="num-tabular mt-0.5 text-sm font-bold text-indigo-900">
+                  {cwMetrics
+                    ? `${cwMetrics.expectedChargeableQty} ${cwMetrics.unitLabel}`
+                    : locale === 'zh'
+                      ? '填写体积/毛重后开启'
+                      : 'Enter CBM / KG'}
+                </span>
+              </div>
+            </div>
           )}
         </div>
       )}
