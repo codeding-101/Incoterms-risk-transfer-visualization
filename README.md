@@ -1,79 +1,98 @@
-# Incoterms 2020 风险与费用可视化
+# FreightLint
 
-把一笔贸易画成一条 10 节点的物流链，逐节点标出由谁承担，再单独标出风险在哪里转移。
-它要说明的一件事是：**「钱是谁出的」和「风险是谁承担的」不是一回事。**
+**Local-First, Open-Source Freight Bill Auditor & Demurrage/Detention (D&D) Verifier**  
+**开源、零服务器、纯本地运行的国际货代账单审计与 D&D 滞期核查台**
 
-![CIF 的责任划分：卖方付费到目的港，风险却在装船就已转移](screenshots/desktop-cif.png)
+> *Like ESLint, but for international freight Debit Notes & Demurrage/Detention invoices.*  
+> Your freight rates, supplier quotes, B/L numbers, and forwarder invoices **never leave your browser**. Zero backend server, zero data upload, 100% deterministic financial & calendar math.
 
-## 核心洞察
+---
 
-| 术语 | 卖方付钱到哪 | 风险在哪转移 |
-|---|---|---|
-| FOB | 装船 | 装船（两者一致） |
-| CIF | 目的港（含运费与保费） | 装船 |
-| CPT | 目的地 | 交给第一承运人 |
-| DDP | 目的地（含进口清关与税费） | 目的地 |
+## Why FreightLint? / 为什么做 FreightLint？
 
-CIF 是最容易被误解的一个：卖方既付运费又付保费，看着像"一路负责到底"；但货物在海上出事，
-索赔要由买方凭卖方投保的保单去找保险公司。上图里第 5 节（装船）是绿色，同时带着风险转移标记，
-第 6 节（国际运输）仍是绿色却被排除在卖方风险之外——这个错位就是整个工具想让人一眼看到的东西。
+- **Single-party tools are solved; cross-party billing is still broken.** Carriers have tracking maps, forwarders have TMS, and exporters generate invoices—yet SMEs still audit messy Debit Notes and D&D bills by eyeball across Excel and WeChat/email, losing **5%–12%** of freight spend to duplicates, FX markups, per-B/L-billed-per-container errors, FOB nominated-forwarder gouging, and miscalculated free time.
+- **Privacy as a first-class feature.** Exporters and importers cannot upload confidential contract freight rates to unknown SaaS clouds. FreightLint runs **100% locally in your browser** (static SPA + PWA offline cache + `IndexedDB` local ledger), making it free to host on GitHub Pages with zero server maintenance.
+- **Zero-hallucination deterministic engine.** All amounts use exact `BigInt` fixed-point `HALF_UP` math (no IEEE-754 float drift) and pure UTC `YYYY-MM-DD` epoch-day arithmetic (immune to US/EU Daylight Saving Time off-by-one bugs).
 
-![CPT 的责任划分：卖方付运费到目的地，风险却在交给承运人时转移](screenshots/desktop-cpt.png)
+---
 
-## 打开
+## Key Features / 核心能力
 
-双击 `index.html`。无需构建、无需服务器、无依赖。
+### 1. Deterministic Freight Bill Linter (6 Pluggable Rules)
+- **R1 · Arithmetic Check**：核验 `单价 × 数量 = 原币金额` 与 `原币 × 汇率 = 折合本币`，抓出表格公式猫腻。
+- **R2 · Duplicate & Alias Detector**：内置 48+ 标准国际物流费用科目与中英文暗语词典，揪出换马甲重复收费（如 `THC` + `起运港码头操作费`、`DOC` + `提单费`）、华南 `THC + ORC` 互斥混收，以及 `All-In` 全包价下另收 `LSS/BAF/PSS` 附加费。
+- **R3 · Per-B/L Unit Mismatch**：专抓多柜单票（如 `3×40HQ / 1 B/L`）下将按票收取的 `DOC / AMS / ENS / EDI / 报关费` 偷偷按柜数乘倍收取。
+- **R4 · Pre-Booking Quote Variance**：支持从微信/邮件/Excel 粘贴订舱前报价基准，跨别名与跨币种比对，标红新增未报杂费与涨价项。
+- **R5 · Hidden FX Markup Auditor**：对比基准汇率量化每一笔外币折算的隐性汇差（基点 bps）与多收金额。
+- **R6 · Incoterms 2020 Boundary & Port Benchmarks**：校验 11 个 Incoterms 2020 术语费用越界（如 FOB 卖方被收海运费/DTHC、CIF 买方被收目的港 `CISF` 倒挂陷阱），并对照上海/宁波/深圳/广州/青岛/天津/厦门开源市场区间体检 FOB 指定货代港杂暴利。
 
-脚本刻意使用经典脚本而不是 ES module：`file://` 协议下浏览器会以 CORS 为由拒绝加载 module
-脚本，双击打开会白屏。改动为此付出的代价是 `NODE_ORDER` 与 `TERMS` 通过顶层作用域共享。
+### 2. Local Multi-Format File Importer (Zero Upload)
+- **Excel (`.xlsx`)**：基于 MIT `ExcelJS` 纯浏览器读取多工作表与公式结果值（禁用含 CVE 的旧版 `.xls`）。
+- **CSV (`.csv` / `.tsv`)**：自动兼容 UTF-8 BOM 与国内 Windows Excel 导出的 **GB18030 / GBK** 中文编码。
+- **Digital PDF (`.pdf`)**：基于 `pdfjs-dist/legacy` 本地打包 Web Worker 按 `(x, y)` 坐标聚类还原表格。
+- **WeChat / Email Paste Parser**：直接粘贴货代微信消息或 Excel 剪贴板，带交互式列映射器与常用货代列映射预设保存。
 
-## 界面
+### 3. D&D (Demurrage & Detention) Day-by-Day Verifier
+- **Interactive Calendar Timeline**：绿色（免箱期）、青色（周末/假日顺延）、虚线蓝紫（FMC 未放行不计钟）、天蓝色（★ 抗辩免责日）、琥珀→橙→红（T1/T2/T3+ 阶梯计费日）。
+- **One-Click Dispute Brush**：在日历上点击任意日期即可标记「无预约号 / 码头关闸 / 船期延误 / 拥堵罢工」等抗辩理由与举证备注，实时重算多收金额。
+- **Open-Source Carrier Templates & Custom Editor**：内置洛杉矶/纽约/鹿特丹/汉堡参考模板，支持 `Separate` / `Combined`、工作日/自然日、自定义假日与阶梯费率及 JSON 配置导入导出。
 
-- 绿色 = 该环节的费用与操作由卖方承担，红色 = 买方承担
-- 琥珀色虚线标记 = 风险转移点。它与责任颜色是两个独立维度，同一节点可以既是绿色又是风险点
-- 每个节点除颜色外还有文字「卖方 / 买方」，不单靠颜色区分
-- 术语按钮选中态用深灰而非绿红，避免与责任颜色混淆
-- 关键配色的对比度实测均 ≥ 4.5:1（WCAG AA）
-- 窄屏（≤ 600px）可用，标签与风险标记自动换行：
+### 4. Actionable Dispute Exports & Local IndexedDB Ledger
+- **Bilingual Dispute Sheet (`中文` / `English` / `中英双语`)**：一键复制专业微信/邮件交涉话术、A4 专业打印 PDF、导出带审计高亮与 D&D 逐日明细的 `.xlsx` 对账反馈表。
+- **Local IndexedDB Ledger**：本地归档历史审计记录，自动生成多币种累计省钱总额、货代历史多收排行榜、高频踩坑科目分布，支持全量 JSON 备份恢复与一键「载入复盘」。
+- **PWA Offline Ready**：支持断网离线使用，静态部署于 GitHub Pages / Cloudflare Pages 零成本零运维。
 
-![DPU 在 390px 宽度下的布局](screenshots/narrow-dpu.png)
+### 5. Power-User Local Extensions (Phase 6)
+- **Live Rule Pack Validator & Hot-Loader**：在浏览器内直接导出、校验并热加载自定义的 `charge-taxonomy.json`、`port-benchmarks.json`、`dd-tariffs.json` 与 `incoterms-matrix.json`（即时生效并可一键还原默认），社区 PR 修改规则文件时 GitHub Actions 自动校验。
+- **Optional Local Ollama / BYOK Scanned Bill Extractor**：面对扫描图片型账单或极度杂乱的多语种邮件，可选配置本机 Ollama（`http://localhost:11434` 100% 离线）或个人 OpenAI/DeepSeek API Key 由浏览器直连提取原始费用行，所有财务算数与审计规则仍 100% 由确定性引擎执行。
+- **Optional One-Click ECB Public FX Rates**：仅在用户主动点击时从免 Key 公开源 `api.frankfurter.dev` 拉取欧洲央行参考中间价（不发送任何业务数据），断网优雅降级。
 
-## 文件
+---
 
-| 文件 | 说明 |
-|---|---|
-| `index.html` | 结构：11 个术语单选项 + 10 节点物流链 + 说明区 |
-| `styles.css` | 样式，含窄屏布局与配色变量 |
-| `data.js` | 11 个术语的责任矩阵、风险转移点、说明文字 |
-| `app.js` | 交互：按选择渲染责任颜色、风险标记、卸货标签与说明 |
-| `PLAN.md` | 实施方案、责任矩阵表、已知近似、验收清单 |
+## Quick Start / 本地运行与测试
 
-## 数据口径
+```bash
+# Requires Node.js >= 20
+npm install
+npm run dev          # Local dev server
+npm run typecheck    # Strict TypeScript check
+npm run test         # Run full Vitest unit & fixture suite
+npm run test:coverage
+npm run build        # Build static zero-server bundle into dist/
+npm run preview      # Preview production static bundle locally
+```
 
-责任划分与风险转移点对照 ICC 官方 Incoterms 2020 页面与 Wikipedia 的责任表、风险表交叉核对。
-已确认的三点：DAP 卖方不负责卸货、DPU 卖方负责卸货、DDP 由买方卸货；强制卖方投保的术语
-只有 CIF（最低 ICC (C)）与 CIP（最低 ICC (A)）。
+---
 
-10 个节点的链条装不下全部真实规则，有三处已知近似（细节见 `PLAN.md`）：
+## Architecture / 分层架构
 
-1. **FAS** 的真实风险点在「船边」，链条没有这个节点，标记落在「装船」并在说明里写明船边。
-2. **DAP 与 DPU** 的唯一区别是「谁卸货」，链条没有卸货节点，改用「目的地」节点上的标签区分。
-3. **CPT / CIP 的「目的港」判为买方**：运费只包到目的地，目的港卸货与码头费用属买方。
-   这一格在参考来源中标注为「买方/卖方视约定」，是全表最模糊的一格。
+```text
+src/
+├── domain/                  # 100% pure TypeScript core engine (zero DOM dependency)
+│   ├── primitives/          # Fixed-point BigInt Money + DST-immune UTC IsoDate
+│   ├── normalizer/          # Bilingual freight jargon normalizer
+│   ├── audit/               # Pluggable 6-rule audit pipeline
+│   └── dd/                  # Day-by-day tiered D&D calculator & template helpers
+├── rules/                   # Community-editable open-source JSON rule packs
+│   ├── charge-taxonomy.json
+│   ├── incoterms-matrix.json
+│   ├── port-benchmarks.json
+│   └── dd-tariffs.json
+├── importers/               # Lazy-loaded local XLSX, UTF-8/GBK CSV, PDF & text parsers
+├── exporters/               # Bilingual Dispute Sheet generator (Text, A4 Print, XLSX)
+├── storage/                 # Browser IndexedDB audit ledger & mapping presets
+├── demos/                   # 3 realistic built-in disputed scenarios
+└── ui/                      # React 19 + Tailwind CSS v4 bilingual workbench UI
+```
 
-## 验证
+---
 
-用无头 Edge + Chrome DevTools 协议驱动，逐一点选 11 个术语，每次核对：每个节点的归属文字、
-`is-seller` / `is-buyer` 类、计算后的左边框颜色、风险标记恰好出现一次且真实可见、DPU 卸货标签
-只出现在目的地节点、说明区的标题与英文全称与徽章。视口 1280px 与 390px 均无横向溢出，
-窄屏下标签与风险标记确实各自换行，控制台无报错、无失败请求；`file://` 与 `http://` 两条路径都跑过。
+## Contributing Rules / 参与开源规则共建
 
-尚未覆盖：真实鼠标点击与键盘操作（验证脚本直接派发 `change` 事件），以及 Edge 以外的浏览器。
+Even without writing TypeScript, you can open a 1-file PR to contribute new port benchmarks, carrier D&D tariff templates, or regional charge aliases! See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 技术栈与许可
+## Disclaimer & License
 
-纯 HTML + CSS + JavaScript，无框架、无构建步骤、无第三方依赖。数据是静态的，页面离线可用。
+FreightLint is provided for operational auditing, cost benchmarking, and dispute preparation; final commercial settlement always follows your executed contracts, service agreements, and Bills of Lading.
 
-Incoterms 2020 版本。本项目用于说明与展示，不构成贸易或法律建议。
-
-MIT
+Licensed under the [MIT License](LICENSE).
