@@ -1,0 +1,190 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-01",
+  "sourceNote": "Reference carrier/port D&D tariff templates for verification and dispute modeling. Always confirm exact free-time & tier rates against your B/L or service contract.",
+  "holidayPresets": {
+    "US_PORT_2026": {
+      "nameZh": "美国主要港口法定假日 (2026)",
+      "nameEn": "US Major Port Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-01-19",
+        "2026-02-16",
+        "2026-05-25",
+        "2026-07-04",
+        "2026-09-07",
+        "2026-11-11",
+        "2026-11-26",
+        "2026-12-25"
+      ]
+    },
+    "NL_PORT_2026": {
+      "nameZh": "荷兰鹿特丹法定假日 (2026)",
+      "nameEn": "Netherlands Rotterdam Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-04-27",
+        "2026-05-14",
+        "2026-05-25",
+        "2026-12-25",
+        "2026-12-26"
+      ]
+    },
+    "DE_PORT_2026": {
+      "nameZh": "德国汉堡法定假日 (2026)",
+      "nameEn": "Germany Hamburg Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-05-01",
+        "2026-05-14",
+        "2026-05-25",
+        "2026-10-03",
+        "2026-10-31",
+        "2026-12-25",
+        "2026-12-26"
+      ]
+    }
+  },
+  "templates": [
+    {
+      "id": "USLAX_IMPORT_40HQ_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "Maersk / USWC Typical",
+      "portCode": "USLAX",
+      "portNameZh": "洛杉矶 / 长滩港 (LA/LB)",
+      "portNameEn": "Los Angeles / Long Beach (USLAX)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "US_PORT_2026",
+      "demurrage": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 230 },
+          { "fromDay": 5, "toDay": 9, "dailyRate": 305 },
+          { "fromDay": 10, "toDay": null, "dailyRate": 380 }
+        ]
+      },
+      "detention": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 175 },
+          { "fromDay": 5, "toDay": null, "dailyRate": 235 }
+        ]
+      }
+    },
+    {
+      "id": "USNYC_IMPORT_40HQ_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "MSC / USEC Typical",
+      "portCode": "USNYC",
+      "portNameZh": "纽约 / 新泽西港",
+      "portNameEn": "New York / New Jersey (USNYC)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "US_PORT_2026",
+      "demurrage": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 245 },
+          { "fromDay": 5, "toDay": 9, "dailyRate": 320 },
+          { "fromDay": 10, "toDay": null, "dailyRate": 410 }
+        ]
+      },
+      "detention": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 180 },
+          { "fromDay": 5, "toDay": null, "dailyRate": 240 }
+        ]
+      }
+    },
+    {
+      "id": "NLRTM_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "CMA CGM / EU Typical",
+      "portCode": "NLRTM",
+      "portNameZh": "鹿特丹港",
+      "portNameEn": "Rotterdam (NLRTM)",
+      "containerType": "40HQ",
+      "currency": "EUR",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "NL_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 95 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 140 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 190 }
+        ]
+      }
+    },
+    {
+      "id": "DEHAM_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "COSCO / EU Typical",
+      "portCode": "DEHAM",
+      "portNameZh": "汉堡港",
+      "portNameEn": "Hamburg (DEHAM)",
+      "containerType": "40HQ",
+      "currency": "EUR",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "DE_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 90 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 135 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 185 }
+        ]
+      }
+    },
+    {
+      "id": "USLAX_IMPORT_20GP_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "USWC Standard 20GP",
+      "portCode": "USLAX",
+      "portNameZh": "洛杉矶 / 长滩港 (20GP)",
+      "portNameEn": "Los Angeles / Long Beach 20GP (USLAX)",
+      "containerType": "20GP",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "US_PORT_2026",
+      "demurrage": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 195 },
+          { "fromDay": 5, "toDay": 9, "dailyRate": 265 },
+          { "fromDay": 10, "toDay": null, "dailyRate": 335 }
+        ]
+      },
+      "detention": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 155 },
+          { "fromDay": 5, "toDay": null, "dailyRate": 210 }
+        ]
+      }
+    }
+  ]
+}

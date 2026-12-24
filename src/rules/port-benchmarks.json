@@ -1,0 +1,207 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-01",
+  "sourceNote": "Community reference ranges (CNY/USD) for Chinese export origin local charges. Advisory only; actual carrier tariffs vary by lane and season.",
+  "ports": {
+    "CNSHA": {
+      "nameZh": "上海港",
+      "nameEn": "Shanghai (CNSHA)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 650, "max": 950, "typical": 780 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 80 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 40, "max": 120, "typical": 80 },
+          "edi_fee": { "currency": "CNY", "unit": "per_bl", "min": 50, "max": 200, "typical": 100 },
+          "booking_fee": { "currency": "CNY", "unit": "per_bl", "min": 100, "max": 350, "typical": 200 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 120, "max": 350, "typical": 200 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 950, "max": 1400, "typical": 1150 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 80 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 40, "max": 120, "typical": 80 },
+          "edi_fee": { "currency": "CNY", "unit": "per_bl", "min": 50, "max": 200, "typical": 100 },
+          "booking_fee": { "currency": "CNY", "unit": "per_bl", "min": 100, "max": 350, "typical": 200 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 120, "max": 350, "typical": 200 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 100, "max": 300, "typical": 180 },
+          "lcl_warehouse_in": { "currency": "CNY", "unit": "per_cbm", "min": 40, "max": 150, "typical": 80 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 },
+          "handling_fee": { "currency": "CNY", "unit": "per_bl", "min": 100, "max": 350, "typical": 200 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 250 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        }
+      }
+    },
+    "CNNGB": {
+      "nameZh": "宁波港",
+      "nameEn": "Ningbo (CNNGB)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 650, "max": 950, "typical": 780 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 80 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 40, "max": 120, "typical": 80 },
+          "edi_fee": { "currency": "CNY", "unit": "per_bl", "min": 50, "max": 200, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 120, "max": 350, "typical": 200 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 950, "max": 1400, "typical": 1150 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 80 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 40, "max": 120, "typical": 80 },
+          "edi_fee": { "currency": "CNY", "unit": "per_bl", "min": 50, "max": 200, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 120, "max": 350, "typical": 200 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 100, "max": 280, "typical": 170 },
+          "lcl_warehouse_in": { "currency": "CNY", "unit": "per_cbm", "min": 40, "max": 140, "typical": 75 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 },
+          "handling_fee": { "currency": "CNY", "unit": "per_bl", "min": 100, "max": 350, "typical": 200 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 250 }
+        }
+      }
+    },
+    "CNSZX": {
+      "nameZh": "深圳港 (盐田/蛇口)",
+      "nameEn": "Shenzhen (CNSZX)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 750, "max": 1200, "typical": 950 },
+          "origin_orc": { "currency": "USD", "unit": "per_container", "min": 120, "max": 180, "typical": 141 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 400, "max": 600, "typical": 500 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 100 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 50, "max": 150, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 200, "max": 450, "typical": 300 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 1100, "max": 1700, "typical": 1400 },
+          "origin_orc": { "currency": "USD", "unit": "per_container", "min": 220, "max": 310, "typical": 269 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 400, "max": 600, "typical": 500 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 100 },
+          "eir_fee": { "currency": "CNY", "unit": "per_container", "min": 50, "max": 150, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 200, "max": 450, "typical": 300 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 120, "max": 320, "typical": 200 },
+          "lcl_warehouse_in": { "currency": "CNY", "unit": "per_cbm", "min": 40, "max": 150, "typical": 80 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 300, "max": 550, "typical": 450 },
+          "handling_fee": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 400, "typical": 250 },
+          "edi_fee": { "currency": "CNY", "unit": "per_bl", "min": 50, "max": 200, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 200, "max": 450, "typical": 320 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 },
+          "ens_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        }
+      }
+    },
+    "CNCAN": {
+      "nameZh": "广州港 (南沙/黄埔)",
+      "nameEn": "Guangzhou (CNCAN)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 750, "max": 1200, "typical": 950 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 400, "max": 600, "typical": 500 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 200, "max": 450, "typical": 300 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 1100, "max": 1700, "typical": 1400 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 400, "max": 600, "typical": 500 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "vgm_fee": { "currency": "CNY", "unit": "per_container", "min": 0, "max": 150, "typical": 100 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 200, "max": 450, "typical": 300 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 120, "max": 320, "typical": 200 },
+          "lcl_warehouse_in": { "currency": "CNY", "unit": "per_cbm", "min": 40, "max": 150, "typical": 80 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 300, "max": 550, "typical": 450 },
+          "handling_fee": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 400, "typical": 250 }
+        }
+      }
+    },
+    "CNTAO": {
+      "nameZh": "青岛港",
+      "nameEn": "Qingdao (CNTAO)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 650, "max": 950, "typical": 780 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 950, "max": 1350, "typical": 1150 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "seal_fee": { "currency": "CNY", "unit": "per_container", "min": 30, "max": 80, "typical": 50 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 100, "max": 280, "typical": 170 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 }
+        }
+      }
+    },
+    "CNTXG": {
+      "nameZh": "天津港",
+      "nameEn": "Tianjin (CNTXG)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 650, "max": 950, "typical": 800 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 950, "max": 1350, "typical": 1150 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 100, "max": 280, "typical": 180 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 }
+        }
+      }
+    },
+    "CNXMN": {
+      "nameZh": "厦门港",
+      "nameEn": "Xiamen (CNXMN)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 650, "max": 950, "typical": 800 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "CNY", "unit": "per_container", "min": 950, "max": 1350, "typical": 1150 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 350, "max": 550, "typical": 450 },
+          "export_customs": { "currency": "CNY", "unit": "per_bl", "min": 150, "max": 350, "typical": 220 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "CNY", "unit": "per_cbm", "min": 100, "max": 280, "typical": 180 },
+          "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 }
+        }
+      }
+    }
+  }
+}

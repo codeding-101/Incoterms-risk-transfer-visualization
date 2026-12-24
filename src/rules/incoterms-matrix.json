@@ -1,0 +1,183 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-01",
+  "sourceNote": "Incoterms 2020 cost allocation matrix by charge stage for freight invoice boundary validation.",
+  "terms": {
+    "EXW": {
+      "nameZh": "工厂交货",
+      "nameEn": "Ex Works",
+      "stages": {
+        "origin_local": "buyer",
+        "export_customs": "buyer",
+        "security_filing": "buyer",
+        "main_carriage": "buyer",
+        "main_surcharge": "buyer",
+        "insurance": "buyer",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "FCA": {
+      "nameZh": "货交承运人",
+      "nameEn": "Free Carrier",
+      "stages": {
+        "origin_local": "negotiable",
+        "export_customs": "seller",
+        "security_filing": "buyer",
+        "main_carriage": "buyer",
+        "main_surcharge": "buyer",
+        "insurance": "buyer",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "FAS": {
+      "nameZh": "船边交货",
+      "nameEn": "Free Alongside Ship",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "buyer",
+        "main_carriage": "buyer",
+        "main_surcharge": "buyer",
+        "insurance": "buyer",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "FOB": {
+      "nameZh": "装运港船上交货",
+      "nameEn": "Free On Board",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "negotiable",
+        "main_carriage": "buyer",
+        "main_surcharge": "buyer",
+        "insurance": "buyer",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "CFR": {
+      "nameZh": "成本加运费",
+      "nameEn": "Cost and Freight",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "buyer",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "CIF": {
+      "nameZh": "成本、保险费加运费",
+      "nameEn": "Cost, Insurance and Freight",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "seller",
+        "destination_local": "buyer",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "buyer"
+      }
+    },
+    "CPT": {
+      "nameZh": "运费付至",
+      "nameEn": "Carriage Paid To",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "buyer",
+        "destination_local": "negotiable",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "seller"
+      }
+    },
+    "CIP": {
+      "nameZh": "运费和保险费付至",
+      "nameEn": "Carriage and Insurance Paid To",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "seller",
+        "destination_local": "negotiable",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "seller"
+      }
+    },
+    "DAP": {
+      "nameZh": "目的地交货",
+      "nameEn": "Delivered At Place",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "negotiable",
+        "destination_local": "seller",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "seller"
+      }
+    },
+    "DPU": {
+      "nameZh": "卸货地交货",
+      "nameEn": "Delivered at Place Unloaded",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "negotiable",
+        "destination_local": "seller",
+        "import_customs": "buyer",
+        "import_duties": "buyer",
+        "destination_delivery": "seller"
+      }
+    },
+    "DDP": {
+      "nameZh": "完税后交货",
+      "nameEn": "Delivered Duty Paid",
+      "stages": {
+        "origin_local": "seller",
+        "export_customs": "seller",
+        "security_filing": "seller",
+        "main_carriage": "seller",
+        "main_surcharge": "seller",
+        "insurance": "negotiable",
+        "destination_local": "seller",
+        "import_customs": "seller",
+        "import_duties": "seller",
+        "destination_delivery": "seller"
+      }
+    }
+  }
+}

@@ -1,0 +1,461 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-01",
+  "sourceNote": "Community-maintained international freight charge taxonomy, unit conventions, and duplicate conflict groups.",
+  "charges": [
+    {
+      "id": "ocean_freight",
+      "stage": "main_carriage",
+      "nameZh": "海运费",
+      "nameEn": "Ocean Freight",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["O/F", "OF", "OCEAN FREIGHT", "SEA FREIGHT", "FREIGHT", "BASIC OCEAN FREIGHT", "BOF", "海运费", "基本海运费", "主运费", "海运价"]
+    },
+    {
+      "id": "ocean_freight_all_in",
+      "stage": "main_carriage",
+      "nameZh": "全包海运费 (All-In)",
+      "nameEn": "Ocean Freight (All-In)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "includesCharges": ["baf_surcharge", "lss_surcharge", "ebs_surcharge", "cic_surcharge", "pss_surcharge", "gri_surcharge", "caf_surcharge"],
+      "aliases": ["ALL IN", "ALL-IN", "O/F ALL IN", "OCEAN FREIGHT ALL IN", "FREIGHT ALL IN", "全包海运费", "海运费全包", "全包价", "包干海运费"]
+    },
+    {
+      "id": "air_freight",
+      "stage": "main_carriage",
+      "nameZh": "空运费",
+      "nameEn": "Air Freight",
+      "expectedUnitFcl": "per_kg",
+      "expectedUnitLcl": "per_kg",
+      "aliases": ["A/F", "AIR FREIGHT", "AIR CARGO", "空运费", "航空运费"]
+    },
+    {
+      "id": "origin_thc",
+      "stage": "origin_local",
+      "nameZh": "起运港码头操作费 (THC)",
+      "nameEn": "Origin Terminal Handling Charge (THC)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "origin_terminal_handling",
+      "aliases": ["THC", "OTHC", "O-THC", "ORIGIN THC", "TERMINAL HANDLING CHARGE", "TERMINAL HANDLING", "ORIGIN TERMINAL HANDLING", "码头操作费", "起运港码头费", "起运港码头操作费", "码头费", "港口操作费", "起运港THC"]
+    },
+    {
+      "id": "origin_orc",
+      "stage": "origin_local",
+      "nameZh": "原产地收货费 (ORC)",
+      "nameEn": "Origin Receiving Charge (ORC)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "origin_terminal_handling",
+      "aliases": ["ORC", "ORIGIN RECEIVING CHARGE", "ORIGIN RECEIPT CHARGE", "原产地收货费", "起运港收货费", "本地收货费"]
+    },
+    {
+      "id": "doc_fee",
+      "stage": "origin_local",
+      "nameZh": "文件费 / 提单费 (DOC)",
+      "nameEn": "Documentation / B/L Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "bl_document_fee",
+      "aliases": ["DOC", "DOCS", "DOC FEE", "DOCUMENT FEE", "DOCUMENTATION FEE", "BL FEE", "B/L FEE", "BILL OF LADING FEE", "文件费", "提单费", "单证费", "制单费", "签单费"]
+    },
+    {
+      "id": "seal_fee",
+      "stage": "origin_local",
+      "nameZh": "封条费 (Seal)",
+      "nameEn": "Container Seal Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "seal_charge",
+      "aliases": ["SEAL", "SEAL FEE", "CONTAINER SEAL", "封条费", "铅封费", "封志费"]
+    },
+    {
+      "id": "vgm_fee",
+      "stage": "origin_local",
+      "nameZh": "VGM 称重申报费",
+      "nameEn": "VGM Filing Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "vgm_filing",
+      "aliases": ["VGM", "VGM FEE", "VERIFIED GROSS MASS", "VGM申报费", "称重费", "称重申报费", "VGM费"]
+    },
+    {
+      "id": "eir_fee",
+      "stage": "origin_local",
+      "nameZh": "打单费 / 设备交接单费 (EIR)",
+      "nameEn": "Equipment Interchange Receipt (EIR) Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "eir_charge",
+      "aliases": ["EIR", "EIR FEE", "EQUIPMENT INTERCHANGE", "打单费", "设备交接单费", "提箱打单费", "提柜打单费"]
+    },
+    {
+      "id": "booking_fee",
+      "stage": "origin_local",
+      "nameZh": "订舱费",
+      "nameEn": "Booking Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "booking_charge",
+      "aliases": ["BOOKING", "BOOKING FEE", "BKG FEE", "订舱费", "订仓费"]
+    },
+    {
+      "id": "edi_fee",
+      "stage": "origin_local",
+      "nameZh": "舱单 / EDI 传输费",
+      "nameEn": "Manifest / EDI Transmission Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "edi_manifest",
+      "aliases": ["EDI", "EDI FEE", "MANIFEST FEE", "DATA TRANSMISSION", "舱单费", "舱单录入费", "传输费", "EDI费", "信息传输费", "预配舱单费"]
+    },
+    {
+      "id": "handling_fee",
+      "stage": "origin_local",
+      "nameZh": "起运港操作费 (Handling)",
+      "nameEn": "Origin Handling Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["HANDLING", "HANDLING FEE", "ORIGIN HANDLING", "SERVICE FEE", "OPERATION FEE", "操作费", "代理操作费", "起运港操作费", "服务费"]
+    },
+    {
+      "id": "telex_release_fee",
+      "stage": "origin_local",
+      "nameZh": "电放费",
+      "nameEn": "Telex Release Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "telex_release",
+      "aliases": ["TELEX", "TELEX RELEASE", "SURRENDER FEE", "电放费", "提单电放费"]
+    },
+    {
+      "id": "lcl_cfs_origin",
+      "stage": "origin_local",
+      "nameZh": "拼箱费 / CFS 装箱费",
+      "nameEn": "Origin LCL CFS Charge",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "lcl_cfs",
+      "aliases": ["CFS", "CFS FEE", "ORIGIN CFS", "LCL CFS", "CONSOLIDATION FEE", "拼箱费", "集拼费", "装箱费", "CFS费"]
+    },
+    {
+      "id": "lcl_warehouse_in",
+      "stage": "origin_local",
+      "nameZh": "进仓费 / 入仓登记费",
+      "nameEn": "Warehouse Receiving / Gate-In Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["WAREHOUSE IN", "GATE IN", "WAREHOUSE FEE", "进仓费", "入仓费", "入库费", "进仓登记费", "仓库内装费"]
+    },
+    {
+      "id": "trucking_origin",
+      "stage": "origin_local",
+      "nameZh": "国内拖车费",
+      "nameEn": "Origin Drayage / Trucking",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["TRUCKING", "DRAYAGE", "INLAND HAULAGE", "PICKUP", "拖车费", "国内拖车费", "陆运费", "提货费", "产装拖车费"]
+    },
+    {
+      "id": "container_drop_off",
+      "stage": "origin_local",
+      "nameZh": "落箱费 / 预进港费",
+      "nameEn": "Container Drop-Off / Pre-Gate Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["DROP OFF", "PRE-GATE", "PRE GATE", "落箱费", "预进港费", "提空落箱费", "异地还箱费"]
+    },
+    {
+      "id": "export_customs",
+      "stage": "export_customs",
+      "nameZh": "出口报关费",
+      "nameEn": "Export Customs Clearance Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "export_customs_clearance",
+      "aliases": ["EXPORT CUSTOMS", "CUSTOMS CLEARANCE", "CUSTOMS DECLARATION", "CUSTOMS BROKERAGE", "报关费", "出口报关费", "代理报关费", "清关报关费"]
+    },
+    {
+      "id": "export_inspection",
+      "stage": "export_customs",
+      "nameZh": "商检 / 报检费",
+      "nameEn": "Export Inspection / CIQ Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["CIQ", "INSPECTION FEE", "商检费", "报检费", "法检费", "换证凭条费"]
+    },
+    {
+      "id": "co_certificate_fee",
+      "stage": "export_customs",
+      "nameZh": "原产地证费 (CO / FORM E)",
+      "nameEn": "Certificate of Origin Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["C/O", "CO FEE", "FORM E", "FORM A", "RCEP", "CERTIFICATE OF ORIGIN", "产地证费", "原产地证费"]
+    },
+    {
+      "id": "fumigation_fee",
+      "stage": "export_customs",
+      "nameZh": "熏蒸费",
+      "nameEn": "Fumigation Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["FUMIGATION", "IPPC", "熏蒸费", "木托熏蒸费", "消毒熏蒸费"]
+    },
+    {
+      "id": "ams_filing",
+      "stage": "security_filing",
+      "nameZh": "美线 AMS 申报费",
+      "nameEn": "US AMS Filing Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "us_ams",
+      "aliases": ["AMS", "AMS FEE", "AUTOMATED MANIFEST SYSTEM", "AMS申报费", "反恐舱单费", "美线AMS"]
+    },
+    {
+      "id": "ens_filing",
+      "stage": "security_filing",
+      "nameZh": "欧线 ENS 申报费",
+      "nameEn": "EU ENS Filing Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "eu_ens",
+      "aliases": ["ENS", "ENS FEE", "ENTRY SUMMARY DECLARATION", "ENS申报费", "欧盟ENS", "入境摘要报关单费"]
+    },
+    {
+      "id": "aci_filing",
+      "stage": "security_filing",
+      "nameZh": "加线 ACI 申报费",
+      "nameEn": "Canada ACI Filing Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "ca_aci",
+      "aliases": ["ACI", "ACI FEE", "ADVANCE COMMERCIAL INFORMATION", "ACI申报费", "加拿大ACI"]
+    },
+    {
+      "id": "afr_filing",
+      "stage": "security_filing",
+      "nameZh": "日线 AFR 申报费",
+      "nameEn": "Japan AFR Filing Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "jp_afr",
+      "aliases": ["AFR", "AFR FEE", "ADVANCE FILING RULES", "AFR申报费", "日本AFR"]
+    },
+    {
+      "id": "isf_filing",
+      "stage": "import_customs",
+      "nameZh": "美国 ISF 10+2 申报费",
+      "nameEn": "US ISF (10+2) Filing Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "us_isf",
+      "aliases": ["ISF", "ISF FEE", "ISF 10+2", "IMPORTER SECURITY FILING", "ISF申报费", "进口商安全申报费"]
+    },
+    {
+      "id": "baf_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "燃油附加费 (BAF)",
+      "nameEn": "Bunker Adjustment Factor (BAF)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "fuel_baf",
+      "aliases": ["BAF", "BUC", "BUNKER", "BUNKER ADJUSTMENT", "FUEL SURCHARGE", "燃油附加费", "燃油费"]
+    },
+    {
+      "id": "lss_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "低硫燃油附加费 (LSS)",
+      "nameEn": "Low Sulphur Surcharge (LSS)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "fuel_lss",
+      "aliases": ["LSS", "LSS FEE", "LOW SULPHUR", "LOW SULFUR", "低硫油费", "低硫燃油附加费", "低硫附加费"]
+    },
+    {
+      "id": "ebs_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "紧急燃油附加费 (EBS)",
+      "nameEn": "Emergency Bunker Surcharge (EBS)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "fuel_ebs",
+      "aliases": ["EBS", "EBS FEE", "EMERGENCY BUNKER", "紧急燃油附加费", "EBS附加费"]
+    },
+    {
+      "id": "cic_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "集装箱不平衡附加费 (CIC)",
+      "nameEn": "Container Imbalance Charge (CIC)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "equip_cic",
+      "aliases": ["CIC", "CIC FEE", "CONTAINER IMBALANCE", "集装箱不平衡费", "设备不平衡费", "箱子不平衡费"]
+    },
+    {
+      "id": "pss_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "旺季附加费 (PSS)",
+      "nameEn": "Peak Season Surcharge (PSS)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "peak_pss",
+      "aliases": ["PSS", "PSS FEE", "PEAK SEASON", "PEAK SEASON SURCHARGE", "旺季附加费"]
+    },
+    {
+      "id": "gri_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "综合费率上涨附加费 (GRI)",
+      "nameEn": "General Rate Increase (GRI)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["GRI", "GENERAL RATE INCREASE", "综合费率上涨", "涨价附加费"]
+    },
+    {
+      "id": "caf_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "货币贬值附加费 (CAF)",
+      "nameEn": "Currency Adjustment Factor (CAF)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["CAF", "CURRENCY ADJUSTMENT", "货币贬值附加费", "汇率附加费"]
+    },
+    {
+      "id": "wrs_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "战争/紧急风险附加费 (WRS/ERS)",
+      "nameEn": "War Risk / Emergency Risk Surcharge",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["WRS", "ERS", "WAR RISK", "RED SEA SURCHARGE", "战争附加费", "战争险附加费", "紧急风险附加费", "红海附加费"]
+    },
+    {
+      "id": "marine_insurance",
+      "stage": "insurance",
+      "nameZh": "货运保险费",
+      "nameEn": "Marine Cargo Insurance",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["INSURANCE", "CARGO INSURANCE", "MARINE INSURANCE", "保费", "保险费", "海运保险费", "货运险"]
+    },
+    {
+      "id": "dest_thc",
+      "stage": "destination_local",
+      "nameZh": "目的港码头操作费 (DTHC)",
+      "nameEn": "Destination Terminal Handling Charge (DTHC)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["DTHC", "D-THC", "DEST THC", "DESTINATION THC", "DDC", "目的港码头费", "目的港THC", "目的港港杂费", "目的港码头操作费"]
+    },
+    {
+      "id": "dest_cisf",
+      "stage": "destination_local",
+      "nameZh": "中国进口服务费 (CISF)",
+      "nameEn": "China Import Service Fee (CISF)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["CISF", "CHINA IMPORT SERVICE FEE", "中国进口服务费", "目的港服务费", "进口服务费"]
+    },
+    {
+      "id": "dest_do_fee",
+      "stage": "destination_local",
+      "nameZh": "目的港换单费 (D/O)",
+      "nameEn": "Destination Delivery Order (D/O) Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["D/O", "DO FEE", "DELIVERY ORDER", "换单费", "目的港换单费", "提货单费"]
+    },
+    {
+      "id": "dest_cfs",
+      "stage": "destination_local",
+      "nameZh": "目的港拆箱/分拨费",
+      "nameEn": "Destination CFS / Deconsolidation Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["DEST CFS", "DCFS", "DECONSOLIDATION", "STRIPPING", "目的港拆箱费", "分拨费", "拆箱费"]
+    },
+    {
+      "id": "import_customs",
+      "stage": "import_customs",
+      "nameZh": "目的港进口清关费",
+      "nameEn": "Import Customs Clearance Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["IMPORT CUSTOMS CLEARANCE", "IMPORT CUSTOMS BROKERAGE", "IMPORT CUSTOMS DECLARATION", "DESTINATION CUSTOMS", "IMPORT CUSTOMS", "IMPORT CLEARANCE", "CUSTOMS ENTRY", "进口清关费", "目的港清关费", "清关代理费"]
+    },
+    {
+      "id": "import_duties_taxes",
+      "stage": "import_duties",
+      "nameZh": "进口关税 / 增值税 (Duty & VAT)",
+      "nameEn": "Import Duties & Taxes (VAT/GST)",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["DUTY", "IMPORT DUTY", "TARIFF", "VAT", "GST", "TAX", "关税", "进口关税", "进口增值税", "税费"]
+    },
+    {
+      "id": "dest_delivery",
+      "stage": "destination_delivery",
+      "nameZh": "目的港尾程派送 / 拖车费",
+      "nameEn": "Destination Delivery / Final Mile",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["FINAL MILE", "DESTINATION DELIVERY", "LOCAL DELIVERY", "DEST TRUCKING", "尾程派送费", "目的港派送费", "目的港拖车费", "门到门派送"]
+    },
+    {
+      "id": "demurrage",
+      "stage": "exception_dd",
+      "nameZh": "滞港费 (Demurrage)",
+      "nameEn": "Demurrage",
+      "expectedUnitFcl": "per_day",
+      "expectedUnitLcl": "per_day",
+      "aliases": ["DEMURRAGE", "DEM", "滞港费", "堆存滞港费", "码头滞期费"]
+    },
+    {
+      "id": "detention",
+      "stage": "exception_dd",
+      "nameZh": "滞箱费 (Detention)",
+      "nameEn": "Detention",
+      "expectedUnitFcl": "per_day",
+      "expectedUnitLcl": "per_day",
+      "aliases": ["DETENTION", "DET", "滞箱费", "超期用箱费", "集装箱超期费"]
+    },
+    {
+      "id": "port_storage",
+      "stage": "exception_dd",
+      "nameZh": "码头堆存费 (Storage)",
+      "nameEn": "Port / Terminal Storage",
+      "expectedUnitFcl": "per_day",
+      "expectedUnitLcl": "per_day",
+      "aliases": ["STORAGE", "PORT STORAGE", "TERMINAL STORAGE", "堆存费", "超期堆存费", "仓储费"]
+    },
+    {
+      "id": "customs_exam_fee",
+      "stage": "exception_dd",
+      "nameZh": "海关查验 / 掏箱费",
+      "nameEn": "Customs Examination / Devanning Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["EXAM FEE", "CUSTOMS EXAM", "X-RAY", "VACIS", "查验费", "海关查验费", "掏箱费", "吊柜查验费"]
+    },
+    {
+      "id": "amendment_fee",
+      "stage": "exception_dd",
+      "nameZh": "改单费",
+      "nameEn": "B/L Amendment Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "aliases": ["AMENDMENT", "AMENDMENT FEE", "BL AMENDMENT", "CORRECTION FEE", "改单费", "提单修改费", "改舱单费"]
+    },
+    {
+      "id": "dead_freight",
+      "stage": "exception_dd",
+      "nameZh": "亏舱费",
+      "nameEn": "Dead Freight",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["DEAD FREIGHT", "亏舱费", "空舱费", "退关亏舱费"]
+    }
+  ]
+}
