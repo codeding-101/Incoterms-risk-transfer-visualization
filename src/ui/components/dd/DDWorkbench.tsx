@@ -1,0 +1,225 @@
+import { useMemo, useRef, useState } from 'react'
+import { AlertCircle, Download, Upload } from 'lucide-react'
+import type { DDTariffTemplate, RulesPack } from '@/rules/types'
+import { DEFAULT_RULES_PACK } from '@/rules'
+import {
+  calculateDD,
+  type DDCalculationInput,
+  type DisputedDayEntry,
+  type DisputeReasonCode,
+} from '@/domain/dd/ddCalculator'
+import { buildDDInputFromTemplate } from '@/domain/dd/ddTemplates'
+import { triggerLocalDownload } from '@/importers/sampleFiles'
+import { DDKpiStrip } from './DDKpiStrip'
+import { DDConfigPanel } from './DDConfigPanel'
+import { DDTierEditor } from './DDTierEditor'
+import { DDTimelineGrid } from './DDTimelineGrid'
+import type { Locale } from '../../i18n'
+
+interface DDWorkbenchProps {
+  locale: Locale
+  activeTemplateId: string | null
+  input: DDCalculationInput
+  rulesPack?: RulesPack
+  onChange: (next: DDCalculationInput, templateId?: string | null) => void
+}
+
+export function DDWorkbench({
+  locale,
+  activeTemplateId,
+  input,
+  rulesPack = DEFAULT_RULES_PACK,
+  onChange,
+}: DDWorkbenchProps) {
+  const jsonInputRef = useRef<HTMLInputElement>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+
+  const calcOutcome = useMemo(() => {
+    try {
+      return { result: calculateDD(input), error: null as string | null }
+    } catch (err) {
+      return {
+        result: null,
+        error: err instanceof Error ? err.message : 'Invalid D&D parameters',
+      }
+    }
+  }, [input])
+
+  const handleSelectTemplate = (template: DDTariffTemplate) => {
+    const next = buildDDInputFromTemplate(
+      template,
+      {
+        dischargeDate: input.dischargeDate,
+        availableDate: input.availableDate,
+        gateOutFullDate: input.gateOutFullDate,
+        emptyReturnDate: input.emptyReturnDate,
+        containerCount: input.containerCount,
+        billedAmount: input.billedAmount,
+        disputedDays: input.disputedDays,
+      },
+      rulesPack,
+    )
+    onChange(next, template.id)
+  }
+
+  const handleToggleDisputedDay = (date: string, reason: DisputeReasonCode) => {
+    const current = input.disputedDays ?? []
+    const exists = current.some((d) => d.date === date)
+    const nextDisputes = exists
+      ? current.filter((d) => d.date !== date)
+      : [...current, { date, reason }]
+    onChange({ ...input, disputedDays: nextDisputes }, activeTemplateId)
+  }
+
+  const handleUpdateDisputedDay = (date: string, patch: Partial<DisputedDayEntry>) => {
+    const nextDisputes = (input.disputedDays ?? []).map((d) =>
+      d.date === date ? { ...d, ...patch } : d,
+    )
+    onChange({ ...input, disputedDays: nextDisputes }, activeTemplateId)
+  }
+
+  const handleExportScheduleJson = () => {
+    const payload = JSON.stringify(input, null, 2)
+    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' })
+    triggerLocalDownload(blob, `freightlint-dd-config-${input.dischargeDate}.json`)
+  }
+
+  const handleImportScheduleJson = async (file: File) => {
+    setImportError(null)
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text) as Partial<DDCalculationInput>
+      if (!parsed.dischargeDate || !parsed.gateOutFullDate || !parsed.emptyReturnDate) {
+        throw new Error('Missing required D&D dates')
+      }
+      onChange(
+        {
+          ...input,
+          ...parsed,
+        },
+        null,
+      )
+    } catch {
+      setImportError(
+        locale === 'zh'
+          ? 'JSON 费率配置格式无效，请导入由 FreightLint 导出的 D&D 配置文件。'
+          : 'Invalid D&D JSON file format.',
+      )
+    }
+  }
+
+  const safeCombined = input.combinedSchedule ?? {
+    freeDays: 7,
+    tiers: [{ fromDay: 1, toDay: null, dailyRate: 120 }],
+  }
+  const safeDemurrage = input.demurrageSchedule ?? {
+    freeDays: 4,
+    tiers: [{ fromDay: 1, toDay: null, dailyRate: 230 }],
+  }
+  const safeDetention = input.detentionSchedule ?? {
+    freeDays: 4,
+    tiers: [{ fromDay: 1, toDay: null, dailyRate: 175 }],
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Workbench Header + JSON Config Import/Export */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+        <div>
+          <h1 className="text-sm font-bold text-slate-900">
+            {locale === 'zh'
+              ? 'D&D 滞港滞箱费逐日核查与抗辩工作台'
+              : 'Demurrage & Detention (D&D) Day-by-Day Verifier'}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {locale === 'zh'
+              ? '基于纯 UTC 日历算术（免疫美欧夏令时差 1 天坑），支持 FMC 未放行扣减、工作日顺延、阶梯重算与逐日抗辩模拟。'
+              : 'Pure UTC calendar arithmetic (DST-immune) with FMC pre-availability, working-day skips, tiered tariffs & interactive dispute days.'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            ref={jsonInputRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void handleImportScheduleJson(file)
+              e.target.value = ''
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => jsonInputRef.current?.click()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-3.5 w-3.5 text-slate-500" />
+            {locale === 'zh' ? '导入配置 JSON' : 'Import JSON'}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportScheduleJson}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            {locale === 'zh' ? '导出配置 JSON' : 'Export JSON'}
+          </button>
+        </div>
+      </div>
+
+      {importError && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          <span>{importError}</span>
+        </div>
+      )}
+
+      {calcOutcome.result && <DDKpiStrip locale={locale} result={calcOutcome.result} />}
+
+      <DDConfigPanel
+        locale={locale}
+        activeTemplateId={activeTemplateId}
+        input={input}
+        rulesPack={rulesPack}
+        onSelectTemplate={handleSelectTemplate}
+        onChange={(next) => onChange(next, activeTemplateId)}
+      />
+
+      <DDTierEditor
+        locale={locale}
+        mode={input.mode}
+        currency={input.currency}
+        combinedSchedule={safeCombined}
+        demurrageSchedule={safeDemurrage}
+        detentionSchedule={safeDetention}
+        onChangeCombined={(sched) => onChange({ ...input, combinedSchedule: sched }, null)}
+        onChangeDemurrage={(sched) => onChange({ ...input, demurrageSchedule: sched }, null)}
+        onChangeDetention={(sched) => onChange({ ...input, detentionSchedule: sched }, null)}
+      />
+
+      {calcOutcome.error ? (
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-xs font-medium text-rose-800">
+          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+          <span>
+            {locale === 'zh'
+              ? `日期参数存在倒挂或无效（需满足：卸船日 ≤ 提重柜日 ≤ 还空箱日）：${calcOutcome.error}`
+              : `Invalid date sequence (requires Discharge ≤ Gate-Out ≤ Empty Return): ${calcOutcome.error}`}
+          </span>
+        </div>
+      ) : (
+        calcOutcome.result && (
+          <DDTimelineGrid
+            locale={locale}
+            result={calcOutcome.result}
+            disputedDays={input.disputedDays ?? []}
+            onToggleDisputedDay={handleToggleDisputedDay}
+            onUpdateDisputedDay={handleUpdateDisputedDay}
+            onClearDisputes={() => onChange({ ...input, disputedDays: [] }, activeTemplateId)}
+          />
+        )
+      )}
+    </div>
+  )
+}
