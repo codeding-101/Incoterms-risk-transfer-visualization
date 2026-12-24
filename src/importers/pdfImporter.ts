@@ -133,39 +133,42 @@ export async function parsePdfBuffer(
     data: new Uint8Array(buffer),
     useWorkerFetch: false,
   })
-  const doc = await loadingTask.promise
 
   const pageSheets: ParsedSheet[] = []
   const combinedRows: string[][] = []
 
-  for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p)
-    const content = await page.getTextContent()
+  try {
+    const doc = await loadingTask.promise
 
-    const items: PdfTextItem[] = []
-    for (const raw of content.items) {
-      if ('str' in raw && typeof raw.str === 'string' && 'transform' in raw && Array.isArray(raw.transform)) {
-        items.push({
-          str: raw.str,
-          x: Number(raw.transform[4] ?? 0),
-          y: Number(raw.transform[5] ?? 0),
-          width: Number(raw.width ?? 0),
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p)
+      const content = await page.getTextContent()
+
+      const items: PdfTextItem[] = []
+      for (const raw of content.items) {
+        if ('str' in raw && typeof raw.str === 'string' && 'transform' in raw && Array.isArray(raw.transform)) {
+          items.push({
+            str: raw.str,
+            x: Number(raw.transform[4] ?? 0),
+            y: Number(raw.transform[5] ?? 0),
+            width: Number(raw.width ?? 0),
+          })
+        }
+      }
+
+      const rows = clusterPdfTextItems(items)
+      if (rows.length > 0) {
+        pageSheets.push({
+          name: `Page ${p}`,
+          rows,
+          sourceType: 'pdf',
         })
+        combinedRows.push(...rows)
       }
     }
-
-    const rows = clusterPdfTextItems(items)
-    if (rows.length > 0) {
-      pageSheets.push({
-        name: `Page ${p}`,
-        rows,
-        sourceType: 'pdf',
-      })
-      combinedRows.push(...rows)
-    }
+  } finally {
+    await loadingTask.destroy()
   }
-
-  await loadingTask.destroy()
 
   if (pageSheets.length === 0) {
     throw new Error('PDF_SCANNED_OR_EMPTY')

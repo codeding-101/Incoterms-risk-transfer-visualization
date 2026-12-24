@@ -73,3 +73,15 @@ export function deleteMappingPreset(id: string): SavedMappingPreset[] {
   }
   return next
 }
+
+export function replaceMappingPresets(presets: SavedMappingPreset[]): SavedMappingPreset[] {
+  const storage = getSafeStorage()
+  if (storage) {
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(presets))
+    } catch {
+      // Ignore
+    }
+  }
+  return presets
+}

@@ -190,8 +190,18 @@ export async function extractChargesWithAi(params: {
   const { settings, rawText, imageDataUrl, shipment, rulesPack } = params
   const fetchFn = params.fetchFn ?? fetch
 
-  if (!settings.endpointUrl.trim() || !settings.model.trim()) {
+  const endpointStr = settings.endpointUrl.trim()
+  if (!endpointStr || !settings.model.trim()) {
     throw new Error('Endpoint URL and Model name are required')
+  }
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(endpointStr)
+  } catch {
+    throw new Error('Invalid Endpoint URL format')
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new Error('Endpoint URL must use http:// or https://')
   }
   if (!rawText?.trim() && !imageDataUrl) {
     throw new Error('Provide either messy text or a scanned image')
@@ -210,11 +220,20 @@ export async function extractChargesWithAi(params: {
     imageDataUrl,
   })
 
-  const res = await fetchFn(settings.endpointUrl.trim(), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  })
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 60_000)
+
+  let res: Response
+  try {
+    res = await fetchFn(endpointStr, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')

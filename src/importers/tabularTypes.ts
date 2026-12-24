@@ -11,6 +11,7 @@ export interface ParsedSheet {
 
 export type ColumnRole =
   | 'ignore'
+  | 'blNo'
   | 'rawName'
   | 'currency'
   | 'unitPrice'

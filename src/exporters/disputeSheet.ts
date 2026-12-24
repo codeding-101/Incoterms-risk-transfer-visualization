@@ -1,7 +1,7 @@
 import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import { getDisputeReasonMeta } from '@/domain/dd/ddTemplates'
-import { formatMoney } from '@/domain/primitives/money'
+import { formatMoney, fromMinor } from '@/domain/primitives/money'
 
 export type ExportLanguage = 'zh' | 'en' | 'bilingual'
 
@@ -238,9 +238,9 @@ export async function buildDisputeXlsxBuffer(input: DisputeSheetInput): Promise<
       raw?.unit ?? '-',
       raw?.billedAmount ?? 0,
       raw?.billedFxRate ?? 1,
-      line.billedSettlementMinor / 100,
-      line.hardDisputedMinor / 100,
-      line.auditedPayableMinor / 100,
+      fromMinor(line.billedSettlementMinor, ccy),
+      fromMinor(line.hardDisputedMinor, ccy),
+      fromMinor(line.auditedPayableMinor, ccy),
       findingsText || (isEn ? 'Clean' : '正常'),
     ])
 
@@ -272,7 +272,7 @@ export async function buildDisputeXlsxBuffer(input: DisputeSheetInput): Promise<
       f.category,
       isEn ? f.titleEn : f.titleZh,
       isEn ? f.detailEn : f.detailZh,
-      f.disputedAmountMinor / 100,
+      fromMinor(f.disputedAmountMinor, ccy),
       f.isAdvisory ? 'YES' : 'NO',
     ])
   }
@@ -298,8 +298,8 @@ export async function buildDisputeXlsxBuffer(input: DisputeSheetInput): Promise<
         day.phase,
         day.status,
         day.tierIndex ? `T${day.tierIndex}` : '-',
-        day.dailyRatePerContainerMinor / 100,
-        day.dailyTotalMinor / 100,
+        fromMinor(day.dailyRatePerContainerMinor, ddResult.currency),
+        fromMinor(day.dailyTotalMinor, ddResult.currency),
         reasonMeta ? (isEn ? reasonMeta.labelEn : reasonMeta.labelZh) : '',
         day.disputeNote ?? '',
       ])

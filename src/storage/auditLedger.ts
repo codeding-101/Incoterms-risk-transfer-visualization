@@ -2,11 +2,14 @@ import type {
   AuditCategory,
   AuditReport,
   BillLineItem,
+  PriorLedgerReference,
   QuoteBaselineItem,
   ShipmentContext,
 } from '@/domain/audit/types'
+import { ChargeNormalizer } from '@/domain/normalizer/chargeNormalizer'
+import { toMinor } from '@/domain/primitives/money'
+import { DEFAULT_RULES_PACK, type CurrencyCode, type IncotermCode, type RulesPack } from '@/rules'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
-import type { CurrencyCode, IncotermCode } from '@/rules/types'
 
 export interface LedgerDDSnapshot {
   currency: CurrencyCode
@@ -42,13 +45,28 @@ export interface LedgerRecord {
   ddSnapshot?: LedgerDDSnapshot
 }
 
+export type ForwarderGrade = 'A+' | 'A' | 'B' | 'C' | 'D'
+
 export interface ForwarderStat {
   forwarderName: string
   currency: CurrencyCode
   auditCount: number
+  cleanBillCount: number
+  cleanRatePct: number
   totalBilledMinor: number
   totalSavedMinor: number
   overchargeRatePct: number
+  integrityScore: number
+  grade: ForwarderGrade
+  topCategories: AuditCategory[]
+}
+
+export interface MonthlySavingsPoint {
+  month: string
+  currency: CurrencyCode
+  auditCount: number
+  billedMinor: number
+  savedMinor: number
 }
 
 export interface LedgerAnalytics {
@@ -62,6 +80,7 @@ export interface LedgerAnalytics {
   }>
   forwarderStats: ForwarderStat[]
   categoryBreakdown: Array<{ category: AuditCategory; count: number }>
+  monthlyTrend: MonthlySavingsPoint[]
 }
 
 const DB_NAME = 'freightlint-ledger-db'
@@ -269,17 +288,39 @@ export async function restoreLedgerBackup(
   return listLedgerRecords()
 }
 
+function gradeFromScore(score: number): ForwarderGrade {
+  if (score >= 95) return 'A+'
+  if (score >= 85) return 'A'
+  if (score >= 70) return 'B'
+  if (score >= 50) return 'C'
+  return 'D'
+}
+
 /**
  * Computes pure multi-currency-safe ledger analytics:
- * cumulative savings per currency, forwarder overbilling leaderboard, and top discrepancy categories.
+ * cumulative savings per currency, forwarder integrity scorecards (0-100 / A+-D),
+ * top discrepancy categories, and monthly leak/recovery trend.
  */
 export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics {
   const ccyMap = new Map<
     CurrencyCode,
     { currency: CurrencyCode; totalBilledMinor: number; totalHardSavedMinor: number; totalDDSavedMinor: number; auditCount: number }
   >()
-  const forwarderMap = new Map<string, ForwarderStat>()
+  const forwarderAcc = new Map<
+    string,
+    {
+      forwarderName: string
+      currency: CurrencyCode
+      auditCount: number
+      cleanBillCount: number
+      totalErrors: number
+      totalBilledMinor: number
+      totalSavedMinor: number
+      catCounts: Map<AuditCategory, number>
+    }
+  >()
   const catMap = new Map<AuditCategory, number>()
+  const monthMap = new Map<string, MonthlySavingsPoint>()
 
   for (const rec of records) {
     // Currency summary (never mix currencies)
@@ -308,42 +349,130 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
       ccyMap.set(ddCcy, ddEntry)
     }
 
-    // Forwarder leaderboard keyed by forwarderName + currency
+    // Monthly trend keyed by YYYY-MM + currency
+    const monthTag = (rec.savedAt || '').slice(0, 7) || 'Unknown'
+    const mKey = `${monthTag}::${rec.settlementCurrency}`
+    const mPoint = monthMap.get(mKey) ?? {
+      month: monthTag,
+      currency: rec.settlementCurrency,
+      auditCount: 0,
+      billedMinor: 0,
+      savedMinor: 0,
+    }
+    mPoint.auditCount += 1
+    mPoint.billedMinor += rec.totalBilledMinor
+    mPoint.savedMinor +=
+      rec.totalHardDisputedMinor +
+      (rec.ddSnapshot && rec.ddSnapshot.currency === rec.settlementCurrency
+        ? rec.ddSnapshot.overchargeMinor
+        : 0)
+    monthMap.set(mKey, mPoint)
+
+    // Forwarder scorecard accumulator keyed by forwarderName + currency
     const fKey = `${rec.forwarderName}::${rec.settlementCurrency}`
-    const fStat = forwarderMap.get(fKey) ?? {
+    const fAcc = forwarderAcc.get(fKey) ?? {
       forwarderName: rec.forwarderName,
       currency: rec.settlementCurrency,
       auditCount: 0,
+      cleanBillCount: 0,
+      totalErrors: 0,
       totalBilledMinor: 0,
       totalSavedMinor: 0,
-      overchargeRatePct: 0,
+      catCounts: new Map<AuditCategory, number>(),
     }
-    fStat.auditCount += 1
-    fStat.totalBilledMinor += rec.totalBilledMinor
-    fStat.totalSavedMinor += rec.totalHardDisputedMinor
-    fStat.overchargeRatePct =
-      fStat.totalBilledMinor > 0
-        ? Number(((fStat.totalSavedMinor / fStat.totalBilledMinor) * 100).toFixed(1))
-        : 0
-    forwarderMap.set(fKey, fStat)
+    fAcc.auditCount += 1
+    if (rec.counts.error === 0 && rec.totalHardDisputedMinor === 0) {
+      fAcc.cleanBillCount += 1
+    }
+    fAcc.totalErrors += rec.counts.error
+    fAcc.totalBilledMinor += rec.totalBilledMinor
+    fAcc.totalSavedMinor += rec.totalHardDisputedMinor
+    forwarderAcc.set(fKey, fAcc)
 
-    // Category distribution
+    // Category distribution (global + per-forwarder)
     for (const [cat, count] of Object.entries(rec.categoryCounts)) {
       if (count && count > 0) {
         const key = cat as AuditCategory
         catMap.set(key, (catMap.get(key) ?? 0) + count)
+        fAcc.catCounts.set(key, (fAcc.catCounts.get(key) ?? 0) + count)
       }
     }
   }
+
+  const forwarderStats: ForwarderStat[] = [...forwarderAcc.values()]
+    .map((f) => {
+      const overchargeRatePct =
+        f.totalBilledMinor > 0
+          ? Number(((f.totalSavedMinor / f.totalBilledMinor) * 100).toFixed(1))
+          : 0
+      const cleanRatePct =
+        f.auditCount > 0 ? Math.round((f.cleanBillCount / f.auditCount) * 100) : 100
+
+      const overchargePenalty = Math.min(60, Math.round(overchargeRatePct * 3))
+      const dirtyRatioPenalty = Math.round((1 - f.cleanBillCount / Math.max(1, f.auditCount)) * 25)
+      const errorDensityPenalty = Math.min(15, Math.round((f.totalErrors / Math.max(1, f.auditCount)) * 5))
+      const integrityScore = Math.max(
+        0,
+        Math.min(100, 100 - overchargePenalty - dirtyRatioPenalty - errorDensityPenalty),
+      )
+
+      const topCategories = [...f.catCounts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([c]) => c)
+
+      return {
+        forwarderName: f.forwarderName,
+        currency: f.currency,
+        auditCount: f.auditCount,
+        cleanBillCount: f.cleanBillCount,
+        cleanRatePct,
+        totalBilledMinor: f.totalBilledMinor,
+        totalSavedMinor: f.totalSavedMinor,
+        overchargeRatePct,
+        integrityScore,
+        grade: gradeFromScore(integrityScore),
+        topCategories,
+      }
+    })
+    .sort((a, b) => b.totalSavedMinor - a.totalSavedMinor)
+
+  const monthlyTrend = [...monthMap.values()].sort((a, b) => a.month.localeCompare(b.month))
 
   return {
     totalAudits: records.length,
     savingsByCurrency: [...ccyMap.values()].sort(
       (a, b) => b.totalHardSavedMinor + b.totalDDSavedMinor - (a.totalHardSavedMinor + a.totalDDSavedMinor),
     ),
-    forwarderStats: [...forwarderMap.values()].sort((a, b) => b.totalSavedMinor - a.totalSavedMinor),
+    forwarderStats,
     categoryBreakdown: [...catMap.entries()]
       .map(([category, count]) => ({ category, count }))
       .sort((a, b) => b.count - a.count),
+    monthlyTrend,
   }
+}
+
+/**
+ * Converts persisted IndexedDB LedgerRecords into lightweight PriorLedgerReference[]
+ * consumed by R8 (Cross-Month Duplicate Billing Detector).
+ */
+export function ledgerRecordsToPriorRefs(
+  records: LedgerRecord[],
+  rulesPack: RulesPack = DEFAULT_RULES_PACK,
+): PriorLedgerReference[] {
+  const normalizer = new ChargeNormalizer(rulesPack.taxonomy)
+  return records.map((rec) => ({
+    recordId: rec.id,
+    savedAt: rec.savedAt,
+    shipmentRef: rec.shipmentRef,
+    forwarderName: rec.forwarderName,
+    billedLineKeys: rec.billItems.map((item) => ({
+      rawName: item.rawName,
+      canonicalId: normalizer.normalize(item.rawName).canonicalId,
+      billedSettlementMinor: toMinor(
+        item.billedSettlementAmount ?? item.billedAmount,
+        rec.settlementCurrency,
+      ),
+    })),
+  }))
 }

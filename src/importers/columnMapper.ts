@@ -12,6 +12,14 @@ import type {
 
 const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: RegExp[] }> = [
   {
+    role: 'blNo',
+    patterns: [
+      /^(?:提单号|提单|业务单号|工作号|进仓编号|委托编号|主单号|分单号|单号)$/i,
+      /^(?:b\/?l\s*no\.?|mbl|hbl|job\s*no\.?|ref\s*no\.?|shipment\s*no\.?|awb\s*no\.?)$/i,
+      /(?:提单号|业务单号|工作号|b\/?l\s*no|shipment\s*ref)/i,
+    ],
+  },
+  {
     role: 'rawName',
     patterns: [
       /^(?:费用名称|费用项目|项目名称|品名|收费项目|科目|费用明细|费用)$/i,
@@ -289,6 +297,7 @@ export function applyColumnMapping(
       parsedFx !== null && parsedFx > 0 && currency !== defaultCurrency ? parsedFx : undefined
 
     const containerNo = getCell(row, 'containerNo') || undefined
+    const blNo = getCell(row, 'blNo') || undefined
     const id = `imp-${sheet.sourceType}-${r + 1}`
 
     rows.push({
@@ -305,6 +314,7 @@ export function applyColumnMapping(
         billedFxRate,
         billedSettlementAmount: parsedSettlement !== null ? parsedSettlement : undefined,
         containerNo,
+        blNo,
       },
       quoteItem: {
         id: `q-${id}`,
