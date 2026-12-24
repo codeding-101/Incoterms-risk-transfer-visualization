@@ -202,6 +202,139 @@
           "doc_fee": { "currency": "CNY", "unit": "per_bl", "min": 250, "max": 500, "typical": 350 }
         }
       }
+    },
+    "VNSGN": {
+      "nameZh": "胡志明港 (越南)",
+      "nameEn": "Ho Chi Minh City (VNSGN)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 115, "max": 165, "typical": 135 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 15, "typical": 10 },
+          "vgm_fee": { "currency": "USD", "unit": "per_container", "min": 0, "max": 25, "typical": 15 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 90, "typical": 65 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 175, "max": 240, "typical": 205 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 15, "typical": 10 },
+          "vgm_fee": { "currency": "USD", "unit": "per_container", "min": 0, "max": 25, "typical": 15 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 90, "typical": 65 },
+          "ams_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 18, "max": 38, "typical": 25 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "handling_fee": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 55, "typical": 35 }
+        }
+      }
+    },
+    "VNHPH": {
+      "nameZh": "海防港 (越南)",
+      "nameEn": "Haiphong (VNHPH)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 115, "max": 165, "typical": 135 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 90, "typical": 65 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 175, "max": 240, "typical": 205 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 90, "typical": 65 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 18, "max": 38, "typical": 25 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 }
+        }
+      }
+    },
+    "MYPKG": {
+      "nameZh": "巴生港 (马来西亚)",
+      "nameEn": "Port Klang (MYPKG)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 105, "max": 155, "typical": 125 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 65, "typical": 50 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 6, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 40, "max": 85, "typical": 60 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 155, "max": 225, "typical": 185 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 65, "typical": 50 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 6, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 40, "max": 85, "typical": 60 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 15, "max": 35, "typical": 22 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 65, "typical": 50 }
+        }
+      }
+    },
+    "THLCH": {
+      "nameZh": "林查班港 (泰国)",
+      "nameEn": "Laem Chabang (THLCH)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 85, "max": 135, "typical": 105 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 6, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 95, "typical": 65 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 135, "max": 205, "typical": 165 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 6, "max": 15, "typical": 10 },
+          "export_customs": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 95, "typical": 65 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 16, "max": 35, "typical": 24 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 35, "max": 60, "typical": 45 }
+        }
+      }
+    },
+    "HKHKG": {
+      "nameZh": "香港港",
+      "nameEn": "Hong Kong (HKHKG)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "HKD", "unit": "per_container", "min": 1900, "max": 2600, "typical": 2200 },
+          "doc_fee": { "currency": "HKD", "unit": "per_bl", "min": 450, "max": 750, "typical": 580 },
+          "seal_fee": { "currency": "HKD", "unit": "per_container", "min": 40, "max": 90, "typical": 60 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "HKD", "unit": "per_container", "min": 2800, "max": 3700, "typical": 3250 },
+          "doc_fee": { "currency": "HKD", "unit": "per_bl", "min": 450, "max": 750, "typical": 580 },
+          "seal_fee": { "currency": "HKD", "unit": "per_container", "min": 40, "max": 90, "typical": 60 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "HKD", "unit": "per_cbm", "min": 200, "max": 420, "typical": 280 },
+          "doc_fee": { "currency": "HKD", "unit": "per_bl", "min": 400, "max": 680, "typical": 500 }
+        }
+      }
+    },
+    "TWKHH": {
+      "nameZh": "高雄港",
+      "nameEn": "Kaohsiung (TWKHH)",
+      "benchmarks": {
+        "20GP": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 165, "max": 235, "typical": 195 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 75, "typical": 55 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 18, "typical": 12 }
+        },
+        "40HQ": {
+          "origin_thc": { "currency": "USD", "unit": "per_container", "min": 215, "max": 300, "typical": 255 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 75, "typical": 55 },
+          "seal_fee": { "currency": "USD", "unit": "per_container", "min": 8, "max": 18, "typical": 12 }
+        },
+        "LCL": {
+          "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 20, "max": 42, "typical": 30 },
+          "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 75, "typical": 55 }
+        }
+      }
     }
   }
 }

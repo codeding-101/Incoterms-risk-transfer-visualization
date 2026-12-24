@@ -347,7 +347,7 @@
       "nameEn": "Destination Terminal Handling Charge (DTHC)",
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_cbm",
-      "aliases": ["DTHC", "D-THC", "DEST THC", "DESTINATION THC", "DDC", "目的港码头费", "目的港THC", "目的港港杂费", "目的港码头操作费"]
+      "aliases": ["DESTINATION TERMINAL HANDLING CHARGE", "DESTINATION TERMINAL HANDLING", "DEST TERMINAL HANDLING", "DTHC", "D-THC", "DEST THC", "DESTINATION THC", "DDC", "目的港码头费", "目的港THC", "目的港港杂费", "目的港码头操作费"]
     },
     {
       "id": "dest_cisf",
@@ -365,7 +365,7 @@
       "nameEn": "Destination Delivery Order (D/O) Fee",
       "expectedUnitFcl": "per_bl",
       "expectedUnitLcl": "per_bl",
-      "aliases": ["D/O", "DO FEE", "DELIVERY ORDER", "换单费", "目的港换单费", "提货单费"]
+      "aliases": ["DESTINATION DELIVERY ORDER", "DEST DELIVERY ORDER", "DELIVERY ORDER FEE", "D/O", "DO FEE", "DELIVERY ORDER", "换单费", "目的港换单费", "提货单费"]
     },
     {
       "id": "dest_cfs",
@@ -374,7 +374,16 @@
       "nameEn": "Destination CFS / Deconsolidation Fee",
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_cbm",
-      "aliases": ["DEST CFS", "DCFS", "DECONSOLIDATION", "STRIPPING", "目的港拆箱费", "分拨费", "拆箱费"]
+      "aliases": ["DESTINATION CFS", "DESTINATION DECONSOLIDATION", "DEST CFS", "DCFS", "DECONSOLIDATION", "STRIPPING", "UNSTUFFING", "目的港拆箱费", "分拨费", "拆箱费"]
+    },
+    {
+      "id": "dest_handling",
+      "stage": "destination_local",
+      "nameZh": "目的港操作/交单杂费",
+      "nameEn": "Destination Handling / Handover Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["HANDOVER", "HANDOVER FEE", "DEST HANDLING", "DESTINATION HANDLING", "DESTINATION SERVICE", "LCL SERVICE", "PORT CONGESTION DEST", "目的港操作费", "目的港代理费", "目的港杂费", "交单费", "理货费"]
     },
     {
       "id": "import_customs",

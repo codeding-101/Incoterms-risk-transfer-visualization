@@ -47,6 +47,62 @@
         "2026-12-25",
         "2026-12-26"
       ]
+    },
+    "GB_PORT_2026": {
+      "nameZh": "英国菲力斯托法定假日 (2026)",
+      "nameEn": "UK Felixstowe Bank Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-05-04",
+        "2026-05-25",
+        "2026-08-31",
+        "2026-12-25",
+        "2026-12-28"
+      ]
+    },
+    "BE_PORT_2026": {
+      "nameZh": "比利时安特卫普法定假日 (2026)",
+      "nameEn": "Belgium Antwerp Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-04-06",
+        "2026-05-01",
+        "2026-05-14",
+        "2026-05-25",
+        "2026-07-21",
+        "2026-08-15",
+        "2026-11-01",
+        "2026-11-11",
+        "2026-12-25"
+      ]
+    },
+    "SG_PORT_2026": {
+      "nameZh": "新加坡港口法定假日 (2026)",
+      "nameEn": "Singapore Public Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-02-17",
+        "2026-02-18",
+        "2026-04-03",
+        "2026-05-01",
+        "2026-08-09",
+        "2026-12-25"
+      ]
+    },
+    "AU_PORT_2026": {
+      "nameZh": "澳洲墨尔本法定假日 (2026)",
+      "nameEn": "Australia Melbourne Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-01-26",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-04-25",
+        "2026-12-25",
+        "2026-12-26"
+      ]
     }
   },
   "templates": [
@@ -183,6 +239,128 @@
         "tiers": [
           { "fromDay": 1, "toDay": 4, "dailyRate": 155 },
           { "fromDay": 5, "toDay": null, "dailyRate": 210 }
+        ]
+      }
+    },
+    {
+      "id": "USSAV_IMPORT_40HQ_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "ONE / USEC Typical",
+      "portCode": "USSAV",
+      "portNameZh": "萨凡纳港 (美东)",
+      "portNameEn": "Savannah (USSAV)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "US_PORT_2026",
+      "demurrage": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 215 },
+          { "fromDay": 5, "toDay": 9, "dailyRate": 290 },
+          { "fromDay": 10, "toDay": null, "dailyRate": 365 }
+        ]
+      },
+      "detention": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 165 },
+          { "fromDay": 5, "toDay": null, "dailyRate": 225 }
+        ]
+      }
+    },
+    {
+      "id": "GBFXT_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "Evergreen / UK Typical",
+      "portCode": "GBFXT",
+      "portNameZh": "菲力斯托港 (英国)",
+      "portNameEn": "Felixstowe (GBFXT)",
+      "containerType": "40HQ",
+      "currency": "GBP",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "GB_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 85 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 125 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 170 }
+        ]
+      }
+    },
+    {
+      "id": "BEANR_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "Hapag-Lloyd / EU Typical",
+      "portCode": "BEANR",
+      "portNameZh": "安特卫普港 (比利时)",
+      "portNameEn": "Antwerp (BEANR)",
+      "containerType": "40HQ",
+      "currency": "EUR",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "BE_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 95 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 145 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 195 }
+        ]
+      }
+    },
+    {
+      "id": "SGSIN_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "APL / SEA Hub Typical",
+      "portCode": "SGSIN",
+      "portNameZh": "新加坡港",
+      "portNameEn": "Singapore (SGSIN)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "SG_PORT_2026",
+      "combined": {
+        "freeDays": 5,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 75 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 115 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 160 }
+        ]
+      }
+    },
+    {
+      "id": "AUMEL_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "ANL / AU Typical",
+      "portCode": "AUMEL",
+      "portNameZh": "墨尔本港 (澳洲)",
+      "portNameEn": "Melbourne (AUMEL)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "AU_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 130 },
+          { "fromDay": 5, "toDay": 9, "dailyRate": 185 },
+          { "fromDay": 10, "toDay": null, "dailyRate": 240 }
         ]
       }
     }
