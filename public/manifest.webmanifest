@@ -1,0 +1,18 @@
+{
+  "name": "FreightLint — Freight Bill Auditor & D&D Verifier",
+  "short_name": "FreightLint",
+  "description": "Local-first open-source freight bill auditor & Demurrage/Detention (D&D) verifier. Zero server, zero data upload.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
