@@ -19,6 +19,10 @@ export type AuditCategory =
   | 'fx'
   | 'incoterm'
   | 'benchmark'
+  | 'weight_volume'
+  | 'prior_duplicate'
+  | 'lcl_trap'
+  | 'junk_fee'
 
 export interface ShipmentContext {
   shipmentRef?: string
@@ -31,6 +35,10 @@ export interface ShipmentContext {
   containerCount: number
   blCount: number
   volumeCbm?: number
+  /** Actual gross weight in KG for LCL W/M and AIR volumetric weight verification (R7). */
+  actualGrossWeightKg?: number
+  /** Volumetric ratio in KG per CBM (LCL default 1000, fast-boat 363/500, AIR default 167). */
+  volumetricRatioKgPerCbm?: number
   originPortCode?: string
   settlementCurrency: CurrencyCode
   /**
@@ -53,7 +61,21 @@ export interface BillLineItem {
   billedFxRate?: number
   billedSettlementAmount?: number
   containerNo?: string
+  /** Optional B/L or Job reference number used for multi-shipment Monthly SOA batch auditing. */
+  blNo?: string
   notes?: string
+}
+
+export interface PriorLedgerReference {
+  recordId: string
+  savedAt: string
+  shipmentRef: string
+  forwarderName: string
+  billedLineKeys: Array<{
+    rawName: string
+    canonicalId: string | null
+    billedSettlementMinor: number
+  }>
 }
 
 export interface QuoteBaselineItem {
@@ -86,6 +108,8 @@ export interface AuditInput {
   shipment: ShipmentContext
   billItems: BillLineItem[]
   quoteItems?: QuoteBaselineItem[]
+  /** Optional historical ledger summaries for cross-month duplicate billing detection (R8). */
+  priorLedgerRefs?: PriorLedgerReference[]
 }
 
 export interface AuditContext {
@@ -94,6 +118,7 @@ export interface AuditContext {
   quoteLines: PreparedQuoteLine[]
   allInPresent: boolean
   allInIncludedIds: ReadonlySet<string>
+  priorLedgerRefs: PriorLedgerReference[]
 }
 
 export interface AuditFinding {

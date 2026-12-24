@@ -11,6 +11,10 @@ import { unitMismatchRule } from './rules/unitMismatchRule'
 import { quoteVarianceRule } from './rules/quoteVarianceRule'
 import { fxMarkupRule } from './rules/fxMarkupRule'
 import { incotermAndBenchmarkRule } from './rules/incotermAndBenchmarkRule'
+import { chargeableWeightRule } from './rules/chargeableWeightRule'
+import { priorLedgerDuplicateRule } from './rules/priorLedgerDuplicateRule'
+import { lclDestinationTrapRule } from './rules/lclDestinationTrapRule'
+import { junkFeeRule } from './rules/junkFeeRule'
 import type {
   AuditContext,
   AuditFinding,
@@ -29,6 +33,10 @@ export const DEFAULT_AUDIT_RULES: readonly AuditRule[] = [
   quoteVarianceRule,
   fxMarkupRule,
   incotermAndBenchmarkRule,
+  chargeableWeightRule,
+  priorLedgerDuplicateRule,
+  lclDestinationTrapRule,
+  junkFeeRule,
 ]
 
 function resolveEffectiveFxRate(
@@ -108,6 +116,7 @@ export function runFreightAudit(
     quoteLines: preparedQuoteLines,
     allInPresent,
     allInIncludedIds,
+    priorLedgerRefs: input.priorLedgerRefs ?? [],
   }
 
   const allFindings: AuditFinding[] = []
