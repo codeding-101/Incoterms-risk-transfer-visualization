@@ -15,6 +15,10 @@ import { chargeableWeightRule } from './rules/chargeableWeightRule'
 import { priorLedgerDuplicateRule } from './rules/priorLedgerDuplicateRule'
 import { lclDestinationTrapRule } from './rules/lclDestinationTrapRule'
 import { junkFeeRule } from './rules/junkFeeRule'
+import { airFreightAndFscRule } from './rules/airFreightAndFscRule'
+import { tradeLaneRule } from './rules/tradeLaneRule'
+import { freightVatTaxRule } from './rules/freightVatTaxRule'
+import { customPolicyRule } from './rules/customPolicyRule'
 import type {
   AuditContext,
   AuditFinding,
@@ -37,6 +41,10 @@ export const DEFAULT_AUDIT_RULES: readonly AuditRule[] = [
   priorLedgerDuplicateRule,
   lclDestinationTrapRule,
   junkFeeRule,
+  airFreightAndFscRule,
+  tradeLaneRule,
+  freightVatTaxRule,
+  customPolicyRule,
 ]
 
 function resolveEffectiveFxRate(
@@ -117,6 +125,7 @@ export function runFreightAudit(
     allInPresent,
     allInIncludedIds,
     priorLedgerRefs: input.priorLedgerRefs ?? [],
+    customPolicies: input.customPolicies ?? [],
   }
 
   const allFindings: AuditFinding[] = []

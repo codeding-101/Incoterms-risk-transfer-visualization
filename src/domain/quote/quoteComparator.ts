@@ -77,6 +77,12 @@ function resolveOfferQty(item: QuoteBaselineItem, shipment: ShipmentContext): nu
   if (item.quantity !== undefined && item.quantity > 0) return item.quantity
   if (item.unit === 'per_container') return Math.max(1, shipment.containerCount)
   if (item.unit === 'per_cbm') return Math.max(1, shipment.volumeCbm ?? 1)
+  if (item.unit === 'per_kg') {
+    const gross = shipment.actualGrossWeightKg ?? 0
+    const volKg = (shipment.volumeCbm ?? 0) * (shipment.volumetricRatioKgPerCbm ?? 167)
+    const cw = Math.ceil(Math.max(gross, volKg, 1) * 2) / 2
+    return cw
+  }
   if (item.unit === 'per_bl') return Math.max(1, shipment.blCount)
   return 1
 }
@@ -85,6 +91,8 @@ function getMandatoryChargeIds(shipment: ShipmentContext): string[] {
   const mandatory: string[] = []
   if (shipment.transportMode === 'LCL') {
     mandatory.push('lcl_cfs_origin', 'doc_fee')
+  } else if (shipment.transportMode === 'AIR') {
+    mandatory.push('air_awb_fee', 'export_customs')
   } else if (shipment.transportMode === 'FCL') {
     mandatory.push('origin_thc', 'doc_fee', 'seal_fee', 'vgm_fee')
   }
@@ -148,18 +156,23 @@ export function compareForwarderQuotes(params: {
 
       quotedTotalMinor += settleAtOfferFx
 
-      // Unify Ocean Freight & Ocean Freight All-In under the same row for apples-to-apples PK
+      // Unify Ocean Freight & All-In, THC & ORC, and AWB & DOC under apples-to-apples rows
       const rowKey =
         norm.canonicalId === 'ocean_freight_all_in'
           ? 'ocean_freight'
           : norm.canonicalId === 'origin_orc'
             ? 'origin_thc'
-            : (norm.canonicalId ?? `custom::${item.rawName.trim().toLowerCase()}`)
+            : shipment.transportMode === 'AIR' && norm.canonicalId === 'doc_fee'
+              ? 'air_awb_fee'
+              : (norm.canonicalId ?? `custom::${item.rawName.trim().toLowerCase()}`)
 
       if (norm.canonicalId) {
         presentCanonicalIds.add(norm.canonicalId)
         if (norm.canonicalId === 'origin_orc') presentCanonicalIds.add('origin_thc')
         if (norm.canonicalId === 'ocean_freight_all_in') presentCanonicalIds.add('ocean_freight')
+        if (shipment.transportMode === 'AIR' && norm.canonicalId === 'doc_fee') {
+          presentCanonicalIds.add('air_awb_fee')
+        }
       }
 
       bucketAmountsMinor[rowKey] = (bucketAmountsMinor[rowKey] ?? 0) + settleAtOfferFx

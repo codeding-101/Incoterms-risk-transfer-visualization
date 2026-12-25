@@ -7,6 +7,7 @@ import { runFreightAudit } from './auditPipeline'
 import type {
   AuditReport,
   BillLineItem,
+  CustomPolicyRule,
   PriorLedgerReference,
   ShipmentContext,
 } from './types'
@@ -53,6 +54,8 @@ export interface BatchSoaInput {
   contractRateCards?: ContractRateCard[]
   /** Optional explicit rate card ID applied to all matching shipments in this SOA. */
   forcedRateCardId?: string
+  /** Optional user-defined enterprise audit redline policies (R14). */
+  customPolicies?: CustomPolicyRule[]
   rulesPack?: RulesPack
 }
 
@@ -121,6 +124,7 @@ export function runBatchSoaAudit(input: BatchSoaInput): BatchSoaAuditReport {
         billItems: items,
         quoteItems: activeCard?.items,
         priorLedgerRefs: input.priorLedgerRefs,
+        customPolicies: input.customPolicies,
       },
       { rulesPack },
     )

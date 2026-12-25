@@ -23,6 +23,53 @@ export type AuditCategory =
   | 'prior_duplicate'
   | 'lcl_trap'
   | 'junk_fee'
+  | 'air_surcharge'
+  | 'trade_lane'
+  | 'tax_vat'
+  | 'custom_policy'
+
+export type CustomPolicyAction =
+  | 'BLOCK_CHARGE'
+  | 'MAX_UNIT_PRICE'
+  | 'MAX_LINE_TOTAL'
+  | 'REQUIRE_APPROVAL_OVER'
+
+export interface CustomPolicyRule {
+  id: string
+  name: string
+  enabled: boolean
+  action: CustomPolicyAction
+  severity: AuditSeverity
+  /** Optional canonical taxonomy charge ID (e.g. 'doc_fee', 'origin_thc'). */
+  canonicalId?: string
+  /** Optional pipe/comma-separated case-insensitive keywords matched against raw charge names. */
+  keywordPattern?: string
+  /** Numeric cap or approval threshold for MAX_UNIT_PRICE / MAX_LINE_TOTAL / REQUIRE_APPROVAL_OVER. */
+  limitAmount?: number
+  /** Currency of limitAmount (defaults to shipment settlementCurrency when omitted). */
+  limitCurrency?: CurrencyCode
+  /** Optional forwarder substring filter (blank = applies to all forwarders). */
+  forwarderPattern?: string
+  /** Optional origin port UN/LOCODE filter (blank = applies to all ports). */
+  originPortCode?: string
+  /** Optional transport mode filter (blank = applies to all modes). */
+  transportMode?: TransportMode
+  /** Optional internal finance/SOP clause cited in findings and dispute sheets. */
+  policyNote?: string
+  updatedAt?: string
+}
+
+export type DestinationRegion =
+  | 'US_WEST'
+  | 'US_EAST'
+  | 'EUROPE'
+  | 'UK'
+  | 'CANADA'
+  | 'JAPAN'
+  | 'SE_ASIA'
+  | 'AUSTRALIA'
+  | 'MIDDLE_EAST'
+  | 'OTHER'
 
 export interface ShipmentContext {
   shipmentRef?: string
@@ -40,6 +87,8 @@ export interface ShipmentContext {
   /** Volumetric ratio in KG per CBM (LCL default 1000, fast-boat 363/500, AIR default 167). */
   volumetricRatioKgPerCbm?: number
   originPortCode?: string
+  /** Optional destination trade-lane region for R12 geographic/regulatory surcharge auditing. */
+  destinationRegion?: DestinationRegion
   settlementCurrency: CurrencyCode
   /**
    * Benchmark FX rates to settlementCurrency: 1 unit of key currency = rate units of settlementCurrency.
@@ -110,6 +159,8 @@ export interface AuditInput {
   quoteItems?: QuoteBaselineItem[]
   /** Optional historical ledger summaries for cross-month duplicate billing detection (R8). */
   priorLedgerRefs?: PriorLedgerReference[]
+  /** Optional user-defined enterprise audit redline policies (R14). */
+  customPolicies?: CustomPolicyRule[]
 }
 
 export interface AuditContext {
@@ -119,6 +170,7 @@ export interface AuditContext {
   allInPresent: boolean
   allInIncludedIds: ReadonlySet<string>
   priorLedgerRefs: PriorLedgerReference[]
+  customPolicies: CustomPolicyRule[]
 }
 
 export interface AuditFinding {

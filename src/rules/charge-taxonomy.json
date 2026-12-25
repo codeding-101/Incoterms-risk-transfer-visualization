@@ -32,6 +32,45 @@
       "aliases": ["A/F", "AIR FREIGHT", "AIR CARGO", "空运费", "航空运费"]
     },
     {
+      "id": "air_awb_fee",
+      "stage": "origin_local",
+      "nameZh": "空运主单/分单费 (AWB/HAWB)",
+      "nameEn": "Air Waybill (AWB / HAWB) Fee",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "bl_document_fee",
+      "aliases": ["AIR WAYBILL", "AIRWAY BILL", "AWB FEE", "HAWB FEE", "MAWB FEE", "AWB", "HAWB", "MAWB", "空运单费", "空运主单费", "空运分单费", "主单费", "分单费"]
+    },
+    {
+      "id": "air_fsc",
+      "stage": "main_surcharge",
+      "nameZh": "空运/快递燃油附加费 (FSC)",
+      "nameEn": "Air / Express Fuel Surcharge (FSC)",
+      "expectedUnitFcl": "per_kg",
+      "expectedUnitLcl": "per_kg",
+      "conflictGroup": "air_fuel_fsc",
+      "aliases": ["AIR FUEL SURCHARGE", "EXPRESS FUEL SURCHARGE", "AIR FSC", "FUEL SURCHARGE FSC", "FSC", "空运燃油附加费", "航空燃油附加费", "快递燃油附加费", "空运燃油费"]
+    },
+    {
+      "id": "air_ssc",
+      "stage": "security_filing",
+      "nameZh": "空运安检 / 战争附加费 (SSC)",
+      "nameEn": "Air Security / Screening Surcharge (SSC)",
+      "expectedUnitFcl": "per_kg",
+      "expectedUnitLcl": "per_kg",
+      "conflictGroup": "air_security_ssc",
+      "aliases": ["AIR SECURITY SURCHARGE", "SECURITY SCREENING", "X-RAY SCREENING", "AIR SECURITY", "SSC", "MYC", "空运安检费", "航空安检费", "空运战争险", "安检附加费"]
+    },
+    {
+      "id": "express_remote_area",
+      "stage": "destination_delivery",
+      "nameZh": "快递偏远地区派送费 (RAS)",
+      "nameEn": "Express Remote Area Surcharge (RAS)",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["REMOTE AREA SURCHARGE", "EXTENDED AREA SURCHARGE", "REMOTE AREA", "RAS", "偏远地区派送费", "偏远派送费", "偏远附加费"]
+    },
+    {
       "id": "origin_thc",
       "stage": "origin_local",
       "nameZh": "起运港码头操作费 (THC)",
@@ -166,6 +205,15 @@
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_shipment",
       "aliases": ["DROP OFF", "PRE-GATE", "PRE GATE", "落箱费", "预进港费", "提空落箱费", "异地还箱费"]
+    },
+    {
+      "id": "freight_vat_tax",
+      "stage": "origin_local",
+      "nameZh": "货运税点 / 增值税开票费",
+      "nameEn": "Freight VAT / Invoice Tax Surcharge",
+      "expectedUnitFcl": "percentage",
+      "expectedUnitLcl": "percentage",
+      "aliases": ["FREIGHT VAT", "VAT SURCHARGE", "TAX SURCHARGE", "INVOICE TAX", "VALUE ADDED TAX FREIGHT", "开票费", "加收税点", "发票税点", "货运税点", "税点", "代开税费", "增值税开票费", "税金"]
     },
     {
       "id": "export_customs",
