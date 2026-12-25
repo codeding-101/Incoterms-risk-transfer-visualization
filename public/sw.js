@@ -1,4 +1,4 @@
-const CACHE_NAME = 'freightlint-offline-v1.4'
+const CACHE_NAME = 'freightlint-offline-v1.8'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
