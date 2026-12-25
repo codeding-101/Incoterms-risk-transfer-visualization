@@ -9,10 +9,23 @@ import {
   type TradeParty,
   type TransportMode,
 } from '@/rules'
-import type { ShipmentContext } from '@/domain/audit/types'
+import type { DestinationRegion, ShipmentContext } from '@/domain/audit/types'
 import { computeChargeableMetrics } from '@/domain/audit/rules/chargeableWeightRule'
 import { fetchPublicBenchmarkFxRates } from '@/importers/fxFetcher'
 import { UI_TEXT, type Locale } from '../i18n'
+
+const DESTINATION_REGIONS: Array<{ id: DestinationRegion; zh: string; en: string }> = [
+  { id: 'US_WEST', zh: '美西 (USWC)', en: 'US West Coast' },
+  { id: 'US_EAST', zh: '美东 (USEC)', en: 'US East Coast' },
+  { id: 'EUROPE', zh: '欧洲大陆 (EU)', en: 'Europe (EU)' },
+  { id: 'UK', zh: '英国 (UK)', en: 'United Kingdom' },
+  { id: 'CANADA', zh: '加拿大 (CA)', en: 'Canada' },
+  { id: 'JAPAN', zh: '日本 (JP)', en: 'Japan' },
+  { id: 'SE_ASIA', zh: '东南亚 (SEA)', en: 'Southeast Asia' },
+  { id: 'AUSTRALIA', zh: '澳新 (AU/NZ)', en: 'Australia / NZ' },
+  { id: 'MIDDLE_EAST', zh: '中东 / 红海 (ME)', en: 'Middle East / Red Sea' },
+  { id: 'OTHER', zh: '其他航线', en: 'Other Lane' },
+]
 
 const INCOTERMS: IncotermCode[] = [
   'EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP',
@@ -90,8 +103,10 @@ export function ShipmentContextPanel({
           </span>
           <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
             {shipment.transportMode === 'LCL'
-              ? `LCL ${shipment.volumeCbm ?? 1} CBM`
-              : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`}
+              ? `LCL ${shipment.volumeCbm ?? 1} CBM / ${shipment.blCount} B/L`
+              : shipment.transportMode === 'AIR'
+                ? `AIR ${shipment.actualGrossWeightKg ?? 0} KG / ${shipment.blCount} AWB`
+                : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`}
           </span>
           {shipment.isNominatedForwarder && (
             <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
@@ -159,7 +174,7 @@ export function ShipmentContextPanel({
             <span className="font-medium text-slate-500">{t.containerSize}</span>
             <select
               value={shipment.containerSize ?? '40HQ'}
-              disabled={shipment.transportMode === 'LCL'}
+              disabled={shipment.transportMode !== 'FCL'}
               onChange={(e) => update('containerSize', e.target.value as ContainerSizeMode)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 disabled:bg-slate-50 disabled:text-slate-400 focus:border-teal-600 focus:outline-none"
             >
@@ -209,6 +224,29 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-slate-500">
+              {locale === 'zh' ? '目的港航线 (R12)' : 'Dest Trade Lane (R12)'}
+            </span>
+            <select
+              value={shipment.destinationRegion ?? ''}
+              onChange={(e) =>
+                update(
+                  'destinationRegion',
+                  (e.target.value || undefined) as DestinationRegion | undefined,
+                )
+              }
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+            >
+              <option value="">{locale === 'zh' ? '不限航线' : 'Any Lane'}</option>
+              {DESTINATION_REGIONS.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {locale === 'zh' ? r.zh : r.en}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-slate-500">{t.settlementCurrency}</span>
             <select
               value={shipment.settlementCurrency}
@@ -223,31 +261,33 @@ export function ShipmentContextPanel({
             </select>
           </label>
 
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.benchmarkUsdFx}</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={shipment.benchmarkFxRates.USD ?? ''}
-              placeholder="7.15"
-              onChange={(e) => updateFx('USD', e.target.value)}
-              className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium text-slate-500">USD FX</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={shipment.benchmarkFxRates.USD ?? ''}
+                placeholder="7.15"
+                onChange={(e) => updateFx('USD', e.target.value)}
+                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              />
+            </label>
 
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.benchmarkEurFx}</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={shipment.benchmarkFxRates.EUR ?? ''}
-              placeholder="7.75"
-              onChange={(e) => updateFx('EUR', e.target.value)}
-              className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
-            />
-          </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium text-slate-500">EUR FX</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={shipment.benchmarkFxRates.EUR ?? ''}
+                placeholder="7.75"
+                onChange={(e) => updateFx('EUR', e.target.value)}
+                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              />
+            </label>
+          </div>
 
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-slate-500">{t.fxThreshold}</span>

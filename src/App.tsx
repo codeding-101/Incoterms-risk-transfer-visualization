@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { DEFAULT_RULES_PACK, type RulesPack } from '@/rules'
 import {
   loadCustomRulesPackOverrides,
   saveCustomRulesPackOverrides,
   type RulePackKind,
 } from '@/rules/rulePackValidator'
-import { runFreightAudit, type BillLineItem, type QuoteBaselineItem, type ShipmentContext } from '@/domain/audit/auditPipeline'
+import {
+  runFreightAudit,
+  type BillLineItem,
+  type CustomPolicyRule,
+  type QuoteBaselineItem,
+  type ShipmentContext,
+} from '@/domain/audit/auditPipeline'
 import type { BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { getDefaultDDInput } from '@/domain/dd/ddTemplates'
@@ -30,9 +36,20 @@ import {
   type DecodedRuleShareResult,
 } from '@/storage/shareLink'
 import {
+  DEFAULT_CONTRACT_RATE_CARDS,
+  deleteContractRateCard,
   loadContractRateCards,
+  saveContractRateCards,
   upsertContractRateCard,
 } from '@/storage/contractRateCards'
+import {
+  DEFAULT_CUSTOM_POLICY_PRESETS,
+  deleteCustomPolicy,
+  loadCustomPolicies,
+  saveCustomPolicies,
+  toggleCustomPolicy,
+  upsertCustomPolicy,
+} from '@/storage/customPolicies'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type { WorkspaceRestoreSummary } from '@/storage/workspaceBackup'
 import { TopBar, type WorkspaceView } from './ui/components/TopBar'
@@ -42,14 +59,31 @@ import { ShipmentContextPanel } from './ui/components/ShipmentContextPanel'
 import { BillEditorTable } from './ui/components/BillEditorTable'
 import { FindingsInspector } from './ui/components/FindingsInspector'
 import { TextPasteModal } from './ui/components/TextPasteModal'
-import { FileImportModal } from './ui/components/FileImportModal'
-import { DisputeExportModal } from './ui/components/DisputeExportModal'
-import { SettingsAndExtensionsModal } from './ui/components/SettingsAndExtensionsModal'
-import { DDWorkbench } from './ui/components/dd/DDWorkbench'
-import { LedgerView } from './ui/components/ledger/LedgerView'
-import { SoaBatchView } from './ui/components/soa/SoaBatchView'
-import { QuoteCompareView } from './ui/components/quote/QuoteCompareView'
 import type { Locale } from './ui/i18n'
+
+const FileImportModal = lazy(() =>
+  import('./ui/components/FileImportModal').then((m) => ({ default: m.FileImportModal })),
+)
+const DisputeExportModal = lazy(() =>
+  import('./ui/components/DisputeExportModal').then((m) => ({ default: m.DisputeExportModal })),
+)
+const SettingsAndExtensionsModal = lazy(() =>
+  import('./ui/components/SettingsAndExtensionsModal').then((m) => ({
+    default: m.SettingsAndExtensionsModal,
+  })),
+)
+const DDWorkbench = lazy(() =>
+  import('./ui/components/dd/DDWorkbench').then((m) => ({ default: m.DDWorkbench })),
+)
+const LedgerView = lazy(() =>
+  import('./ui/components/ledger/LedgerView').then((m) => ({ default: m.LedgerView })),
+)
+const SoaBatchView = lazy(() =>
+  import('./ui/components/soa/SoaBatchView').then((m) => ({ default: m.SoaBatchView })),
+)
+const QuoteCompareView = lazy(() =>
+  import('./ui/components/quote/QuoteCompareView').then((m) => ({ default: m.QuoteCompareView })),
+)
 
 const DEFAULT_DEMO = DEMO_SCENARIOS[1]! // CIF Ningbo 3x40HQ showcasing all rules + quote baseline
 
@@ -84,6 +118,13 @@ export function App() {
   const [contractRateCards, setContractRateCards] = useState<ContractRateCard[]>(() =>
     loadContractRateCards(),
   )
+  const [customPolicies, setCustomPolicies] = useState<CustomPolicyRule[]>(() =>
+    loadCustomPolicies(),
+  )
+  const activePolicyCount = useMemo(
+    () => customPolicies.filter((p) => p.enabled).length,
+    [customPolicies],
+  )
   const activeRulesPack = useMemo<RulesPack>(
     () => ({
       ...DEFAULT_RULES_PACK,
@@ -98,6 +139,9 @@ export function App() {
   const [fileImportTarget, setFileImportTarget] = useState<'bill' | 'quote' | 'soa' | null>(null)
   const [exportModalOpen, setExportModalOpen] = useState(false)
   const [extensionsModalOpen, setExtensionsModalOpen] = useState(false)
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<
+    'rules' | 'contracts' | 'policies' | 'ai'
+  >('rules')
 
   const [ledgerRecords, setLedgerRecords] = useState<LedgerRecord[]>([])
   const [activeLedgerRecordId, setActiveLedgerRecordId] = useState<string | null>(null)
@@ -124,6 +168,35 @@ export function App() {
     return () => window.removeEventListener('hashchange', inspectHash)
   }, [])
 
+  // Power-user keyboard shortcuts (Alt+1..5 switch workspace tabs, Esc closes open modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (pasteTarget) setPasteTarget(null)
+        else if (fileImportTarget) setFileImportTarget(null)
+        else if (exportModalOpen) setExportModalOpen(false)
+        else if (extensionsModalOpen) setExtensionsModalOpen(false)
+        return
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const viewByDigit: Record<string, WorkspaceView> = {
+          '1': 'audit',
+          '2': 'soa',
+          '3': 'compare',
+          '4': 'dd',
+          '5': 'ledger',
+        }
+        const nextView = viewByDigit[e.key]
+        if (nextView) {
+          e.preventDefault()
+          setActiveView(nextView)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pasteTarget, fileImportTarget, exportModalOpen, extensionsModalOpen])
+
   const clearShareHash = () => {
     setPendingSharedRules(null)
     if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
@@ -133,18 +206,76 @@ export function App() {
 
   const handleApplySharedRules = () => {
     if (!pendingSharedRules?.valid) return
-    setCustomRuleOverrides((prev) => {
-      const next = { ...prev, ...pendingSharedRules.validOverrides }
-      saveCustomRulesPackOverrides(next)
-      return next
-    })
+    if (pendingSharedRules.includedKinds.length > 0) {
+      setCustomRuleOverrides((prev) => {
+        const next = { ...prev, ...pendingSharedRules.validOverrides }
+        saveCustomRulesPackOverrides(next)
+        return next
+      })
+    }
+    if (pendingSharedRules.validRateCards.length > 0) {
+      setContractRateCards((prev) => {
+        let merged = [...prev]
+        for (const card of pendingSharedRules.validRateCards) {
+          merged = upsertContractRateCard(merged, card)
+        }
+        return merged
+      })
+    }
+    if (pendingSharedRules.validCustomPolicies.length > 0) {
+      setCustomPolicies((prev) => {
+        let merged = [...prev]
+        for (const pol of pendingSharedRules.validCustomPolicies) {
+          merged = upsertCustomPolicy(merged, pol)
+        }
+        return merged
+      })
+    }
     clearShareHash()
+  }
+
+  const handleUpsertPolicy = (
+    pol: Omit<CustomPolicyRule, 'id' | 'updatedAt'> & { id?: string },
+  ) => {
+    setCustomPolicies((prev) => upsertCustomPolicy(prev, pol))
+  }
+
+  const handleTogglePolicy = (id: string) => {
+    setCustomPolicies((prev) => toggleCustomPolicy(prev, id))
+  }
+
+  const handleDeletePolicy = (id: string) => {
+    setCustomPolicies((prev) => deleteCustomPolicy(prev, id))
+  }
+
+  const handleResetPolicies = () => {
+    const fresh = DEFAULT_CUSTOM_POLICY_PRESETS.map((p) => ({ ...p }))
+    setCustomPolicies(saveCustomPolicies(fresh))
+  }
+
+  const handleUpsertRateCard = (
+    card: Omit<ContractRateCard, 'id' | 'updatedAt'> & { id?: string },
+  ) => {
+    setContractRateCards((prev) => upsertContractRateCard(prev, card))
+  }
+
+  const handleDeleteRateCard = (id: string) => {
+    setContractRateCards((prev) => deleteContractRateCard(prev, id))
+  }
+
+  const handleResetRateCards = () => {
+    const fresh = DEFAULT_CONTRACT_RATE_CARDS.map((c) => ({
+      ...c,
+      items: c.items.map((i) => ({ ...i })),
+    }))
+    setContractRateCards(saveContractRateCards(fresh))
   }
 
   const handleRestoreWorkspace = (summary: WorkspaceRestoreSummary) => {
     setCustomRuleOverrides(summary.customRuleOverrides)
     setLedgerRecords(summary.ledgerRecords)
     setContractRateCards(summary.contractRateCards)
+    setCustomPolicies(summary.customPolicies)
   }
 
   const handleSaveContractRateCard = (
@@ -187,10 +318,11 @@ export function App() {
           billItems,
           quoteItems,
           priorLedgerRefs: singleBillPriorRefs,
+          customPolicies,
         },
         { rulesPack: activeRulesPack },
       ),
-    [shipment, billItems, quoteItems, singleBillPriorRefs, activeRulesPack],
+    [shipment, billItems, quoteItems, singleBillPriorRefs, customPolicies, activeRulesPack],
   )
 
   const ddResult = useMemo(() => {
@@ -423,12 +555,15 @@ export function App() {
         locale={locale}
         activeView={activeView}
         ledgerCount={ledgerRecords.length}
-        customRuleCount={Object.keys(customRuleOverrides).length}
+        customRuleCount={Object.keys(customRuleOverrides).length + activePolicyCount}
         justSaved={justSaved}
         onSwitchView={setActiveView}
         onSaveToLedger={() => void handleSaveToLedger()}
         onOpenDisputeExport={() => setExportModalOpen(true)}
-        onOpenExtensions={() => setExtensionsModalOpen(true)}
+        onOpenExtensions={() => {
+          setExtensionsInitialTab('rules')
+          setExtensionsModalOpen(true)
+        }}
         onToggleLocale={() => setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'))}
       />
 
@@ -445,8 +580,20 @@ export function App() {
               <p className="font-bold">
                 {pendingSharedRules.valid
                   ? locale === 'zh'
-                    ? `收到零服务器团队分享的自定义规则包（包含 ${pendingSharedRules.includedKinds.length} 项，已通过严格 Schema 校验）`
-                    : `Received validated Team Shared Rule Pack (${pendingSharedRules.includedKinds.length} pack(s))`
+                    ? `收到零服务器团队分享配置（${[
+                        pendingSharedRules.includedKinds.length > 0
+                          ? `${pendingSharedRules.includedKinds.length} 项规则包`
+                          : null,
+                        pendingSharedRules.validRateCards.length > 0
+                          ? `${pendingSharedRules.validRateCards.length} 套协议价目表`
+                          : null,
+                        pendingSharedRules.validCustomPolicies.length > 0
+                          ? `${pendingSharedRules.validCustomPolicies.length} 条企业红线`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' + ')}，已通过严格校验）`
+                    : `Received validated Team Share (${pendingSharedRules.includedKinds.length} rule pack(s), ${pendingSharedRules.validRateCards.length} rate card(s), ${pendingSharedRules.validCustomPolicies.length} policy rule(s))`
                   : locale === 'zh'
                     ? '团队分享链接校验失败，已安全拦截（未修改本地规则）'
                     : 'Shared rule link failed validation and was safely blocked'}
@@ -456,8 +603,15 @@ export function App() {
                   {pendingSharedRules.bundle?.teamNote
                     ? `${locale === 'zh' ? '团队备注' : 'Note'}：${pendingSharedRules.bundle.teamNote} · `
                     : ''}
-                  {locale === 'zh' ? '包含规则：' : 'Includes: '}
-                  {pendingSharedRules.includedKinds.join(', ')}
+                  {pendingSharedRules.includedKinds.length > 0
+                    ? `${locale === 'zh' ? '规则：' : 'Rules: '}${pendingSharedRules.includedKinds.join(', ')}`
+                    : ''}
+                  {pendingSharedRules.validRateCards.length > 0
+                    ? `${pendingSharedRules.includedKinds.length > 0 ? ' · ' : ''}${locale === 'zh' ? '协议库：' : 'Rate Cards: '}${pendingSharedRules.validRateCards.map((c) => c.name).slice(0, 2).join(' / ')}`
+                    : ''}
+                  {pendingSharedRules.validCustomPolicies.length > 0
+                    ? `${pendingSharedRules.includedKinds.length > 0 || pendingSharedRules.validRateCards.length > 0 ? ' · ' : ''}${locale === 'zh' ? '红线：' : 'Policies: '}${pendingSharedRules.validCustomPolicies.map((p) => p.name).slice(0, 2).join(' / ')}`
+                    : ''}
                   {pendingSharedRules.bundle?.sharedAt ? ` (${pendingSharedRules.bundle.sharedAt})` : ''}
                 </p>
               ) : (
@@ -501,7 +655,7 @@ export function App() {
               onResetBlank={handleResetBlank}
             />
 
-            <KpiSummaryStrip locale={locale} report={report} />
+            <KpiSummaryStrip locale={locale} report={report} shipment={shipment} />
 
             <ShipmentContextPanel
               locale={locale}
@@ -541,71 +695,87 @@ export function App() {
                   onLocateLine={handleLocateLine}
                   ddSample={hasLinkedDD ? ddInput : undefined}
                   onOpenDDWorkbench={() => setActiveView('dd')}
+                  activePolicyCount={activePolicyCount}
+                  onOpenPolicies={() => {
+                    setExtensionsInitialTab('policies')
+                    setExtensionsModalOpen(true)
+                  }}
                 />
               </div>
             </div>
           </>
         )}
 
-        {activeView === 'soa' && (
-          <SoaBatchView
-            locale={locale}
-            forwarderName={soaForwarder}
-            defaultShipment={soaDefaultShipment}
-            billItems={soaItems}
-            perBlOverrides={soaOverrides}
-            priorLedgerRefs={priorLedgerRefs}
-            contractRateCards={contractRateCards}
-            rulesPack={activeRulesPack}
-            onLoadDemo={handleLoadSoaDemo}
-            onOpenImportModal={() => setFileImportTarget('soa')}
-            onDrillIntoShipment={handleDrillIntoSoaShipment}
-          />
-        )}
-
-        {activeView === 'compare' && (
-          <QuoteCompareView
-            locale={locale}
-            shipment={compareShipment}
-            offers={compareOffers}
-            rulesPack={activeRulesPack}
-            onChangeShipment={setCompareShipment}
-            onChangeOffers={setCompareOffers}
-            onLoadDemo={handleLoadCompareDemo}
-            onLockWinnerAsBaseline={handleLockWinnerAsBaseline}
-            onSaveAsContractCard={(fwd, items, rfq) =>
-              handleSaveContractRateCard(
-                `${fwd} · ${rfq.originPortCode || 'ANY'} ${rfq.transportMode === 'FCL' ? (rfq.containerSize ?? '40HQ') : rfq.transportMode}`,
-                items,
-                { ...rfq, forwarderName: fwd },
-              )
+        {activeView !== 'audit' && (
+          <Suspense
+            fallback={
+              <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-xs text-slate-500 shadow-2xs">
+                {locale === 'zh' ? '正在加载本地工作台模块...' : 'Loading local workspace module...'}
+              </div>
             }
-          />
-        )}
+          >
+            {activeView === 'soa' && (
+              <SoaBatchView
+                locale={locale}
+                forwarderName={soaForwarder}
+                defaultShipment={soaDefaultShipment}
+                billItems={soaItems}
+                perBlOverrides={soaOverrides}
+                priorLedgerRefs={priorLedgerRefs}
+                contractRateCards={contractRateCards}
+                customPolicies={customPolicies}
+                rulesPack={activeRulesPack}
+                onLoadDemo={handleLoadSoaDemo}
+                onOpenImportModal={() => setFileImportTarget('soa')}
+                onDrillIntoShipment={handleDrillIntoSoaShipment}
+              />
+            )}
 
-        {activeView === 'dd' && (
-          <DDWorkbench
-            locale={locale}
-            activeTemplateId={ddTemplateId}
-            input={ddInput}
-            rulesPack={activeRulesPack}
-            onChange={(next, nextTplId) => {
-              setDdInput(next)
-              setHasLinkedDD(true)
-              if (nextTplId !== undefined) setDdTemplateId(nextTplId)
-            }}
-          />
-        )}
+            {activeView === 'compare' && (
+              <QuoteCompareView
+                locale={locale}
+                shipment={compareShipment}
+                offers={compareOffers}
+                rulesPack={activeRulesPack}
+                onChangeShipment={setCompareShipment}
+                onChangeOffers={setCompareOffers}
+                onLoadDemo={handleLoadCompareDemo}
+                onLockWinnerAsBaseline={handleLockWinnerAsBaseline}
+                onSaveAsContractCard={(fwd, items, rfq) =>
+                  handleSaveContractRateCard(
+                    `${fwd} · ${rfq.originPortCode || 'ANY'} ${rfq.transportMode === 'FCL' ? (rfq.containerSize ?? '40HQ') : rfq.transportMode}`,
+                    items,
+                    { ...rfq, forwarderName: fwd },
+                  )
+                }
+              />
+            )}
 
-        {activeView === 'ledger' && (
-          <LedgerView
-            locale={locale}
-            records={ledgerRecords}
-            onReopenRecord={handleReopenRecord}
-            onDeleteRecord={(id) => void handleDeleteRecord(id)}
-            onClearAll={() => void handleClearLedger()}
-            onRestoreBackup={handleRestoreLedger}
-          />
+            {activeView === 'dd' && (
+              <DDWorkbench
+                locale={locale}
+                activeTemplateId={ddTemplateId}
+                input={ddInput}
+                rulesPack={activeRulesPack}
+                onChange={(next, nextTplId) => {
+                  setDdInput(next)
+                  setHasLinkedDD(true)
+                  if (nextTplId !== undefined) setDdTemplateId(nextTplId)
+                }}
+              />
+            )}
+
+            {activeView === 'ledger' && (
+              <LedgerView
+                locale={locale}
+                records={ledgerRecords}
+                onReopenRecord={handleReopenRecord}
+                onDeleteRecord={(id) => void handleDeleteRecord(id)}
+                onClearAll={() => void handleClearLedger()}
+                onRestoreBackup={handleRestoreLedger}
+              />
+            )}
+          </Suspense>
         )}
       </main>
 
@@ -619,42 +789,54 @@ export function App() {
         />
       )}
 
-      {fileImportTarget && (
-        <FileImportModal
-          locale={locale}
-          target={fileImportTarget}
-          shipment={fileImportTarget === 'soa' ? soaDefaultShipment : shipment}
-          onApply={handleApplyFileImport}
-          onClose={() => setFileImportTarget(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {fileImportTarget && (
+          <FileImportModal
+            locale={locale}
+            target={fileImportTarget}
+            shipment={fileImportTarget === 'soa' ? soaDefaultShipment : shipment}
+            onApply={handleApplyFileImport}
+            onClose={() => setFileImportTarget(null)}
+          />
+        )}
 
-      {exportModalOpen && (
-        <DisputeExportModal
-          locale={locale}
-          shipment={shipment}
-          billItems={billItems}
-          report={report}
-          ddInput={ddInput}
-          ddResult={ddResult}
-          defaultIncludeDD={activeView === 'dd' || hasLinkedDD}
-          onClose={() => setExportModalOpen(false)}
-        />
-      )}
+        {exportModalOpen && (
+          <DisputeExportModal
+            locale={locale}
+            shipment={shipment}
+            billItems={billItems}
+            report={report}
+            ddInput={ddInput}
+            ddResult={ddResult}
+            defaultIncludeDD={activeView === 'dd' || hasLinkedDD}
+            onClose={() => setExportModalOpen(false)}
+          />
+        )}
 
-      {extensionsModalOpen && (
-        <SettingsAndExtensionsModal
-          locale={locale}
-          activeRulesPack={activeRulesPack}
-          customOverrides={customRuleOverrides}
-          shipment={shipment}
-          onApplyRuleOverride={handleApplyRuleOverride}
-          onResetRuleOverride={handleResetRuleOverride}
-          onRestoreWorkspace={handleRestoreWorkspace}
-          onApplyAiDrafts={handleApplyAiDrafts}
-          onClose={() => setExtensionsModalOpen(false)}
-        />
-      )}
+        {extensionsModalOpen && (
+          <SettingsAndExtensionsModal
+            locale={locale}
+            initialTab={extensionsInitialTab}
+            activeRulesPack={activeRulesPack}
+            customOverrides={customRuleOverrides}
+            contractRateCards={contractRateCards}
+            customPolicies={customPolicies}
+            shipment={shipment}
+            onApplyRuleOverride={handleApplyRuleOverride}
+            onResetRuleOverride={handleResetRuleOverride}
+            onUpsertRateCard={handleUpsertRateCard}
+            onDeleteRateCard={handleDeleteRateCard}
+            onResetRateCards={handleResetRateCards}
+            onUpsertPolicy={handleUpsertPolicy}
+            onTogglePolicy={handleTogglePolicy}
+            onDeletePolicy={handleDeletePolicy}
+            onResetPolicies={handleResetPolicies}
+            onRestoreWorkspace={handleRestoreWorkspace}
+            onApplyAiDrafts={handleApplyAiDrafts}
+            onClose={() => setExtensionsModalOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   )
 }

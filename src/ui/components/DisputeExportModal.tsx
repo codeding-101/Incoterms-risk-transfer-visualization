@@ -1,6 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Check, Copy, FileSpreadsheet, FileText, Printer, ShieldCheck, X } from 'lucide-react'
+import {
+  Check,
+  CheckSquare,
+  Copy,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import { filterAuditReportByFindingIds } from '@/domain/audit/landedCost'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import {
   buildDisputeText,
@@ -9,7 +20,7 @@ import {
 } from '@/exporters/disputeSheet'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { formatMoney } from '@/domain/primitives/money'
-import type { Locale } from '../i18n'
+import { CATEGORY_LABELS, type Locale } from '../i18n'
 
 interface DisputeExportModalProps {
   locale: Locale
@@ -36,19 +47,38 @@ export function DisputeExportModal({
   const [includeDD, setIncludeDD] = useState<boolean>(defaultIncludeDD && Boolean(ddResult))
   const [copied, setCopied] = useState(false)
   const [exportingXlsx, setExportingXlsx] = useState(false)
+  const [selectorOpen, setSelectorOpen] = useState(true)
+  const [selectedFindingIds, setSelectedFindingIds] = useState<Set<string>>(() => {
+    const hardIds = report.findings.filter((f) => !f.isAdvisory).map((f) => f.id)
+    return new Set(hardIds.length > 0 ? hardIds : report.findings.map((f) => f.id))
+  })
+
+  const filteredReport = useMemo(
+    () => filterAuditReportByFindingIds(report, selectedFindingIds),
+    [report, selectedFindingIds],
+  )
+
+  const toggleFinding = (id: string) => {
+    setSelectedFindingIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const disputeText = useMemo(
     () =>
       buildDisputeText({
         shipment,
         billItems,
-        report,
+        report: filteredReport,
         ddInput,
         ddResult: ddResult ?? undefined,
         includeDD,
         language: exportLang,
       }),
-    [shipment, billItems, report, ddInput, ddResult, includeDD, exportLang],
+    [shipment, billItems, filteredReport, ddInput, ddResult, includeDD, exportLang],
   )
 
   const handleCopy = async () => {
@@ -75,7 +105,7 @@ export function DisputeExportModal({
       const buf = await buildDisputeXlsxBuffer({
         shipment,
         billItems,
-        report,
+        report: filteredReport,
         ddInput,
         ddResult: ddResult ?? undefined,
         includeDD,
@@ -182,6 +212,93 @@ export function DisputeExportModal({
 
         {/* Printable Document Preview */}
         <div className="dispute-print-body flex-1 space-y-4 overflow-y-auto p-5">
+          {/* Interactive Selective Dispute Finding Picker (hidden on print) */}
+          {report.findings.length > 0 && (
+            <div className="no-print rounded-xl border border-slate-200 bg-slate-50/70">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectorOpen((v) => !v)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-800"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-teal-600" />
+                  {locale === 'zh'
+                    ? `勾选纳入本次核减单的异常项（已选 ${selectedFindingIds.size} / ${report.findings.length} 项）`
+                    : `Select Findings to Include (${selectedFindingIds.size} / ${report.findings.length})`}
+                </button>
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFindingIds(
+                        new Set(report.findings.filter((f) => !f.isAdvisory).map((f) => f.id)),
+                      )
+                    }
+                    className="cursor-pointer rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {locale === 'zh' ? '仅选硬性异常' : 'Hard Only'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFindingIds(new Set(report.findings.map((f) => f.id)))}
+                    className="cursor-pointer rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {locale === 'zh' ? '全选' : 'All'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFindingIds(new Set())}
+                    className="cursor-pointer rounded border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-500 hover:bg-slate-100"
+                  >
+                    {locale === 'zh' ? '清空' : 'None'}
+                  </button>
+                </div>
+              </div>
+
+              {selectorOpen && (
+                <div className="max-h-36 divide-y divide-slate-100 overflow-y-auto border-t border-slate-200 bg-white px-3.5 py-1">
+                  {report.findings.map((f) => {
+                    const checked = selectedFindingIds.has(f.id)
+                    return (
+                      <label
+                        key={f.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 py-1.5 text-xs hover:bg-slate-50"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleFinding(f.id)}
+                            className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-teal-600"
+                          />
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              f.severity === 'error'
+                                ? 'bg-rose-100 text-rose-800'
+                                : f.severity === 'warning'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-sky-100 text-sky-800'
+                            }`}
+                          >
+                            {CATEGORY_LABELS[locale][f.category]}
+                          </span>
+                          <span className="truncate font-medium text-slate-800">
+                            {locale === 'zh' ? f.titleZh : f.titleEn}
+                          </span>
+                        </div>
+                        <span className="num-tabular shrink-0 font-mono text-[11px] font-bold text-slate-600">
+                          {f.disputedAmountMinor > 0
+                            ? `${f.isAdvisory ? '~' : '-'}${formatMoney(f.disputedAmountMinor, ccy)}`
+                            : '—'}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Executive Summary Banner */}
           <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
             <div>
@@ -189,15 +306,16 @@ export function DisputeExportModal({
                 {exportLang === 'en' ? 'Total Invoiced' : '账单实列总额'}
               </span>
               <p className="num-tabular mt-0.5 text-base font-bold text-slate-900">
-                {formatMoney(report.totalBilledMinor, ccy)}
+                {formatMoney(filteredReport.totalBilledMinor, ccy)}
               </p>
             </div>
             <div>
-              <span className="font-semibold text-rose-700">
-                {exportLang === 'en' ? 'Disputable Savings' : '确定性可核减金额'}
+              <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                <CheckSquare className="h-3.5 w-3.5" />
+                {exportLang === 'en' ? 'Selected Disputable' : '本次主张核减金额'}
               </span>
               <p className="num-tabular mt-0.5 text-base font-bold text-rose-700">
-                {formatMoney(report.totalHardDisputedMinor, ccy)}
+                {formatMoney(filteredReport.totalHardDisputedMinor, ccy)}
               </p>
             </div>
             <div>
@@ -205,7 +323,7 @@ export function DisputeExportModal({
                 {exportLang === 'en' ? 'Audited Payable' : '核定建议应付'}
               </span>
               <p className="num-tabular mt-0.5 text-base font-bold text-teal-900">
-                {formatMoney(report.auditedPayableMinor, ccy)}
+                {formatMoney(filteredReport.auditedPayableMinor, ccy)}
               </p>
             </div>
           </div>

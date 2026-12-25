@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   Layers,
@@ -20,6 +21,7 @@ import { runBatchSoaAudit, type BatchShipmentAuditItem } from '@/domain/audit/ba
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type {
   BillLineItem,
+  CustomPolicyRule,
   PriorLedgerReference,
   ShipmentContext,
 } from '@/domain/audit/types'
@@ -28,7 +30,7 @@ import {
   buildBatchSoaDisputeText,
   buildBatchSoaXlsxBuffer,
 } from '@/exporters/batchDisputeExport'
-import { triggerLocalDownload } from '@/importers/sampleFiles'
+import { downloadSampleSoaXlsx, triggerLocalDownload } from '@/importers/sampleFiles'
 import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
 
@@ -40,6 +42,7 @@ interface SoaBatchViewProps {
   perBlOverrides: Record<string, Partial<ShipmentContext>>
   priorLedgerRefs: PriorLedgerReference[]
   contractRateCards: ContractRateCard[]
+  customPolicies?: CustomPolicyRule[]
   rulesPack: RulesPack
   onLoadDemo: () => void
   onOpenImportModal: () => void
@@ -54,6 +57,7 @@ export function SoaBatchView({
   perBlOverrides,
   priorLedgerRefs,
   contractRateCards,
+  customPolicies = [],
   rulesPack,
   onLoadDemo,
   onOpenImportModal,
@@ -63,6 +67,7 @@ export function SoaBatchView({
   const [rateCardMode, setRateCardMode] = useState<'auto' | 'off' | string>('auto')
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const activePolicyCount = customPolicies.filter((p) => p.enabled).length
 
   const batchReport = useMemo(
     () =>
@@ -74,9 +79,19 @@ export function SoaBatchView({
         contractRateCards: rateCardMode === 'off' ? [] : contractRateCards,
         forcedRateCardId:
           rateCardMode !== 'auto' && rateCardMode !== 'off' ? rateCardMode : undefined,
+        customPolicies,
         rulesPack,
       }),
-    [defaultShipment, billItems, perBlOverrides, priorLedgerRefs, contractRateCards, rateCardMode, rulesPack],
+    [
+      defaultShipment,
+      billItems,
+      perBlOverrides,
+      priorLedgerRefs,
+      contractRateCards,
+      rateCardMode,
+      customPolicies,
+      rulesPack,
+    ],
   )
 
   const ccy = batchReport.settlementCurrency
@@ -138,13 +153,20 @@ export function SoaBatchView({
                   : 'Monthly Statement of Account (SOA) Batch Auditor'}
               </h1>
               <span className="rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
-                R1–R10
+                R1–R14
               </span>
+              {activePolicyCount > 0 && (
+                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                  {locale === 'zh'
+                    ? `R14 红线 ${activePolicyCount} 条生效`
+                    : `R14: ${activePolicyCount} Policy Active`}
+                </span>
+              )}
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
               {locale === 'zh'
-                ? '按提单号 / 业务单号自动拆分月结表，逐票跑 10 大确定性审计规则（含 R4 协议价自动比对 + R7 泡重 + R8 跨月防重 + R9/R10 陷阱拦截）。'
-                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 10 deterministic audit rules (including R4 auto contract rate matching, R7 W/M, R8 prior-ledger & R9/R10 traps).'}
+                ? '按提单号 / 业务单号自动拆分月结表，逐票跑 14 大确定性审计规则（含 R4 协议价 + R7/R11 空运泡重 + R8 跨月防重 + R9–R14 陷阱/航线/税点/企业红线）。'
+                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 14 deterministic audit rules (R1–R14 including R4 contracts, R8 prior-ledger, R12/R13 lane/VAT & R14 company policies).'}
             </p>
           </div>
         </div>
@@ -168,6 +190,15 @@ export function SoaBatchView({
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             {locale === 'zh' ? '导入月结 Excel / CSV / PDF' : 'Import SOA File'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void downloadSampleSoaXlsx()}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-400" />
+            {locale === 'zh' ? '下载模板 (.xlsx)' : 'Sample .xlsx'}
           </button>
 
           <button
@@ -483,8 +514,8 @@ export function SoaBatchView({
                     {s.report.findings.length === 0 ? (
                       <p className="text-xs text-emerald-700">
                         {locale === 'zh'
-                          ? '该提单所有费用均通过 R1–R10 校验，未发现多收或重复计费。'
-                          : 'All charges on this B/L passed R1–R10 deterministic audit checks.'}
+                          ? '该提单所有费用均通过 R1–R14 校验，未发现多收或重复计费。'
+                          : 'All charges on this B/L passed R1–R14 deterministic audit checks.'}
                       </p>
                     ) : (
                       <ul className="space-y-2">

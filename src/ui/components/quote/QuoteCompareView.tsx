@@ -5,6 +5,8 @@ import {
   BookmarkPlus,
   Check,
   ClipboardPaste,
+  Copy,
+  FileSpreadsheet,
   Plus,
   Scale,
   Sparkles,
@@ -20,6 +22,11 @@ import {
 } from '@/domain/quote/quoteComparator'
 import { formatMoney } from '@/domain/primitives/money'
 import { draftsToQuoteItems, parseFreightText } from '@/importers/textParser'
+import {
+  buildQuoteCompareSummaryText,
+  buildQuoteCompareWorkbook,
+} from '@/exporters/quoteCompareExport'
+import { triggerLocalDownload } from '@/importers/sampleFiles'
 import type { Locale } from '../../i18n'
 
 const CURRENCIES: CurrencyCode[] = ['CNY', 'USD', 'EUR', 'GBP', 'HKD', 'JPY']
@@ -58,6 +65,8 @@ export function QuoteCompareView({
   const [pasteOfferId, setPasteOfferId] = useState<string | null>(null)
   const [pasteBuffer, setPasteBuffer] = useState('')
   const [savedCardOfferId, setSavedCardOfferId] = useState<string | null>(null)
+  const [copiedApproval, setCopiedApproval] = useState(false)
+  const [exportingXlsx, setExportingXlsx] = useState(false)
 
   const ports = Object.entries(rulesPack.portBenchmarks.ports)
   const result = useMemo(
@@ -116,6 +125,35 @@ export function QuoteCompareView({
     setPasteBuffer('')
   }
 
+  const handleCopyApprovalText = async () => {
+    const text = buildQuoteCompareSummaryText(result, shipment, locale)
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      ta.remove()
+    }
+    setCopiedApproval(true)
+    setTimeout(() => setCopiedApproval(false), 1800)
+  }
+
+  const handleExportCompareXlsx = async () => {
+    setExportingXlsx(true)
+    try {
+      const blob = await buildQuoteCompareWorkbook(result, shipment, locale)
+      triggerLocalDownload(
+        blob,
+        `FreightLint-Quote-PK-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      )
+    } finally {
+      setExportingXlsx(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
@@ -151,6 +189,33 @@ export function QuoteCompareView({
           >
             <Sparkles className="h-3.5 w-3.5 text-teal-600" />
             {locale === 'zh' ? '载入 3 家货代比价示例' : 'Load 3-Forwarder PK Demo'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyApprovalText()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {copiedApproval ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-slate-500" />
+            )}
+            {copiedApproval
+              ? locale === 'zh'
+                ? '已复制审批摘要'
+                : 'Copied!'
+              : locale === 'zh'
+                ? '复制审批摘要'
+                : 'Copy Approval'}
+          </button>
+          <button
+            type="button"
+            disabled={exportingXlsx}
+            onClick={() => void handleExportCompareXlsx()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-40"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            {locale === 'zh' ? '导出比价表 (.xlsx)' : 'Export .xlsx'}
           </button>
           <button
             type="button"
@@ -194,13 +259,16 @@ export function QuoteCompareView({
               onChangeShipment({
                 ...shipment,
                 transportMode: mode,
-                containerSize: mode === 'LCL' ? 'LCL' : '40HQ',
+                containerSize: mode === 'LCL' ? 'LCL' : mode === 'AIR' ? undefined : '40HQ',
+                actualGrossWeightKg:
+                  mode === 'AIR' ? (shipment.actualGrossWeightKg ?? 300) : shipment.actualGrossWeightKg,
               })
             }}
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
           >
             <option value="FCL">FCL</option>
             <option value="LCL">LCL</option>
+            <option value="AIR">AIR</option>
           </select>
         </label>
 
@@ -208,11 +276,11 @@ export function QuoteCompareView({
           <span className="font-medium text-slate-500">{locale === 'zh' ? '柜型' : 'Size'}</span>
           <select
             value={shipment.containerSize ?? '40HQ'}
-            disabled={shipment.transportMode === 'LCL'}
+            disabled={shipment.transportMode !== 'FCL'}
             onChange={(e) =>
               onChangeShipment({ ...shipment, containerSize: e.target.value as ContainerSizeMode })
             }
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 disabled:bg-slate-50"
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 disabled:bg-slate-50 disabled:text-slate-400"
           >
             <option value="20GP">20GP</option>
             <option value="40HQ">40HQ / 40GP</option>
@@ -226,9 +294,13 @@ export function QuoteCompareView({
               ? locale === 'zh'
                 ? '货量 (CBM)'
                 : 'Volume (CBM)'
-              : locale === 'zh'
-                ? '柜量 (Cntrs)'
-                : 'Containers'}
+              : shipment.transportMode === 'AIR'
+                ? locale === 'zh'
+                  ? '计费重 (KG)'
+                  : 'Chg Wt (KG)'
+                : locale === 'zh'
+                  ? '柜量 (Cntrs)'
+                  : 'Containers'}
           </span>
           <input
             type="number"
@@ -237,14 +309,18 @@ export function QuoteCompareView({
             value={
               shipment.transportMode === 'LCL'
                 ? (shipment.volumeCbm ?? 1)
-                : shipment.containerCount
+                : shipment.transportMode === 'AIR'
+                  ? (shipment.actualGrossWeightKg ?? 300)
+                  : shipment.containerCount
             }
             onChange={(e) => {
               const v = Math.max(0.5, Number(e.target.value) || 1)
               onChangeShipment(
                 shipment.transportMode === 'LCL'
                   ? { ...shipment, volumeCbm: v }
-                  : { ...shipment, containerCount: Math.max(1, Math.trunc(v)) },
+                  : shipment.transportMode === 'AIR'
+                    ? { ...shipment, actualGrossWeightKg: v }
+                    : { ...shipment, containerCount: Math.max(1, Math.trunc(v)) },
               )
             }}
             className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-900"

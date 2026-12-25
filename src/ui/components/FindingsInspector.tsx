@@ -7,11 +7,29 @@ import {
   Clock,
   Crosshair,
   Info,
+  ShieldCheck,
 } from 'lucide-react'
 import type { AuditReport, AuditSeverity } from '@/domain/audit/types'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { formatMoney } from '@/domain/primitives/money'
 import { CATEGORY_LABELS, SEVERITY_LABELS, UI_TEXT, type Locale } from '../i18n'
+
+const RULE_MATRIX = [
+  { code: 'R1', id: 'R1_ARITHMETIC', zh: '算术', en: 'Math' },
+  { code: 'R2', id: 'R2_DUPLICATE', zh: '重收', en: 'Dup' },
+  { code: 'R3', id: 'R3_UNIT_MISMATCH', zh: '单位', en: 'Unit' },
+  { code: 'R4', id: 'R4_QUOTE_VARIANCE', zh: '报价', en: 'Quote' },
+  { code: 'R5', id: 'R5_FX_MARKUP', zh: '汇差', en: 'FX' },
+  { code: 'R6', id: 'R6_INCOTERM_BENCHMARK', zh: '术语', en: 'Term' },
+  { code: 'R7', id: 'R7_CHARGEABLE_WEIGHT', zh: '泡重', en: 'W/M' },
+  { code: 'R8', id: 'R8_PRIOR_LEDGER_DUP', zh: '跨月', en: 'Prior' },
+  { code: 'R9', id: 'R9_LCL_DEST_TRAP', zh: '拼箱', en: 'LCL' },
+  { code: 'R10', id: 'R10_JUNK_AND_ANOMALY_FEE', zh: '杂费', en: 'Junk' },
+  { code: 'R11', id: 'R11_AIR_FSC_WEIGHT_BREAK', zh: '空运', en: 'Air' },
+  { code: 'R12', id: 'R12_TRADE_LANE_GEO_AUDIT', zh: '航线', en: 'Lane' },
+  { code: 'R13', id: 'R13_FREIGHT_VAT_TAX_AUDIT', zh: '税点', en: 'VAT' },
+  { code: 'R14', id: 'R14_CUSTOM_POLICY', zh: '红线', en: 'Policy' },
+] as const
 
 interface FindingsInspectorProps {
   locale: Locale
@@ -20,6 +38,8 @@ interface FindingsInspectorProps {
   onLocateLine: (lineItemId: string) => void
   ddSample?: DDCalculationInput
   onOpenDDWorkbench?: () => void
+  activePolicyCount?: number
+  onOpenPolicies?: () => void
 }
 
 export function FindingsInspector({
@@ -29,19 +49,39 @@ export function FindingsInspector({
   onLocateLine,
   ddSample,
   onOpenDDWorkbench,
+  activePolicyCount = 0,
+  onOpenPolicies,
 }: FindingsInspectorProps) {
   const t = UI_TEXT[locale]
   const [severityFilter, setSeverityFilter] = useState<'all' | AuditSeverity>('all')
+  const [ruleFilter, setRuleFilter] = useState<string | null>(null)
+  const [showMatrix, setShowMatrix] = useState(true)
+
+  const ruleHitMap = useMemo(() => {
+    const map = new Map<string, { count: number; worst: AuditSeverity }>()
+    const order: Record<AuditSeverity, number> = { error: 0, warning: 1, advisory: 2 }
+    for (const f of report.findings) {
+      const prev = map.get(f.ruleId)
+      if (!prev) {
+        map.set(f.ruleId, { count: 1, worst: f.severity })
+      } else {
+        prev.count += 1
+        if (order[f.severity] < order[prev.worst]) prev.worst = f.severity
+      }
+    }
+    return map
+  }, [report.findings])
 
   const filteredFindings = useMemo(() => {
-    const base =
+    const bySev =
       severityFilter === 'all'
         ? report.findings
         : report.findings.filter((f) => f.severity === severityFilter)
+    const base = ruleFilter ? bySev.filter((f) => f.ruleId === ruleFilter) : bySev
 
     const rank: Record<AuditSeverity, number> = { error: 0, warning: 1, advisory: 2 }
     return [...base].sort((a, b) => rank[a.severity] - rank[b.severity])
-  }, [report.findings, severityFilter])
+  }, [report.findings, severityFilter, ruleFilter])
 
   const ddResult = useMemo(() => {
     if (!ddSample) return null
@@ -58,10 +98,86 @@ export function FindingsInspector({
         <div className="border-b border-slate-200 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900">{t.inspectorTitle}</h2>
-            <span className="num-tabular rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-              {filteredFindings.length}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowMatrix((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <ShieldCheck className="h-3 w-3 text-teal-600" />
+                {locale === 'zh'
+                  ? `R1–R14 (${ruleHitMap.size} 命中)`
+                  : `R1–R14 (${ruleHitMap.size} hit)`}
+              </button>
+              {onOpenPolicies && (
+                <button
+                  type="button"
+                  onClick={onOpenPolicies}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+                    activePolicyCount > 0
+                      ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {activePolicyCount > 0
+                    ? locale === 'zh'
+                      ? `红线 ${activePolicyCount} 生效`
+                      : `${activePolicyCount} Policy`
+                    : locale === 'zh'
+                      ? '+红线'
+                      : '+Policy'}
+                </button>
+              )}
+              <span className="num-tabular rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                {filteredFindings.length}
+              </span>
+            </div>
           </div>
+
+          {/* ESLint-Style Live R1-R14 Rule Coverage Matrix */}
+          {showMatrix && (
+            <div className="mt-2.5 flex flex-wrap gap-1">
+              {RULE_MATRIX.map((r) => {
+                const hit = ruleHitMap.get(r.id)
+                const selected = ruleFilter === r.id
+                const cls = hit
+                  ? hit.worst === 'error'
+                    ? selected
+                      ? 'border-rose-700 bg-rose-600 text-white'
+                      : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                    : hit.worst === 'warning'
+                      ? selected
+                        ? 'border-amber-700 bg-amber-600 text-white'
+                        : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      : selected
+                        ? 'border-sky-700 bg-sky-600 text-white'
+                        : 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                  : 'border-emerald-200/80 bg-emerald-50/40 text-emerald-700'
+
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    disabled={!hit}
+                    onClick={() => setRuleFilter((prev) => (prev === r.id ? null : r.id))}
+                    title={
+                      hit
+                        ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit.count} hit(s)`
+                        : `${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`
+                    }
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition ${
+                      hit ? 'cursor-pointer' : 'cursor-default opacity-85'
+                    } ${cls}`}
+                  >
+                    <span>
+                      {r.code}·{locale === 'zh' ? r.zh : r.en}
+                    </span>
+                    <span>{hit ? hit.count : '✓'}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {(['all', 'error', 'warning', 'advisory'] as const).map((level) => {

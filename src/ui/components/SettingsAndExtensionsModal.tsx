@@ -10,12 +10,18 @@ import {
   Layers,
   Link2,
   RotateCcw,
+  ScrollText,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Upload,
   X,
 } from 'lucide-react'
 import type { RulesPack } from '@/rules/types'
+import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import type { CustomPolicyRule } from '@/domain/audit/types'
+import { ContractRateCardManager } from './ContractRateCardManager'
+import { CustomPolicyManager } from './CustomPolicyManager'
 import {
   validateRulePackJson,
   type RulePackKind,
@@ -43,12 +49,21 @@ import { UNIT_LABELS, type Locale } from '../i18n'
 
 interface SettingsAndExtensionsModalProps {
   locale: Locale
-  initialTab?: 'rules' | 'ai'
+  initialTab?: 'rules' | 'contracts' | 'policies' | 'ai'
   activeRulesPack: RulesPack
   customOverrides: Partial<RulesPack>
+  contractRateCards?: ContractRateCard[]
+  customPolicies?: CustomPolicyRule[]
   shipment: ShipmentContext
   onApplyRuleOverride: (kind: RulePackKind, data: RulesPack[RulePackKind]) => void
   onResetRuleOverride: (kind?: RulePackKind) => void
+  onUpsertRateCard?: (card: Omit<ContractRateCard, 'id' | 'updatedAt'> & { id?: string }) => void
+  onDeleteRateCard?: (id: string) => void
+  onResetRateCards?: () => void
+  onUpsertPolicy?: (policy: Omit<CustomPolicyRule, 'id' | 'updatedAt'> & { id?: string }) => void
+  onTogglePolicy?: (id: string) => void
+  onDeletePolicy?: (id: string) => void
+  onResetPolicies?: () => void
   onRestoreWorkspace?: (summary: WorkspaceRestoreSummary) => void
   onApplyAiDrafts: (drafts: ParsedChargeDraft[], mode: 'replace' | 'append') => void
   onClose: () => void
@@ -101,14 +116,24 @@ export function SettingsAndExtensionsModal({
   initialTab = 'rules',
   activeRulesPack,
   customOverrides,
+  contractRateCards = [],
+  customPolicies = [],
   shipment,
   onApplyRuleOverride,
   onResetRuleOverride,
+  onUpsertRateCard,
+  onDeleteRateCard,
+  onResetRateCards,
+  onUpsertPolicy,
+  onTogglePolicy,
+  onDeletePolicy,
+  onResetPolicies,
   onRestoreWorkspace,
   onApplyAiDrafts,
   onClose,
 }: SettingsAndExtensionsModalProps) {
-  const [activeTab, setActiveTab] = useState<'rules' | 'ai'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'rules' | 'contracts' | 'policies' | 'ai'>(initialTab)
+  const activePolicyCount = customPolicies.filter((p) => p.enabled).length
 
   // Rule Pack Manager state
   const ruleFileRef = useRef<HTMLInputElement>(null)
@@ -293,8 +318,8 @@ export function SettingsAndExtensionsModal({
     )
     setBackupStatus(
       locale === 'zh'
-        ? `已导出全量备份（${snapshot.ledgerRecords.length} 条台账 + ${snapshot.mappingPresets.length} 套映射模板 + ${snapshot.contractRateCards?.length ?? 0} 套协议价目表 + ${Object.keys(snapshot.customRuleOverrides).length} 项自定义规则）。`
-        : `Exported backup (${snapshot.ledgerRecords.length} ledger items, ${snapshot.mappingPresets.length} presets, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${Object.keys(snapshot.customRuleOverrides).length} rule overrides).`,
+        ? `已导出全量备份（${snapshot.ledgerRecords.length} 条台账 + ${snapshot.mappingPresets.length} 套映射模板 + ${snapshot.contractRateCards?.length ?? 0} 套协议价目表 + ${snapshot.customPolicies?.length ?? 0} 条企业红线 + ${Object.keys(snapshot.customRuleOverrides).length} 项自定义规则）。`
+        : `Exported backup (${snapshot.ledgerRecords.length} ledger items, ${snapshot.mappingPresets.length} presets, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${snapshot.customPolicies?.length ?? 0} policies, ${Object.keys(snapshot.customRuleOverrides).length} rule overrides).`,
     )
   }
 
@@ -306,8 +331,8 @@ export function SettingsAndExtensionsModal({
       onRestoreWorkspace?.(restored)
       setBackupStatus(
         locale === 'zh'
-          ? `恢复成功：已加载 ${restored.ledgerCount} 条台账、${restored.presetCount} 套列映射模板、${restored.rateCardCount} 套协议价目表与 ${restored.ruleOverrideKinds.length} 项规则包。`
-          : `Restored ${restored.ledgerCount} ledger records, ${restored.presetCount} presets, ${restored.rateCardCount} rate cards, and ${restored.ruleOverrideKinds.length} rule pack(s).`,
+          ? `恢复成功：已加载 ${restored.ledgerCount} 条台账、${restored.presetCount} 套列映射模板、${restored.rateCardCount} 套协议价目表、${restored.policyCount} 条企业红线与 ${restored.ruleOverrideKinds.length} 项规则包。`
+          : `Restored ${restored.ledgerCount} ledger records, ${restored.presetCount} presets, ${restored.rateCardCount} rate cards, ${restored.policyCount} policies, and ${restored.ruleOverrideKinds.length} rule pack(s).`,
       )
     } catch (err) {
       setBackupStatus(
@@ -351,7 +376,7 @@ export function SettingsAndExtensionsModal({
         </div>
 
         {/* Sub-Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
@@ -368,6 +393,42 @@ export function SettingsAndExtensionsModal({
                 {overrideCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('contracts')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              activeTab === 'contracts'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ScrollText className="h-3.5 w-3.5" />
+            {locale === 'zh' ? '协议价目表库' : 'Contract Rate Cards'}
+            <span className="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">
+              {contractRateCards.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('policies')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              activeTab === 'policies'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {locale === 'zh' ? '自定义红线 (R14)' : 'Policies (R14)'}
+            <span
+              className={`rounded-full px-1.5 text-[10px] text-white ${
+                activePolicyCount > 0 ? 'bg-rose-500' : 'bg-slate-400'
+              }`}
+            >
+              {activePolicyCount}
+            </span>
           </button>
 
           <button
@@ -672,6 +733,29 @@ export function SettingsAndExtensionsModal({
                 </div>
               </div>
             </>
+          )}
+
+          {activeTab === 'contracts' && (
+            <ContractRateCardManager
+              locale={locale}
+              cards={contractRateCards}
+              activeRulesPack={activeRulesPack}
+              onUpsertCard={(card) => onUpsertRateCard?.(card)}
+              onDeleteCard={(id) => onDeleteRateCard?.(id)}
+              onResetDefaults={() => onResetRateCards?.()}
+            />
+          )}
+
+          {activeTab === 'policies' && (
+            <CustomPolicyManager
+              locale={locale}
+              policies={customPolicies}
+              activeRulesPack={activeRulesPack}
+              onUpsertPolicy={(pol) => onUpsertPolicy?.(pol)}
+              onTogglePolicy={(id) => onTogglePolicy?.(id)}
+              onDeletePolicy={(id) => onDeletePolicy?.(id)}
+              onResetDefaults={() => onResetPolicies?.()}
+            />
           )}
 
           {activeTab === 'ai' && (

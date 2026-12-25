@@ -1,10 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   CalendarDays,
   Check,
+  CheckCircle2,
   ClipboardPaste,
   Copy,
+  Download,
   FileSpreadsheet,
   Plus,
   Sparkles,
@@ -20,13 +23,14 @@ import type {
   DisputedDayEntry,
   DisputeReasonCode,
 } from '@/domain/dd/ddCalculator'
+import { validateIsoContainerNo } from '@/domain/primitives/isoContainer'
 import { formatMoney } from '@/domain/primitives/money'
 import { parseDDBatchFile, parseDDBatchText } from '@/importers/ddBatchParser'
 import {
   buildDDBatchDisputeText,
   buildDDBatchDisputeWorkbook,
 } from '@/exporters/ddBatchExport'
-import { triggerLocalDownload } from '@/importers/sampleFiles'
+import { downloadSampleDDBatchXlsx, triggerLocalDownload } from '@/importers/sampleFiles'
 import { DD_BATCH_PASTE_SAMPLE } from '@/demos/ddBatchDemo'
 import { DDTimelineGrid } from './DDTimelineGrid'
 import type { Locale } from '../../i18n'
@@ -319,6 +323,14 @@ export function DDBatchPanel({
               <Plus className="h-3.5 w-3.5" />
               {locale === 'zh' ? '新增箱行' : 'Add Row'}
             </button>
+            <button
+              type="button"
+              onClick={() => void downloadSampleDDBatchXlsx()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5 text-slate-400" />
+              {locale === 'zh' ? '下载模板 (.xlsx)' : 'Sample .xlsx'}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -445,6 +457,50 @@ export function DDBatchPanel({
                         }
                         className="w-28 rounded border border-transparent bg-transparent px-1 py-0.5 font-mono text-xs font-bold text-slate-900 hover:border-slate-200 focus:border-teal-500 focus:bg-white focus:outline-none"
                       />
+                      {(() => {
+                        const iso = validateIsoContainerNo(item.row.containerNo)
+                        return (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                            {iso.carrierHint && (
+                              <span className="rounded bg-slate-100 px-1 py-0.2 text-[9px] font-bold text-slate-600">
+                                {iso.carrierHint}
+                              </span>
+                            )}
+                            {iso.formatValid && iso.checkDigitValid && (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1 py-0.2 text-[9px] font-bold text-emerald-700"
+                                title="ISO 6346 Check Digit Verified"
+                              >
+                                <CheckCircle2 className="h-2.5 w-2.5" />
+                                ISO✓
+                              </span>
+                            )}
+                            {iso.formatValid && !iso.checkDigitValid && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (iso.ownerCode && iso.category && iso.serial && iso.expectedCheckDigit !== undefined) {
+                                    handleUpdateRow(item.row.id, {
+                                      containerNo: `${iso.ownerCode}${iso.category}${iso.serial}${iso.expectedCheckDigit}`,
+                                    })
+                                  }
+                                }}
+                                title={
+                                  locale === 'zh'
+                                    ? `ISO 6346 校验位异常（应为 ${iso.expectedCheckDigit}），点击可一键修正`
+                                    : `ISO 6346 check-digit mismatch (expected ${iso.expectedCheckDigit}); click to fix`
+                                }
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-amber-100 px-1 py-0.2 text-[9px] font-bold text-amber-900 hover:bg-amber-200"
+                              >
+                                <AlertTriangle className="h-2.5 w-2.5" />
+                                {locale === 'zh'
+                                  ? `校验位应为${iso.expectedCheckDigit}`
+                                  : `Chk:${iso.expectedCheckDigit}`}
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })()}
                       {item.row.note && (
                         <p className="mt-0.5 max-w-[180px] truncate text-[10px] text-slate-500">
                           {item.row.note}
