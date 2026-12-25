@@ -54,7 +54,8 @@ export async function buildBatchSoaXlsxBuffer(
   forwarderName: string,
   language: ExportLanguage,
 ): Promise<ArrayBuffer> {
-  const ExcelJS = (await import('exceljs')).default
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
   const isEn = language === 'en'
   const ccy = batch.settlementCurrency
   const wb = new ExcelJS.Workbook()

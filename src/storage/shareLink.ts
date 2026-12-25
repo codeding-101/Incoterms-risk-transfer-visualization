@@ -4,6 +4,10 @@ import {
   type RulePackKind,
   type RuleValidationIssue,
 } from '@/rules/rulePackValidator'
+import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import type { CustomPolicyRule } from '@/domain/audit/types'
+import { isValidContractRateCard } from './contractRateCards'
+import { isValidCustomPolicyRule } from './customPolicies'
 
 export const SHARE_HASH_PREFIX = '#fl-rules='
 
@@ -12,12 +16,16 @@ export interface SharedRulePackBundle {
   teamNote?: string
   sharedAt: string
   overrides: Partial<RulesPack>
+  contractRateCards?: ContractRateCard[]
+  customPolicies?: CustomPolicyRule[]
 }
 
 export interface DecodedRuleShareResult {
   valid: boolean
   bundle?: SharedRulePackBundle
   validOverrides: Partial<RulesPack>
+  validRateCards: ContractRateCard[]
+  validCustomPolicies: CustomPolicyRule[]
   includedKinds: RulePackKind[]
   issues: RuleValidationIssue[]
 }
@@ -59,18 +67,25 @@ async function gzipDecompress(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * Encodes custom rule pack overrides into a zero-server URL `#hash` string using browser-native gzip.
- * Because URL fragments (`#...`) are never transmitted over HTTP, team tariffs remain 100% local-first.
+ * Encodes custom rule pack overrides and/or Contract Rate Cards into a zero-server URL `#hash` string
+ * using browser-native gzip. Because URL fragments (`#...`) are never transmitted over HTTP,
+ * team tariffs and contract rates remain 100% local-first.
  */
 export async function encodeRuleShareHash(
   overrides: Partial<RulesPack>,
   teamNote?: string,
+  contractRateCards?: ContractRateCard[],
+  customPolicies?: CustomPolicyRule[],
 ): Promise<string> {
   const payload: SharedRulePackBundle = {
     v: 1,
     teamNote: teamNote?.trim() || undefined,
     sharedAt: new Date().toISOString().slice(0, 10),
     overrides,
+    contractRateCards:
+      contractRateCards && contractRateCards.length > 0 ? contractRateCards : undefined,
+    customPolicies:
+      customPolicies && customPolicies.length > 0 ? customPolicies : undefined,
   }
   const utf8 = new TextEncoder().encode(JSON.stringify(payload))
 
@@ -82,7 +97,8 @@ export async function encodeRuleShareHash(
 }
 
 /**
- * Decodes and strictly validates a `#fl-rules=...` share hash against FreightLint's rule pack schema.
+ * Decodes and strictly validates a `#fl-rules=...` share hash against FreightLint's rule pack
+ * and Contract Rate Card schemas.
  */
 export async function decodeRuleShareHash(
   hash: string,
@@ -100,6 +116,8 @@ export async function decodeRuleShareHash(
         return {
           valid: false,
           validOverrides: {},
+          validRateCards: [],
+          validCustomPolicies: [],
           includedKinds: [],
           issues: [
             {
@@ -122,6 +140,8 @@ export async function decodeRuleShareHash(
       return {
         valid: false,
         validOverrides: {},
+        validRateCards: [],
+        validCustomPolicies: [],
         includedKinds: [],
         issues: [
           {
@@ -152,23 +172,42 @@ export async function decodeRuleShareHash(
       }
     }
 
-    if (includedKinds.length === 0 && issues.length === 0) {
+    const validRateCards: ContractRateCard[] = Array.isArray(parsed.contractRateCards)
+      ? parsed.contractRateCards.filter(isValidContractRateCard)
+      : []
+
+    const validCustomPolicies: CustomPolicyRule[] = Array.isArray(parsed.customPolicies)
+      ? parsed.customPolicies.filter(isValidCustomPolicyRule)
+      : []
+
+    if (
+      includedKinds.length === 0 &&
+      validRateCards.length === 0 &&
+      validCustomPolicies.length === 0 &&
+      issues.length === 0
+    ) {
       issues.push({
         path: '$.overrides',
-        messageZh: '分享链接中未包含任何自定义规则包内容。',
-        messageEn: 'Share link contains no rule pack overrides.',
+        messageZh: '分享链接中未包含任何自定义规则包、协议价目表或企业红线内容。',
+        messageEn: 'Share link contains no rule packs, contract rate cards, or company policies.',
       })
     }
 
     return {
-      valid: issues.length === 0 && includedKinds.length > 0,
+      valid:
+        issues.length === 0 &&
+        (includedKinds.length > 0 || validRateCards.length > 0 || validCustomPolicies.length > 0),
       bundle: {
         v: 1,
         teamNote: typeof parsed.teamNote === 'string' ? parsed.teamNote : undefined,
         sharedAt: typeof parsed.sharedAt === 'string' ? parsed.sharedAt : '',
         overrides: validOverrides,
+        contractRateCards: validRateCards.length > 0 ? validRateCards : undefined,
+        customPolicies: validCustomPolicies.length > 0 ? validCustomPolicies : undefined,
       },
       validOverrides,
+      validRateCards,
+      validCustomPolicies,
       includedKinds,
       issues,
     }
@@ -176,6 +215,8 @@ export async function decodeRuleShareHash(
     return {
       valid: false,
       validOverrides: {},
+      validRateCards: [],
+      validCustomPolicies: [],
       includedKinds: [],
       issues: [
         {

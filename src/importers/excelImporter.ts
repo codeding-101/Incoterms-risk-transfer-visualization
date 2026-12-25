@@ -34,7 +34,8 @@ export function stringifyExcelCell(value: unknown): string {
 }
 
 export async function parseXlsxBuffer(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
-  const ExcelJS = (await import('exceljs')).default
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer)
 

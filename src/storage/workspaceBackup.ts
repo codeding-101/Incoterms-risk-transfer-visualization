@@ -6,6 +6,7 @@ import {
 } from '@/rules/rulePackValidator'
 import type { SavedMappingPreset } from '@/importers/tabularTypes'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import type { CustomPolicyRule } from '@/domain/audit/types'
 import {
   listLedgerRecords,
   restoreLedgerBackup,
@@ -17,6 +18,11 @@ import {
   loadContractRateCards,
   saveContractRateCards,
 } from './contractRateCards'
+import {
+  isValidCustomPolicyRule,
+  loadCustomPolicies,
+  saveCustomPolicies,
+} from './customPolicies'
 
 export interface WorkspaceBackupSnapshot {
   schema: 'freightlint-workspace-backup'
@@ -26,21 +32,24 @@ export interface WorkspaceBackupSnapshot {
   mappingPresets: SavedMappingPreset[]
   customRuleOverrides: Partial<RulesPack>
   contractRateCards?: ContractRateCard[]
+  customPolicies?: CustomPolicyRule[]
 }
 
 export interface WorkspaceRestoreSummary {
   ledgerCount: number
   presetCount: number
   rateCardCount: number
+  policyCount: number
   ruleOverrideKinds: RulePackKind[]
   customRuleOverrides: Partial<RulesPack>
   ledgerRecords: LedgerRecord[]
   contractRateCards: ContractRateCard[]
+  customPolicies: CustomPolicyRule[]
 }
 
 /**
  * Exports the entire local FreightLint workspace (IndexedDB ledger + column mapping presets +
- * custom rule packs + saved contract rate cards) as a single portable JSON file.
+ * custom rule packs + saved contract rate cards + custom enterprise policies) as a single portable JSON file.
  */
 export async function buildWorkspaceBackup(
   customRuleOverrides: Partial<RulesPack>,
@@ -48,6 +57,7 @@ export async function buildWorkspaceBackup(
   const ledgerRecords = await listLedgerRecords().catch(() => [])
   const mappingPresets = loadMappingPresets()
   const contractRateCards = loadContractRateCards()
+  const customPolicies = loadCustomPolicies()
   return {
     schema: 'freightlint-workspace-backup',
     version: 1,
@@ -56,6 +66,7 @@ export async function buildWorkspaceBackup(
     mappingPresets,
     customRuleOverrides,
     contractRateCards,
+    customPolicies,
   }
 }
 
@@ -126,13 +137,22 @@ export async function restoreWorkspaceBackup(
     }
   }
 
+  // Validate and restore custom enterprise policies safely
+  let customPolicies = loadCustomPolicies()
+  if (Array.isArray(parsed.customPolicies)) {
+    const validPolicies = parsed.customPolicies.filter(isValidCustomPolicyRule)
+    customPolicies = saveCustomPolicies(validPolicies)
+  }
+
   return {
     ledgerCount: ledgerRecords.length,
     presetCount: presets.length,
     rateCardCount: contractRateCards.length,
+    policyCount: customPolicies.length,
     ruleOverrideKinds,
     customRuleOverrides: validOverrides,
     ledgerRecords,
     contractRateCards,
+    customPolicies,
   }
 }

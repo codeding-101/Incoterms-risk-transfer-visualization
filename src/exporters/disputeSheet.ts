@@ -182,7 +182,8 @@ export function buildDisputeText(input: DisputeSheetInput): string {
  * Generates a styled multi-sheet Excel (.xlsx) Audit & Dispute Workbook locally via ExcelJS.
  */
 export async function buildDisputeXlsxBuffer(input: DisputeSheetInput): Promise<ArrayBuffer> {
-  const ExcelJS = (await import('exceljs')).default
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
   const { shipment, billItems, report, ddResult, includeDD, language } = input
   const isEn = language === 'en'
   const ccy = report.settlementCurrency

@@ -1,3 +1,6 @@
+import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
+import { DD_BATCH_DEMO_ROWS } from '@/demos/ddBatchDemo'
+
 /**
  * Generates realistic local downloadable sample files (CSV & XLSX) so users can test
  * the real local file-parsing & column-mapping pipeline without hunting for a Debit Note.
@@ -24,7 +27,8 @@ export function buildSampleCsvBlob(): Blob {
 }
 
 export async function buildSampleXlsxBlob(): Promise<Blob> {
-  const ExcelJS = (await import('exceljs')).default
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Debit Note')
 
@@ -36,6 +40,102 @@ export async function buildSampleXlsxBlob(): Promise<Blob> {
   return new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
+}
+
+export async function buildSampleSoaXlsxBlob(): Promise<Blob> {
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Monthly SOA')
+
+  const header = ws.addRow([
+    '提单号 B/L No',
+    '费用项目 Charge Name',
+    '币种 CCY',
+    '单价 Unit Price',
+    '数量 Qty',
+    '计费单位 Unit',
+    '原币金额 Billed',
+    '结算汇率 FX',
+  ])
+  header.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }
+
+  for (const item of MONTHLY_SOA_DEMO.billItems) {
+    ws.addRow([
+      item.blNo ?? '',
+      item.rawName,
+      item.currency,
+      item.unitPrice,
+      item.quantity,
+      item.unit,
+      item.billedAmount,
+      item.billedFxRate ?? 1,
+    ])
+  }
+  ws.columns.forEach((c) => {
+    c.width = 18
+  })
+  ws.getColumn(2).width = 28
+
+  const buffer = await wb.xlsx.writeBuffer()
+  return new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+}
+
+export async function buildSampleDDBatchXlsxBlob(): Promise<Blob> {
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Carrier DD Invoice')
+
+  const header = ws.addRow([
+    'Container No',
+    'B/L No',
+    'Size',
+    'Discharge Date',
+    'Available Date (FMC)',
+    'Gate-Out Full',
+    'Empty Return',
+    'Billed Amount (USD)',
+    'Note',
+  ])
+  header.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }
+
+  for (const row of DD_BATCH_DEMO_ROWS) {
+    ws.addRow([
+      row.containerNo,
+      row.blNo ?? '',
+      row.containerSize ?? '40HQ',
+      row.dischargeDate,
+      row.availableDate ?? '',
+      row.gateOutFullDate,
+      row.emptyReturnDate,
+      row.billedAmount,
+      row.note ?? '',
+    ])
+  }
+  ws.columns.forEach((c) => {
+    c.width = 17
+  })
+  ws.getColumn(9).width = 34
+
+  const buffer = await wb.xlsx.writeBuffer()
+  return new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+}
+
+export async function downloadSampleSoaXlsx(): Promise<void> {
+  const blob = await buildSampleSoaXlsxBlob()
+  triggerLocalDownload(blob, 'FreightLint-Sample-Monthly-SOA.xlsx')
+}
+
+export async function downloadSampleDDBatchXlsx(): Promise<void> {
+  const blob = await buildSampleDDBatchXlsxBlob()
+  triggerLocalDownload(blob, 'FreightLint-Sample-DD-MultiContainer.xlsx')
 }
 
 export function triggerLocalDownload(blob: Blob, filename: string): void {
