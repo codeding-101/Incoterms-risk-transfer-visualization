@@ -20,7 +20,24 @@ import {
 } from '@/exporters/disputeSheet'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { formatMoney } from '@/domain/primitives/money'
+import { FormalClaimLetterView } from './FormalClaimLetterView'
 import { CATEGORY_LABELS, type Locale } from '../i18n'
+
+const LETTERHEAD_KEY = 'freightlint.letterhead.v1'
+
+function loadLetterhead(): { companyName: string; contactName: string } {
+  try {
+    const raw = localStorage.getItem(LETTERHEAD_KEY)
+    if (!raw) return { companyName: '', contactName: '' }
+    const parsed = JSON.parse(raw) as Partial<{ companyName: string; contactName: string }>
+    return {
+      companyName: typeof parsed.companyName === 'string' ? parsed.companyName : '',
+      contactName: typeof parsed.contactName === 'string' ? parsed.contactName : '',
+    }
+  } catch {
+    return { companyName: '', contactName: '' }
+  }
+}
 
 interface DisputeExportModalProps {
   locale: Locale
@@ -44,7 +61,23 @@ export function DisputeExportModal({
   onClose,
 }: DisputeExportModalProps) {
   const [exportLang, setExportLang] = useState<ExportLanguage>(locale === 'en' ? 'en' : 'zh')
+  const [previewMode, setPreviewMode] = useState<'letter' | 'text'>('letter')
+  const [letterhead, setLetterhead] = useState<{ companyName: string; contactName: string }>(() =>
+    loadLetterhead(),
+  )
   const [includeDD, setIncludeDD] = useState<boolean>(defaultIncludeDD && Boolean(ddResult))
+
+  const updateLetterhead = (patch: Partial<{ companyName: string; contactName: string }>) => {
+    setLetterhead((prev) => {
+      const next = { ...prev, ...patch }
+      try {
+        localStorage.setItem(LETTERHEAD_KEY, JSON.stringify(next))
+      } catch {
+        // ignore storage quota errors
+      }
+      return next
+    })
+  }
   const [copied, setCopied] = useState(false)
   const [exportingXlsx, setExportingXlsx] = useState(false)
   const [selectorOpen, setSelectorOpen] = useState(true)
@@ -166,8 +199,30 @@ export function DisputeExportModal({
         {/* Options Bar (hidden on print) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-3">
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+              {(
+                [
+                  { id: 'letter', zh: '正式 A4 核减函', en: 'Formal A4 Letter' },
+                  { id: 'text', zh: '微信 / 邮件纯文本', en: 'Chat / Email Text' },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setPreviewMode(mode.id)}
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                    previewMode === mode.id
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {locale === 'zh' ? mode.zh : mode.en}
+                </button>
+              ))}
+            </div>
+
             <span className="text-xs font-semibold text-slate-600">
-              {locale === 'zh' ? '核减单语言：' : 'Output Language:'}
+              {locale === 'zh' ? '语言：' : 'Lang:'}
             </span>
             <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
               {(
@@ -299,38 +354,89 @@ export function DisputeExportModal({
             </div>
           )}
 
-          {/* Executive Summary Banner */}
-          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
-            <div>
-              <span className="text-slate-500">
-                {exportLang === 'en' ? 'Total Invoiced' : '账单实列总额'}
-              </span>
-              <p className="num-tabular mt-0.5 text-base font-bold text-slate-900">
-                {formatMoney(filteredReport.totalBilledMinor, ccy)}
-              </p>
+          {/* Optional Local Letterhead Inputs for Formal A4 Claim Letter (hidden on print) */}
+          {previewMode === 'letter' && (
+            <div className="no-print grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs sm:grid-cols-2">
+              <label className="flex items-center gap-2">
+                <span className="shrink-0 font-semibold text-slate-600">
+                  {locale === 'zh' ? '我司抬头：' : 'Company:'}
+                </span>
+                <input
+                  type="text"
+                  value={letterhead.companyName}
+                  onChange={(e) => updateLetterhead({ companyName: e.target.value })}
+                  placeholder={
+                    locale === 'zh'
+                      ? '可选（本机自动记住，如：XX 进出口有限公司）'
+                      : 'Optional letterhead (saved locally)'
+                  }
+                  className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800"
+                />
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="shrink-0 font-semibold text-slate-600">
+                  {locale === 'zh' ? '经办人：' : 'Prepared By:'}
+                </span>
+                <input
+                  type="text"
+                  value={letterhead.contactName}
+                  onChange={(e) => updateLetterhead({ contactName: e.target.value })}
+                  placeholder={
+                    locale === 'zh' ? '如：财务部 / 物流主管' : 'e.g. Finance / Logistics Ops'
+                  }
+                  className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800"
+                />
+              </label>
             </div>
-            <div>
-              <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                <CheckSquare className="h-3.5 w-3.5" />
-                {exportLang === 'en' ? 'Selected Disputable' : '本次主张核减金额'}
-              </span>
-              <p className="num-tabular mt-0.5 text-base font-bold text-rose-700">
-                {formatMoney(filteredReport.totalHardDisputedMinor, ccy)}
-              </p>
-            </div>
-            <div>
-              <span className="font-semibold text-teal-800">
-                {exportLang === 'en' ? 'Audited Payable' : '核定建议应付'}
-              </span>
-              <p className="num-tabular mt-0.5 text-base font-bold text-teal-900">
-                {formatMoney(filteredReport.auditedPayableMinor, ccy)}
-              </p>
-            </div>
-          </div>
+          )}
 
-          <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-4 font-mono text-xs leading-relaxed text-slate-800">
-            {disputeText}
-          </pre>
+          {previewMode === 'letter' ? (
+            <FormalClaimLetterView
+              shipment={shipment}
+              billItems={billItems}
+              report={filteredReport}
+              ddResult={ddResult}
+              includeDD={includeDD}
+              language={exportLang}
+              companyName={letterhead.companyName}
+              contactName={letterhead.contactName}
+            />
+          ) : (
+            <>
+              {/* Executive Summary Banner */}
+              <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                <div>
+                  <span className="text-slate-500">
+                    {exportLang === 'en' ? 'Total Invoiced' : '账单实列总额'}
+                  </span>
+                  <p className="num-tabular mt-0.5 text-base font-bold text-slate-900">
+                    {formatMoney(filteredReport.totalBilledMinor, ccy)}
+                  </p>
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                    <CheckSquare className="h-3.5 w-3.5" />
+                    {exportLang === 'en' ? 'Selected Disputable' : '本次主张核减金额'}
+                  </span>
+                  <p className="num-tabular mt-0.5 text-base font-bold text-rose-700">
+                    {formatMoney(filteredReport.totalHardDisputedMinor, ccy)}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-semibold text-teal-800">
+                    {exportLang === 'en' ? 'Audited Payable' : '核定建议应付'}
+                  </span>
+                  <p className="num-tabular mt-0.5 text-base font-bold text-teal-900">
+                    {formatMoney(filteredReport.auditedPayableMinor, ccy)}
+                  </p>
+                </div>
+              </div>
+
+              <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-4 font-mono text-xs leading-relaxed text-slate-800">
+                {disputeText}
+              </pre>
+            </>
+          )}
         </div>
 
         {/* Action Footer (hidden on print) */}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { Box, ChevronDown, ChevronUp, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import {
   DEFAULT_RULES_PACK,
   type ContainerSizeMode,
@@ -12,6 +12,7 @@ import {
 import type { DestinationRegion, ShipmentContext } from '@/domain/audit/types'
 import { computeChargeableMetrics } from '@/domain/audit/rules/chargeableWeightRule'
 import { fetchPublicBenchmarkFxRates } from '@/importers/fxFetcher'
+import { CargoPackingDrawer } from './CargoPackingDrawer'
 import { UI_TEXT, type Locale } from '../i18n'
 
 const DESTINATION_REGIONS: Array<{ id: DestinationRegion; zh: string; en: string }> = [
@@ -46,6 +47,7 @@ export function ShipmentContextPanel({
   onChange,
 }: ShipmentContextPanelProps) {
   const [expanded, setExpanded] = useState(true)
+  const [showPackingCalc, setShowPackingCalc] = useState(false)
   const [fxLoading, setFxLoading] = useState(false)
   const [fxNote, setFxNote] = useState<string | null>(null)
   const t = UI_TEXT[locale]
@@ -114,12 +116,51 @@ export function ShipmentContextPanel({
             </span>
           )}
         </div>
-        {expanded ? (
-          <ChevronUp className="h-4 w-4 text-slate-400" />
-        ) : (
-          <ChevronDown className="h-4 w-4 text-slate-400" />
-        )}
+        <div className="flex items-center gap-2">
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation()
+              setShowPackingCalc((prev) => !prev)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                setShowPackingCalc((prev) => !prev)
+              }
+            }}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+              showPackingCalc
+                ? 'border-indigo-300 bg-indigo-600 text-white'
+                : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+            }`}
+          >
+            <Box className="h-3 w-3" />
+            {locale === 'zh' ? '装箱/计费重精算' : 'CBM & Wt Calc'}
+          </span>
+          {expanded ? (
+            <ChevronUp className="h-4 w-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-slate-400" />
+          )}
+        </div>
       </button>
+
+      {showPackingCalc && (
+        <CargoPackingDrawer
+          locale={locale}
+          shipment={shipment}
+          onApplyToShipment={({ volumeCbm, actualGrossWeightKg }) =>
+            onChange({
+              ...shipment,
+              volumeCbm,
+              actualGrossWeightKg,
+            })
+          }
+        />
+      )}
 
       {expanded && (
         <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-4 py-3.5 sm:grid-cols-3 lg:grid-cols-6">

@@ -10,9 +10,10 @@ import {
   Info,
   Plus,
   ScrollText,
+  ShieldBan,
   Trash2,
 } from 'lucide-react'
-import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode } from '@/rules'
+import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode, type RulesPack } from '@/rules'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type {
   AuditReport,
@@ -51,8 +52,10 @@ interface BillEditorTableProps {
   onChangeQuoteItems: (items: QuoteBaselineItem[]) => void
   onOpenPasteModal: (target: 'bill' | 'quote') => void
   onOpenFileModal: (target: 'bill' | 'quote') => void
+  rulesPack?: RulesPack
   contractRateCards?: ContractRateCard[]
   onSaveAsRateCard?: (name: string, items: QuoteBaselineItem[]) => void
+  onQuickBlockLine?: (item: BillLineItem, canonicalId: string | null) => void
 }
 
 function getWorstSeverity(summary?: LineAuditSummary): 'error' | 'warning' | 'advisory' | 'clean' {
@@ -76,12 +79,16 @@ export function BillEditorTable({
   onChangeQuoteItems,
   onOpenPasteModal,
   onOpenFileModal,
+  rulesPack,
   contractRateCards = [],
   onSaveAsRateCard,
+  onQuickBlockLine,
 }: BillEditorTableProps) {
   const t = UI_TEXT[locale]
-  const normalizer = useMemo(() => new ChargeNormalizer(DEFAULT_RULES_PACK.taxonomy), [])
+  const taxonomy = rulesPack?.taxonomy ?? DEFAULT_RULES_PACK.taxonomy
+  const normalizer = useMemo(() => new ChargeNormalizer(taxonomy), [taxonomy])
   const [savedCardNotice, setSavedCardNotice] = useState(false)
+  const [blockedLineId, setBlockedLineId] = useState<string | null>(null)
 
   const summaryByLineId = useMemo(
     () => new Map(report.lineSummaries.map((s) => [s.lineItemId, s])),
@@ -266,19 +273,19 @@ export function BillEditorTable({
           {billItems.length === 0 ? (
             <div className="px-6 py-14 text-center text-xs text-slate-500">{t.billEmptyHint}</div>
           ) : (
-            <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[780px] border-collapse text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-50">
                 <tr className="text-slate-500">
-                  <th className="min-w-[200px] whitespace-nowrap px-3 py-2.5 font-semibold">{t.colChargeName}</th>
-                  <th className="w-[68px] whitespace-nowrap px-1.5 py-2.5 font-semibold">{t.colCurrency}</th>
-                  <th className="w-[82px] whitespace-nowrap px-1.5 py-2.5 text-right font-semibold">{t.colUnitPrice}</th>
-                  <th className="w-[58px] whitespace-nowrap px-1.5 py-2.5 text-right font-semibold">{t.colQty}</th>
-                  <th className="w-[100px] whitespace-nowrap px-1.5 py-2.5 font-semibold">{t.colUnit}</th>
-                  <th className="w-[84px] whitespace-nowrap px-1.5 py-2.5 text-right font-semibold">{t.colBilledOrig}</th>
-                  <th className="w-[68px] whitespace-nowrap px-1.5 py-2.5 text-right font-semibold">{t.colFx}</th>
-                  <th className="w-[104px] whitespace-nowrap px-2 py-2.5 text-right font-semibold">{t.colSettlement}</th>
-                  <th className="w-[116px] whitespace-nowrap px-2 py-2.5 font-semibold">{t.colStatus}</th>
-                  <th className="w-8 px-1.5 py-2.5" />
+                  <th className="min-w-[165px] whitespace-nowrap px-2.5 py-2.5 font-semibold">{t.colChargeName}</th>
+                  <th className="w-[64px] whitespace-nowrap px-1 py-2.5 font-semibold">{t.colCurrency}</th>
+                  <th className="w-[74px] whitespace-nowrap px-1 py-2.5 text-right font-semibold">{t.colUnitPrice}</th>
+                  <th className="w-[50px] whitespace-nowrap px-1 py-2.5 text-right font-semibold">{t.colQty}</th>
+                  <th className="w-[92px] whitespace-nowrap px-1 py-2.5 font-semibold">{t.colUnit}</th>
+                  <th className="w-[76px] whitespace-nowrap px-1 py-2.5 text-right font-semibold">{t.colBilledOrig}</th>
+                  <th className="w-[60px] whitespace-nowrap px-1 py-2.5 text-right font-semibold">{t.colFx}</th>
+                  <th className="w-[96px] whitespace-nowrap px-1.5 py-2.5 text-right font-semibold">{t.colSettlement}</th>
+                  <th className="w-[104px] whitespace-nowrap px-1.5 py-2.5 font-semibold">{t.colStatus}</th>
+                  <th className="w-12 px-1 py-2.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -479,18 +486,48 @@ export function BillEditorTable({
                         )}
                       </td>
 
-                      <td className="px-2 py-2.5 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDeleteBillRow(item.id)
-                          }}
-                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          aria-label="Delete row"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      <td className="px-1.5 py-2.5 text-center">
+                        <div className="inline-flex items-center gap-0.5">
+                          {onQuickBlockLine && item.rawName.trim().length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onQuickBlockLine(item, summary?.canonicalId ?? null)
+                                setBlockedLineId(item.id)
+                                setTimeout(() => setBlockedLineId((prev) => (prev === item.id ? null : prev)), 1800)
+                              }}
+                              title={
+                                locale === 'zh'
+                                  ? '将此费用一键加入企业 R14 禁收红线'
+                                  : 'Block this charge as a permanent R14 company policy'
+                              }
+                              className={`cursor-pointer rounded p-1 transition ${
+                                blockedLineId === item.id
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'text-slate-400 hover:bg-rose-50 hover:text-rose-700'
+                              }`}
+                              aria-label="Block as R14 policy"
+                            >
+                              {blockedLineId === item.id ? (
+                                <Check className="h-3.5 w-3.5" />
+                              ) : (
+                                <ShieldBan className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteBillRow(item.id)
+                            }}
+                            className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            aria-label="Delete row"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )

@@ -7,11 +7,13 @@ import {
 } from '@/rules/rulePackValidator'
 import {
   runFreightAudit,
+  type AuditFinding,
   type BillLineItem,
   type CustomPolicyRule,
   type QuoteBaselineItem,
   type ShipmentContext,
 } from '@/domain/audit/auditPipeline'
+import { applyQuickFix } from '@/domain/audit/quickFix'
 import type { BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { getDefaultDDInput } from '@/domain/dd/ddTemplates'
@@ -28,6 +30,8 @@ import {
   listLedgerRecords,
   restoreLedgerBackup,
   saveLedgerRecord,
+  updateLedgerRecordStatus,
+  type LedgerDisputeStatus,
   type LedgerRecord,
 } from '@/storage/auditLedger'
 import {
@@ -135,6 +139,7 @@ export function App() {
 
   const [editorTab, setEditorTab] = useState<'bill' | 'quote'>('bill')
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [quickFixUndoBillItems, setQuickFixUndoBillItems] = useState<BillLineItem[] | null>(null)
   const [pasteTarget, setPasteTarget] = useState<'bill' | 'quote' | null>(null)
   const [fileImportTarget, setFileImportTarget] = useState<'bill' | 'quote' | 'soa' | null>(null)
   const [exportModalOpen, setExportModalOpen] = useState(false)
@@ -374,6 +379,7 @@ export function App() {
       setHasLinkedDD(false)
     }
     setSelectedLineId(null)
+    setQuickFixUndoBillItems(null)
     setEditorTab('bill')
   }
 
@@ -388,7 +394,46 @@ export function App() {
     setQuoteItems([])
     setHasLinkedDD(false)
     setSelectedLineId(null)
+    setQuickFixUndoBillItems(null)
     setEditorTab('bill')
+  }
+
+  const handleApplyQuickFix = (finding: AuditFinding) => {
+    setQuickFixUndoBillItems(billItems.map((b) => ({ ...b })))
+    setBillItems((prev) => applyQuickFix(finding, shipment, prev))
+  }
+
+  const handleUndoQuickFix = () => {
+    if (!quickFixUndoBillItems) return
+    setBillItems(quickFixUndoBillItems)
+    setQuickFixUndoBillItems(null)
+  }
+
+  const handleQuickBlockLine = (item: BillLineItem, canonicalId: string | null) => {
+    const trimmedName = item.rawName.trim()
+    if (!trimmedName) return
+    setCustomPolicies((prev) => {
+      const alreadyExists = prev.some(
+        (p) =>
+          p.enabled &&
+          p.action === 'BLOCK_CHARGE' &&
+          ((canonicalId && p.canonicalId === canonicalId) ||
+            (!canonicalId && p.keywordPattern?.toLowerCase() === trimmedName.toLowerCase())),
+      )
+      if (alreadyExists) return prev
+      return upsertCustomPolicy(prev, {
+        name: locale === 'zh' ? `禁收「${trimmedName}」` : `Block "${trimmedName}"`,
+        enabled: true,
+        action: 'BLOCK_CHARGE',
+        severity: 'error',
+        canonicalId: canonicalId ?? undefined,
+        keywordPattern: canonicalId ? undefined : trimmedName,
+        policyNote:
+          locale === 'zh'
+            ? '从账单明细一键加入的企业永久禁收红线'
+            : 'Quick-blocked from invoice line into permanent company policy',
+      })
+    })
   }
 
   const handleApplyPaste = (drafts: ParsedChargeDraft[], mode: 'replace' | 'append') => {
@@ -447,8 +492,39 @@ export function App() {
     setQuoteItems([])
     setHasLinkedDD(false)
     setSelectedLineId(null)
+    setQuickFixUndoBillItems(null)
     setEditorTab('bill')
     setActiveView('audit')
+  }
+
+  const handleArchiveSoaToLedger = async (
+    shipments: BatchShipmentAuditItem[],
+  ): Promise<{ added: number; skipped: number }> => {
+    const existingRefs = new Set(
+      ledgerRecords.map((r) => `${r.shipmentRef.trim().toLowerCase()}::${r.forwarderName.trim().toLowerCase()}`),
+    )
+    let added = 0
+    let skipped = 0
+    for (const s of shipments) {
+      const fwd = s.shipment.forwarderName?.trim() || soaForwarder
+      const key = `${s.blNo.trim().toLowerCase()}::${fwd.toLowerCase()}`
+      if (existingRefs.has(key)) {
+        skipped += 1
+        continue
+      }
+      const rec = createLedgerRecord({
+        shipment: { ...s.shipment, shipmentRef: s.blNo, forwarderName: fwd },
+        billItems: s.billItems,
+        quoteItems: [],
+        report: s.report,
+      })
+      await saveLedgerRecord(rec)
+      existingRefs.add(key)
+      added += 1
+    }
+    const refreshed = await listLedgerRecords()
+    setLedgerRecords(refreshed)
+    return { added, skipped }
   }
 
   const handleLoadCompareDemo = () => {
@@ -537,6 +613,11 @@ export function App() {
   const handleDeleteRecord = async (id: string) => {
     await deleteLedgerRecord(id)
     setLedgerRecords(await listLedgerRecords())
+  }
+
+  const handleUpdateLedgerStatus = async (id: string, status: LedgerDisputeStatus) => {
+    const refreshed = await updateLedgerRecordStatus(id, status)
+    setLedgerRecords(refreshed)
   }
 
   const handleClearLedger = async () => {
@@ -655,7 +736,12 @@ export function App() {
               onResetBlank={handleResetBlank}
             />
 
-            <KpiSummaryStrip locale={locale} report={report} shipment={shipment} />
+            <KpiSummaryStrip
+              locale={locale}
+              report={report}
+              shipment={shipment}
+              billItems={billItems}
+            />
 
             <ShipmentContextPanel
               locale={locale}
@@ -680,10 +766,12 @@ export function App() {
                   onChangeQuoteItems={setQuoteItems}
                   onOpenPasteModal={setPasteTarget}
                   onOpenFileModal={setFileImportTarget}
+                  rulesPack={activeRulesPack}
                   contractRateCards={contractRateCards}
                   onSaveAsRateCard={(name, items) =>
                     handleSaveContractRateCard(name, items, shipment)
                   }
+                  onQuickBlockLine={handleQuickBlockLine}
                 />
               </div>
 
@@ -691,8 +779,13 @@ export function App() {
                 <FindingsInspector
                   locale={locale}
                   report={report}
+                  shipment={shipment}
+                  billItems={billItems}
                   selectedLineId={selectedLineId}
                   onLocateLine={handleLocateLine}
+                  onApplyQuickFix={handleApplyQuickFix}
+                  canUndoFix={Boolean(quickFixUndoBillItems)}
+                  onUndoFix={handleUndoQuickFix}
                   ddSample={hasLinkedDD ? ddInput : undefined}
                   onOpenDDWorkbench={() => setActiveView('dd')}
                   activePolicyCount={activePolicyCount}
@@ -728,6 +821,7 @@ export function App() {
                 onLoadDemo={handleLoadSoaDemo}
                 onOpenImportModal={() => setFileImportTarget('soa')}
                 onDrillIntoShipment={handleDrillIntoSoaShipment}
+                onArchiveAllToLedger={handleArchiveSoaToLedger}
               />
             )}
 
@@ -770,6 +864,7 @@ export function App() {
                 locale={locale}
                 records={ledgerRecords}
                 onReopenRecord={handleReopenRecord}
+                onUpdateStatus={(id, st) => void handleUpdateLedgerStatus(id, st)}
                 onDeleteRecord={(id) => void handleDeleteRecord(id)}
                 onClearAll={() => void handleClearLedger()}
                 onRestoreBackup={handleRestoreLedger}

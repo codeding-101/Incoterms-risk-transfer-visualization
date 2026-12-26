@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
+  Archive,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   FileSpreadsheet,
   Layers,
   ScrollText,
+  Search,
   ShieldAlert,
   Sparkles,
   TrendingDown,
@@ -47,6 +49,9 @@ interface SoaBatchViewProps {
   onLoadDemo: () => void
   onOpenImportModal: () => void
   onDrillIntoShipment: (item: BatchShipmentAuditItem) => void
+  onArchiveAllToLedger?: (
+    shipments: BatchShipmentAuditItem[],
+  ) => Promise<{ added: number; skipped: number }>
 }
 
 export function SoaBatchView({
@@ -62,11 +67,16 @@ export function SoaBatchView({
   onLoadDemo,
   onOpenImportModal,
   onDrillIntoShipment,
+  onArchiveAllToLedger,
 }: SoaBatchViewProps) {
   const [expandedBl, setExpandedBl] = useState<string | null>(null)
   const [rateCardMode, setRateCardMode] = useState<'auto' | 'off' | string>('auto')
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [archiveFeedback, setArchiveFeedback] = useState<string | null>(null)
+  const [blQuery, setBlQuery] = useState('')
+  const [blFilter, setBlFilter] = useState<'all' | 'flagged' | 'contract' | 'r8'>('all')
   const activePolicyCount = customPolicies.filter((p) => p.enabled).length
 
   const batchReport = useMemo(
@@ -136,6 +146,39 @@ export function SoaBatchView({
     (sum, s) => sum + s.report.findings.filter((f) => f.category === 'prior_duplicate').length,
     0,
   )
+
+  const filteredShipments = useMemo(() => {
+    const q = blQuery.trim().toLowerCase()
+    return batchReport.shipments.filter((s) => {
+      if (blFilter === 'flagged' && !s.hasIssues) return false
+      if (blFilter === 'contract' && !s.matchedRateCardName) return false
+      if (blFilter === 'r8' && !s.report.findings.some((f) => f.category === 'prior_duplicate')) {
+        return false
+      }
+      if (!q) return true
+      return (
+        s.blNo.toLowerCase().includes(q) ||
+        (s.shipment.originPortCode ?? '').toLowerCase().includes(q) ||
+        (s.matchedRateCardName ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [batchReport.shipments, blQuery, blFilter])
+
+  const handleArchiveAll = async () => {
+    if (!onArchiveAllToLedger || batchReport.shipments.length === 0) return
+    setArchiving(true)
+    setArchiveFeedback(null)
+    try {
+      const res = await onArchiveAllToLedger(batchReport.shipments)
+      setArchiveFeedback(
+        locale === 'zh'
+          ? `已批量归档 ${res.added} 票至本地台账${res.skipped > 0 ? `（自动跳过 ${res.skipped} 票已存在单号）` : ''}，次月 R8 跨月防重将自动比对！`
+          : `Archived ${res.added} B/L(s) to local ledger${res.skipped > 0 ? ` (${res.skipped} duplicate(s) skipped)` : ''} for R8 cross-month screening.`,
+      )
+    } finally {
+      setArchiving(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -220,6 +263,24 @@ export function SoaBatchView({
             )}
           </button>
 
+          {onArchiveAllToLedger && (
+            <button
+              type="button"
+              disabled={batchReport.totalShipments === 0 || archiving}
+              onClick={() => void handleArchiveAll()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-40"
+            >
+              <Archive className="h-3.5 w-3.5" />
+              {archiving
+                ? locale === 'zh'
+                  ? '归档中...'
+                  : 'Archiving...'
+                : locale === 'zh'
+                  ? `批量归档台账 (${batchReport.totalShipments})`
+                  : `Archive All (${batchReport.totalShipments})`}
+            </button>
+          )}
+
           <button
             type="button"
             disabled={batchReport.totalShipments === 0 || exporting}
@@ -237,6 +298,22 @@ export function SoaBatchView({
           </button>
         </div>
       </section>
+
+      {archiveFeedback && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            {archiveFeedback}
+          </span>
+          <button
+            type="button"
+            onClick={() => setArchiveFeedback(null)}
+            className="cursor-pointer text-[11px] text-emerald-700 hover:underline"
+          >
+            {locale === 'zh' ? '知道了' : 'Dismiss'}
+          </button>
+        </div>
+      )}
 
       {/* R4 Contract Rate Card Auto-Match + R8 Prior-Ledger Firewall Strips */}
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
@@ -375,16 +452,51 @@ export function SoaBatchView({
 
       {/* Per-Shipment Accordion Audit Table */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3">
           <h2 className="text-xs font-bold text-slate-900">
             {locale === 'zh'
-              ? '按提单号拆分审计清单（点击任意票次展开异常明细）'
-              : 'Per-Shipment Audit Breakdown (click any row to inspect findings)'}
+              ? `按提单号拆分审计清单（显示 ${filteredShipments.length} / ${batchReport.shipments.length} 票 · 点击展开明细）`
+              : `Per-Shipment Audit Breakdown (${filteredShipments.length} / ${batchReport.shipments.length} B/Ls)`}
           </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={blQuery}
+                onChange={(e) => setBlQuery(e.target.value)}
+                placeholder={locale === 'zh' ? '搜提单号 / 港口...' : 'Filter B/L / Port...'}
+                className="w-44 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-2 text-xs text-slate-800 focus:border-teal-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { id: 'all', zh: '全部', en: 'All' },
+                  { id: 'flagged', zh: '仅异常票', en: 'Flagged' },
+                  { id: 'contract', zh: '命中协议价', en: 'Contract' },
+                  { id: 'r8', zh: 'R8 跨月重收', en: 'R8 Dup' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBlFilter(tab.id)}
+                  className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                    blFilter === tab.id
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {locale === 'zh' ? tab.zh : tab.en}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="divide-y divide-slate-100">
-          {batchReport.shipments.map((s) => {
+          {filteredShipments.map((s) => {
             const isOpen = expandedBl === s.blNo
             const hasHardError = s.report.counts.error > 0
             const hasWarning = s.report.counts.warning > 0

@@ -5,10 +5,12 @@ import {
   Calculator,
   ChevronDown,
   ChevronUp,
+  Coins,
   Info,
   TrendingDown,
 } from 'lucide-react'
-import type { AuditReport, ShipmentContext } from '@/domain/audit/types'
+import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import { computeCurrencyBreakdown } from '@/domain/audit/currencyBreakdown'
 import { computeLandedCostAllocation } from '@/domain/audit/landedCost'
 import { formatMoney } from '@/domain/primitives/money'
 import { UI_TEXT, type Locale } from '../i18n'
@@ -17,14 +19,25 @@ interface KpiSummaryStripProps {
   locale: Locale
   report: AuditReport
   shipment?: ShipmentContext
+  billItems?: BillLineItem[]
 }
 
-export function KpiSummaryStrip({ locale, report, shipment }: KpiSummaryStripProps) {
+export function KpiSummaryStrip({ locale, report, shipment, billItems }: KpiSummaryStripProps) {
   const t = UI_TEXT[locale]
   const ccy = report.settlementCurrency
   const [showAllocator, setShowAllocator] = useState(false)
+  const [showCurrencySplit, setShowCurrencySplit] = useState(false)
   const [cargoValue, setCargoValue] = useState<string>('500000')
   const [unitCount, setUnitCount] = useState<string>('1000')
+
+  const currencyBreakdown = useMemo(
+    () => (shipment && billItems ? computeCurrencyBreakdown(shipment, billItems, report) : null),
+    [shipment, billItems, report],
+  )
+  const canShowCurrencySplit = Boolean(
+    currencyBreakdown &&
+      (currencyBreakdown.isMultiCurrency || currencyBreakdown.totalFxMarkupLossMinor > 0),
+  )
 
   const savingPct =
     report.totalBilledMinor > 0
@@ -51,15 +64,35 @@ export function KpiSummaryStrip({ locale, report, shipment }: KpiSummaryStripPro
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         aria-label="Audit KPI Summary"
       >
-      {/* 1. Total Invoiced */}
+      {/* 1. Total Invoiced + Collapsible Multi-Currency Split Toggle */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <p className="text-xs font-medium text-slate-500">{t.kpiTotalBilled}</p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-xs font-medium text-slate-500">{t.kpiTotalBilled}</p>
+          {canShowCurrencySplit && (
+            <button
+              type="button"
+              onClick={() => setShowCurrencySplit((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              <Coins className="h-3 w-3 text-amber-600" />
+              {locale === 'zh' ? '分币种/汇损' : 'FX Split'}
+              {showCurrencySplit ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+          )}
+        </div>
         <p className="num-tabular mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
           {formatMoney(report.totalBilledMinor, ccy)}
         </p>
         <p className="mt-1 text-xs text-slate-400">
           {report.lineSummaries.length}{' '}
           {locale === 'zh' ? '条账单费用明细' : 'invoice line items'}
+          {currencyBreakdown && currencyBreakdown.isMultiCurrency
+            ? ` · ${currencyBreakdown.rows.map((r) => r.currency).join(' + ')}`
+            : ''}
         </p>
       </div>
 
@@ -149,6 +182,74 @@ export function KpiSummaryStrip({ locale, report, shipment }: KpiSummaryStripPro
         </p>
       </div>
     </section>
+
+      {/* Collapsible Multi-Currency Wire Settlement & FX Exposure Drawer */}
+      {showCurrencySplit && currencyBreakdown && (
+        <section className="rounded-xl border border-amber-200 bg-white p-3.5 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+              <Coins className="h-4 w-4 text-amber-600" />
+              {locale === 'zh'
+                ? '多币种原币应付拆解与隐性汇差分析'
+                : 'Multi-Currency Settlement & FX Markup Exposure'}
+            </span>
+            {currencyBreakdown.totalFxMarkupLossMinor > 0 && (
+              <span className="num-tabular rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                {locale === 'zh'
+                  ? `直接按原币付款可立避汇差 ${formatMoney(currencyBreakdown.totalFxMarkupLossMinor, ccy)}`
+                  : `Paying original currency directly avoids ${formatMoney(currencyBreakdown.totalFxMarkupLossMinor, ccy)} FX markup`}
+              </span>
+            )}
+          </div>
+          <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+            {currencyBreakdown.rows.map((row) => (
+              <div
+                key={row.currency}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-slate-900">
+                    {row.currency}{' '}
+                    <span className="font-sans text-[10px] font-normal text-slate-500">
+                      ({row.lineCount} {locale === 'zh' ? '行' : 'lines'})
+                    </span>
+                  </span>
+                  {row.currency !== ccy && (
+                    <span className="num-tabular font-mono text-[10px] text-slate-500">
+                      FX {row.weightedBilledFxRate} vs {row.benchmarkFxRate}
+                    </span>
+                  )}
+                </div>
+                <div className="num-tabular mt-1.5 flex items-baseline justify-between">
+                  <span className="text-[11px] text-slate-500">
+                    {locale === 'zh' ? '原币实收 → 建议直付' : 'Orig Billed → Wire'}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {formatMoney(row.originalBilledMinor, row.currency)} →{' '}
+                    <span className="text-teal-700">
+                      {formatMoney(row.suggestedOriginalPayableMinor, row.currency)}
+                    </span>
+                  </span>
+                </div>
+                <div className="num-tabular mt-1 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500">
+                    {locale === 'zh' ? `折合应付 (${ccy})` : `Payable (${ccy})`}
+                  </span>
+                  <span className="font-semibold text-slate-700">
+                    {formatMoney(row.settlementPayableMinor, ccy)}
+                  </span>
+                </div>
+                {row.fxMarkupLossMinor > 0 && (
+                  <p className="num-tabular mt-1 text-[10px] font-bold text-rose-700">
+                    {locale === 'zh' ? '含隐性汇差损耗：' : 'Hidden FX markup: '}
+                    {formatMoney(row.fxMarkupLossMinor, ccy)}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Collapsible Landed Freight Cost Per-Unit & Gross Margin Guard Drawer */}
       {showAllocator && (

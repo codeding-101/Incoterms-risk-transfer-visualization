@@ -7,9 +7,18 @@ import {
   Clock,
   Crosshair,
   Info,
+  RotateCcw,
   ShieldCheck,
+  Wand2,
 } from 'lucide-react'
-import type { AuditReport, AuditSeverity } from '@/domain/audit/types'
+import type {
+  AuditFinding,
+  AuditReport,
+  AuditSeverity,
+  BillLineItem,
+  ShipmentContext,
+} from '@/domain/audit/types'
+import { getQuickFixSuggestion } from '@/domain/audit/quickFix'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { formatMoney } from '@/domain/primitives/money'
 import { CATEGORY_LABELS, SEVERITY_LABELS, UI_TEXT, type Locale } from '../i18n'
@@ -34,8 +43,13 @@ const RULE_MATRIX = [
 interface FindingsInspectorProps {
   locale: Locale
   report: AuditReport
+  shipment?: ShipmentContext
+  billItems?: BillLineItem[]
   selectedLineId: string | null
   onLocateLine: (lineItemId: string) => void
+  onApplyQuickFix?: (finding: AuditFinding) => void
+  canUndoFix?: boolean
+  onUndoFix?: () => void
   ddSample?: DDCalculationInput
   onOpenDDWorkbench?: () => void
   activePolicyCount?: number
@@ -45,8 +59,13 @@ interface FindingsInspectorProps {
 export function FindingsInspector({
   locale,
   report,
+  shipment,
+  billItems,
   selectedLineId,
   onLocateLine,
+  onApplyQuickFix,
+  canUndoFix = false,
+  onUndoFix,
   ddSample,
   onOpenDDWorkbench,
   activePolicyCount = 0,
@@ -96,13 +115,13 @@ export function FindingsInspector({
     <aside className="flex flex-col gap-4">
       <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
         <div className="border-b border-slate-200 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900">{t.inspectorTitle}</h2>
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="whitespace-nowrap text-sm font-bold text-slate-900">{t.inspectorTitle}</h2>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowMatrix((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 <ShieldCheck className="h-3 w-3 text-teal-600" />
                 {locale === 'zh'
@@ -113,7 +132,7 @@ export function FindingsInspector({
                 <button
                   type="button"
                   onClick={onOpenPolicies}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
                     activePolicyCount > 0
                       ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -128,7 +147,17 @@ export function FindingsInspector({
                       : '+Policy'}
                 </button>
               )}
-              <span className="num-tabular rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+              {canUndoFix && onUndoFix && (
+                <button
+                  type="button"
+                  onClick={onUndoFix}
+                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  {locale === 'zh' ? '撤回修正' : 'Undo Fix'}
+                </button>
+              )}
+              <span className="num-tabular whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                 {filteredFindings.length}
               </span>
             </div>
@@ -269,7 +298,28 @@ export function FindingsInspector({
                     {locale === 'zh' ? finding.detailZh : finding.detailEn}
                   </p>
 
-                  <div className="mt-2 flex items-center justify-end">
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    {onApplyQuickFix && shipment && billItems ? (
+                      (() => {
+                        const fix = getQuickFixSuggestion(finding, shipment, billItems)
+                        if (!fix) return <span />
+                        return (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onApplyQuickFix(finding)
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-100"
+                          >
+                            <Wand2 className="h-3 w-3" />
+                            {locale === 'zh' ? fix.labelZh : fix.labelEn}
+                          </button>
+                        )
+                      })()
+                    ) : (
+                      <span />
+                    )}
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
                       <Crosshair className="h-3 w-3" />
                       {t.clickToLocate}

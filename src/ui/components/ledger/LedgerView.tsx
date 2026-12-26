@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   FolderOpen,
+  Search,
   ShieldCheck,
   Trash2,
   TrendingUp,
@@ -15,9 +16,11 @@ import {
 } from 'lucide-react'
 import {
   computeLedgerAnalytics,
+  getEffectiveDisputeStatus,
   parseLedgerBackup,
   serializeLedgerBackup,
   type ForwarderGrade,
+  type LedgerDisputeStatus,
   type LedgerRecord,
 } from '@/storage/auditLedger'
 import { formatMoney } from '@/domain/primitives/money'
@@ -32,10 +35,37 @@ function getGradeBadgeClass(grade: ForwarderGrade): string {
   return 'bg-rose-100 text-rose-800 border-rose-200'
 }
 
+const STATUS_META: Record<
+  LedgerDisputeStatus,
+  { zh: string; en: string; cls: string }
+> = {
+  pending: {
+    zh: '待发异议',
+    en: 'Pending',
+    cls: 'border-slate-200 bg-slate-100 text-slate-700',
+  },
+  disputing: {
+    zh: '交涉核减中',
+    en: 'Disputing',
+    cls: 'border-amber-200 bg-amber-50 text-amber-900',
+  },
+  recovered: {
+    zh: '已追回核减',
+    en: 'Recovered',
+    cls: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  },
+  settled: {
+    zh: '已对账结清',
+    en: 'Settled',
+    cls: 'border-teal-200 bg-teal-50 text-teal-800',
+  },
+}
+
 interface LedgerViewProps {
   locale: Locale
   records: LedgerRecord[]
   onReopenRecord: (record: LedgerRecord) => void
+  onUpdateStatus?: (id: string, status: LedgerDisputeStatus) => void
   onDeleteRecord: (id: string) => void
   onClearAll: () => void
   onRestoreBackup: (records: LedgerRecord[], mode: 'merge' | 'replace') => Promise<void>
@@ -45,6 +75,7 @@ export function LedgerView({
   locale,
   records,
   onReopenRecord,
+  onUpdateStatus,
   onDeleteRecord,
   onClearAll,
   onRestoreBackup,
@@ -53,8 +84,24 @@ export function LedgerView({
   const [confirmClear, setConfirmClear] = useState(false)
   const [exportingXlsx, setExportingXlsx] = useState(false)
   const [backupMsg, setBackupMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | LedgerDisputeStatus>('all')
 
   const analytics = useMemo(() => computeLedgerAnalytics(records), [records])
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return records.filter((rec) => {
+      const status = getEffectiveDisputeStatus(rec)
+      if (statusFilter !== 'all' && status !== statusFilter) return false
+      if (!q) return true
+      return (
+        rec.shipmentRef.toLowerCase().includes(q) ||
+        rec.forwarderName.toLowerCase().includes(q) ||
+        rec.incoterm.toLowerCase().includes(q) ||
+        (rec.originPortCode ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [records, searchQuery, statusFilter])
   const maxCategoryCount = useMemo(
     () => Math.max(1, ...analytics.categoryBreakdown.map((c) => c.count)),
     [analytics.categoryBreakdown],
@@ -276,6 +323,9 @@ export function LedgerView({
                   {item.totalDDSavedMinor > 0
                     ? ` + D&D ${formatMoney(item.totalDDSavedMinor, item.currency)}`
                     : ''}
+                  {item.realizedSavedMinor > 0
+                    ? ` · ${locale === 'zh' ? '已落袋 ' : 'Realized '}${formatMoney(item.realizedSavedMinor, item.currency)}`
+                    : ''}
                 </p>
               </div>
             ))}
@@ -450,15 +500,52 @@ export function LedgerView({
 
           {/* Saved Audits List */}
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-            <div className="border-b border-slate-100 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3">
               <h2 className="text-xs font-bold text-slate-900">
                 {locale === 'zh'
-                  ? `历史归档明细 (${records.length})`
-                  : `Saved Audit Records (${records.length})`}
+                  ? `历史归档明细 (${filteredRecords.length} / ${records.length})`
+                  : `Saved Audit Records (${filteredRecords.length} / ${records.length})`}
               </h2>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={
+                      locale === 'zh' ? '搜索单号 / 货代 / 术语...' : 'Search Ref / Forwarder...'
+                    }
+                    className="w-48 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-2.5 text-xs text-slate-800 focus:border-teal-500 focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(['all', 'disputing', 'recovered', 'settled'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                        statusFilter === st
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {st === 'all'
+                        ? locale === 'zh'
+                          ? '全部'
+                          : 'All'
+                        : locale === 'zh'
+                          ? STATUS_META[st].zh
+                          : STATUS_META[st].en}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
                 <thead className="bg-slate-50 text-[11px] text-slate-500">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">{locale === 'zh' ? '归档时间' : 'Saved At'}</th>
@@ -466,11 +553,15 @@ export function LedgerView({
                     <th className="px-3 py-2.5 text-right font-semibold">{locale === 'zh' ? '账单总额' : 'Invoiced'}</th>
                     <th className="px-3 py-2.5 text-right font-semibold">{locale === 'zh' ? '可核减额' : 'Disputed'}</th>
                     <th className="px-3 py-2.5 font-semibold">{locale === 'zh' ? '关联 D&D' : 'D&D'}</th>
+                    <th className="px-3 py-2.5 font-semibold">{locale === 'zh' ? '核减闭环状态' : 'Status'}</th>
                     <th className="px-4 py-2.5 text-right font-semibold">{locale === 'zh' ? '操作' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {records.map((rec) => (
+                  {filteredRecords.map((rec) => {
+                    const status = getEffectiveDisputeStatus(rec)
+                    const meta = STATUS_META[status]
+                    return (
                     <tr key={rec.id} className="bg-white hover:bg-slate-50/70">
                       <td className="num-tabular whitespace-nowrap px-4 py-3 text-slate-500">
                         {rec.savedAt.slice(0, 16).replace('T', ' ')}
@@ -498,6 +589,22 @@ export function LedgerView({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
+                      <td className="px-3 py-3">
+                        <select
+                          value={status}
+                          aria-label={locale === 'zh' ? '核减状态' : 'Dispute status'}
+                          onChange={(e) =>
+                            onUpdateStatus?.(rec.id, e.target.value as LedgerDisputeStatus)
+                          }
+                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold focus:outline-none ${meta.cls}`}
+                        >
+                          {(['pending', 'disputing', 'recovered', 'settled'] as const).map((opt) => (
+                            <option key={opt} value={opt}>
+                              {locale === 'zh' ? STATUS_META[opt].zh : STATUS_META[opt].en}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
@@ -519,7 +626,7 @@ export function LedgerView({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  )})}
                 </tbody>
               </table>
             </div>

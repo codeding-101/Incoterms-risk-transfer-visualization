@@ -56,7 +56,7 @@ export function TopBar({
                 {t.appName}
               </span>
               <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
-                v1.8
+                v2.0
               </span>
             </div>
             <p className="hidden text-[11px] text-slate-500 2xl:block">{t.appTagline}</p>
