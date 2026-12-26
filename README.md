@@ -38,28 +38,29 @@
 
 ### 2. Local Multi-Format File Importer & Auto-Header Extractor (Zero Upload)
 - **Global Anywhere Drag-and-Drop**：将任意 `.xlsx` / `.csv` / `.tsv` / 文字型 `.pdf` 货代账单直接拖进浏览器窗口即可触发全本地解析，**自动识别单头参数**（提单号、货代抬头、柜型柜量、起运港、目的航线、贸易术语、体积毛重）并一键回填。
-- **Dirty Excel & Merged-Cell SOA Ready**：基于 MIT `ExcelJS` 纯浏览器读取公式值，自动向下填充国内货代月结表常见的**纵向合并提单号单元格**并识别财务括号负数 `(250.00)`（禁用含 CVE 的旧版 `.xls`）。
+- **Dirty Excel, Dual-Currency Columns & Merged-Cell SOA Ready**：基于 MIT `ExcelJS` 纯浏览器读取公式值，原生支持中国货代常见的**双币种并列金额列**（`USD金额` + `RMB金额` + `EUR金额`）、**双层合并 ERP 表头**自动融合、**纵向合并提单号单元格**向下填充，以及财务括号负数 `(250.00)` 与冲红/折扣行防误报（禁用含 CVE 的旧版 `.xls`）。
 - **CSV (`.csv` / `.tsv`)**：自动兼容 UTF-8 BOM 与国内 Windows Excel 导出的 **GB18030 / GBK** 中文编码。
 - **Digital PDF (`.pdf`)**：基于 `pdfjs-dist/legacy` 本地打包 Web Worker 按 `(x, y)` 坐标聚类还原表格。
 - **WeChat / Email Paste Parser**：直接粘贴货代微信消息或 Excel 剪贴板，带交互式列映射器与常用货代列映射预设保存。
 
-### 3. D&D (Demurrage & Detention) Day-by-Day Verifier
-- **Interactive Calendar Timeline**：绿色（免箱期）、青色（周末/假日顺延）、虚线蓝紫（FMC 未放行不计钟）、天蓝色（★ 抗辩免责日）、琥珀→橙→红（T1/T2/T3+ 阶梯计费日）。
-- **One-Click Dispute Brush**：在日历上点击任意日期即可标记「无预约号 / 码头关闸 / 船期延误 / 拥堵罢工」等抗辩理由与举证备注，实时重算多收金额。
-- **Open-Source Carrier Templates & Custom Editor**：内置洛杉矶/纽约/鹿特丹/汉堡参考模板，支持 `Separate` / `Combined`、工作日/自然日、自定义假日与阶梯费率及 JSON 配置导入导出。
+### 3. D&D (Demurrage & Detention) Day-by-Day Verifier & US FMC 46 CFR Part 541 Auditor
+- **Interactive Calendar Timeline**：绿色（免箱期）、青色（周末/假日顺延）、虚线（FMC 未放行不计钟）、标记日（抗辩免责日）、琥珀→橙→红（T1/T2/T3+ 阶梯计费日）。
+- **US FMC 46 CFR Part 541 Statutory Compliance Engine (OSRA 2022)**：基于纯 UTC 日历精确核查 VOCC / NVOCC **30 个自然日法定开票时限（`§ 541.7`）**、**适格受票主体（`§ 541.4`）**、**最低 30 日异议窗口（`§ 541.8`）**、**6 项法定账单必备要件（`§ 541.6`）** 与 **激励原则（`§ 545.5`）**，自动判定是否触发 `46 CFR § 541.5` 法定免除付款义务。
+- **Printable A4 D&D Waiver Letter & Single-Bill Sync**：支持单柜与多柜批量模式一键生成正式 A4《D&D 逐日核算与豁免抗辩函》（中/英/双语，可一键复制附带 CFR 法律条款的抗辩邮件正文），并可将经日历核定的滞港滞箱金额一键同步至「单票审计」工作台锁定整票核减。
+- **Open-Source Carrier Templates & Custom Editor**：内置 10 大全球枢纽港参考模板，支持 `Separate` / `Combined`、工作日/自然日、自定义假日与阶梯费率及 JSON 配置导入导出。
 
 ### 4. Actionable Dispute Exports & Local IndexedDB Ledger
-- **Bilingual Dispute Sheet (`中文` / `English` / `中英双语`)**：一键复制专业微信/邮件交涉话术、A4 专业打印 PDF、导出带审计高亮与 D&D 逐日明细的 `.xlsx` 对账反馈表。
-- **Local IndexedDB Ledger**：本地归档历史审计记录，自动生成多币种累计省钱总额、货代历史多收排行榜、高频踩坑科目分布，支持全量 JSON 备份恢复与一键「载入复盘」。
+- **Bilingual Dispute Sheet & Printable A4 Claim Letters (`中文` / `English` / `中英双语`)**：单票与月结 SOA 均支持一键复制交涉话术、正式 A4《Credit Note / 月结核减确认函》打印 PDF（带本机记忆公司抬头与双方签章栏）及带审计高亮的 `.xlsx` 对账反馈表。
+- **Local IndexedDB Ledger**：本地归档历史审计记录，自动生成多币种累计核减总额、货代合规评分卡、高频异常科目分布，支持全量 JSON 备份恢复与一键「载入复盘」。
 - **PWA Offline Ready**：支持断网离线使用，静态部署于 GitHub Pages / Cloudflare Pages 零成本零运维。
 
 ### 5. Power-User Local Extensions (Phase 6)
-- **Live Rule Pack Validator & Hot-Loader**：在浏览器内直接导出、校验并热加载自定义的 `charge-taxonomy.json`、`port-benchmarks.json`、`dd-tariffs.json` 与 `incoterms-matrix.json`（即时生效并可一键还原默认），社区 PR 修改规则文件时 GitHub Actions 自动校验。
+- **Live Rule Pack Validator, Freshness Guard & Hot-Loader**：在浏览器内直接查看 4 套参考规则包的版本与时效状态（`当前有效` / `半年以上` / `已超一年` / `本地覆盖`），导出、校验并热加载自定义的 `charge-taxonomy.json`、`port-benchmarks.json`、`dd-tariffs.json` 与 `incoterms-matrix.json`（即时生效并可一键还原默认），社区 PR 修改规则文件时 GitHub Actions 自动校验。
 - **Optional Local Ollama / BYOK Scanned Bill Extractor**：面对扫描图片型账单或极度杂乱的多语种邮件，可选配置本机 Ollama（`http://localhost:11434` 100% 离线）或个人 OpenAI/DeepSeek API Key 由浏览器直连提取原始费用行，所有财务算数与审计规则仍 100% 由确定性引擎执行。
 - **Optional One-Click ECB Public FX Rates**：仅在用户主动点击时从免 Key 公开源 `api.frankfurter.dev` 拉取欧洲央行参考中间价（不发送任何业务数据），断网优雅降级。
 
 ### 6. Pre-Booking Forwarder Quote Comparator & Expanded Global Rules (v1.2–v1.7)
-- **Forwarder Quote PK Workbench (`报价 PK`)**：支持 **FCL / LCL / AIR** 三形态同时粘贴 2–4 家货代微信/邮件报价，按标准科目与同一币种拉齐，自动补估漏报的必备起运港杂费并量化隐性汇率溢价，直接扒出「低海运费钓鱼报价」；支持一键**复制老板定标审批摘要**、**导出双 Sheet 比价表 (`.xlsx`)**、沉淀进长期协议库，或锁定为单票事前报价基准。
+- **Forwarder Quote Comparator (`报价对比`)**：支持 **FCL / LCL / AIR** 三形态同时录入 2–4 家货代报价，按标准科目与同一币种拉齐，自动补估漏报的必备起运港杂费并量化隐性汇率溢价，识别「低主运价漏项报价」；支持一键**复制定标审批摘要**、**导出双 Sheet 比价表 (`.xlsx`)**、沉淀进长期协议库，或锁定为单票事前报价基准。
 - **13 Major APAC Export Ports**：除中国 7 大出口港外，新增胡志明 (`VNSGN`)、海防 (`VNHPH`)、巴生港 (`MYPKG`)、林查班 (`THLCH`)、香港 (`HKHKG`)、高雄 (`TWKHH`) 港杂市场基准。
 - **10 Global Port D&D Reference Templates**：新增萨凡纳 (`USSAV`)、菲力斯托 (`GBFXT`)、安特卫普 (`BEANR`)、新加坡 (`SGSIN`)、墨尔本 (`AUMEL`) 阶梯模板与 2026 年英/比/新/澳法定假日表。
 
@@ -97,8 +98,8 @@ src/
 ├── domain/                  # 100% pure TypeScript core engine (zero DOM dependency)
 │   ├── primitives/          # Fixed-point BigInt Money + DST-immune UTC IsoDate
 │   ├── normalizer/          # Bilingual freight jargon normalizer
-│   ├── audit/               # Pluggable 6-rule audit pipeline
-│   └── dd/                  # Day-by-day tiered D&D calculator & template helpers
+│   ├── audit/               # Pluggable 14-rule audit pipeline (R1–R14)
+│   └── dd/                  # Day-by-day tiered D&D calculator, batch & FMC 46 CFR Part 541 engine
 ├── rules/                   # Community-editable open-source JSON rule packs
 │   ├── charge-taxonomy.json
 │   ├── incoterms-matrix.json
