@@ -30,14 +30,15 @@
 - **R9 · LCL Zero/Negative Freight & Disguised Destination Rip-Off Detector**：卖方端在订舱前预警 `≤ $10/CBM` 甚至负海运费（退佣）背后的目的港倒挂地雷；买方端将货代拆分为多个名目的目的港杂费（CISF / CFS / DTHC / Handover / D/O）聚合折算单方成本（`/CBM`），精准识破变相高收。
 - **R10 · Stealth Junk Fee & Catch-All Firewall**：拦截与文件费/操作费叠加收取的隐形管理费/系统费、纯本币国内账单违规加收的银行手续费，以及占比 ≥ 15% 的大额模糊兜底费用。
 - **R11 · Air Freight & Express FSC / Weight-Break Auditor**：专诊国际空运中偷用快递 `1:200 (÷5000)` 替代 IATA `1:167 (÷6000)` 计泡系数的猫腻，核验偏高空运燃油附加费率（FSC）与安检费（SSC），并在接近 `+45 / +100 / +300 / +500 / +1000 kg` 分界线时提示「靠级计费」省钱空间。
-- **R12 · Trade-Lane Geographic & Regulatory Coherence Auditor**：校验跨航线错收安全申报费（如欧线错收美线 `AMS`、美线错收欧线 `ENS`、非日/加航线错收 `AFR/ACI`）、跨太平洋/近洋/澳新航线虚收红海/战争风险附加费（`WRS/ERS`），以及华东/华北 THC 港口违规收取华南专属 `ORC`。
+- **R12 · Trade-Lane Geographic, Carbon & Regulatory Coherence Auditor**：校验跨航线错收安全申报费（如欧线错收美线 `AMS`、美线错收欧线 `ENS`、非日/加航线错收 `AFR/ACI`）、跨太平洋/近洋/澳新航线虚收红海/战争风险附加费（`WRS/ERS`）、**非欧线违规加收 2026 欧盟碳排放税（`EU ETS` / `FuelEU Maritime`）**，以及华东/华北 THC 港口违规收取华南专属 `ORC`。
 - **R13 · International Freight VAT & Tax-Point Firewall**：依据《财税〔2016〕36号》与欧美出口零税率惯例，拦截在免征增值税的国际海/空运账单中违规加收 6% 发票税点/开票费，或将 >9%（如 13%）货物税率错用于物流服务。
 - **R14 · Enterprise Custom Policy Rules Engine（可视化企业审计红线）**：无需手改 JSON，即可在「规则/插件 → 自定义红线 (R14)」可视化配置 4 类企业专属规则（**禁止收费**、**单价封顶**、**单行限额**、**大额审批提醒**），支持按货代/起运港/运输形态精准限定范围，实时作用于单票与月结 SOA，并支持通过零服务器 `#fl-rules=gz...` 链接一键共享给财务/采购团队。
 - **ESLint-Style `R1–R14` Rule Matrix, Quick-Fix & Monthly SOA Batch Audit**：检查器顶部实时展示 14 条规则绿灯通过/命中状态并支持按规则过滤；针对 R1 算术差错、R2 重复项、R3 按票错按柜、R5 汇率暗扣提供 **一键试算修正 (`Quick-Fix`) 与撤回 (`Undo`)**，并在账单明细每行支持一键「拉黑设为 R14 禁收红线」；月结 SOA 支持一键下载 `.xlsx` 样本模板、提单检索/状态筛选、自动匹配协议价跑完 R1–R14，并支持**一键批量归档全月提单至本地台账**（供次月 R8 跨月防重与货代评分卡自动比对）。
 - **Carton Packing, CBM, IATA/Express Chargeable Weight & Container Fit Calculator**：发运参数栏内置可展开的「装箱/计费重精算器」，录入多规格外箱长宽高与毛重即实时输出总 CBM、海运拼箱 W/M、空运 IATA (`÷6000`) 与快递 (`÷5000`) 泡重差额及 14 CBM 整拼切换/装柜建议，一键回填参数即时触发 R7/R11 审计。
 
-### 2. Local Multi-Format File Importer (Zero Upload)
-- **Excel (`.xlsx`)**：基于 MIT `ExcelJS` 纯浏览器读取多工作表与公式结果值（禁用含 CVE 的旧版 `.xls`）。
+### 2. Local Multi-Format File Importer & Auto-Header Extractor (Zero Upload)
+- **Global Anywhere Drag-and-Drop**：将任意 `.xlsx` / `.csv` / `.tsv` / 文字型 `.pdf` 货代账单直接拖进浏览器窗口即可触发全本地解析，**自动识别单头参数**（提单号、货代抬头、柜型柜量、起运港、目的航线、贸易术语、体积毛重）并一键回填。
+- **Dirty Excel & Merged-Cell SOA Ready**：基于 MIT `ExcelJS` 纯浏览器读取公式值，自动向下填充国内货代月结表常见的**纵向合并提单号单元格**并识别财务括号负数 `(250.00)`（禁用含 CVE 的旧版 `.xls`）。
 - **CSV (`.csv` / `.tsv`)**：自动兼容 UTF-8 BOM 与国内 Windows Excel 导出的 **GB18030 / GBK** 中文编码。
 - **Digital PDF (`.pdf`)**：基于 `pdfjs-dist/legacy` 本地打包 Web Worker 按 `(x, y)` 坐标聚类还原表格。
 - **WeChat / Email Paste Parser**：直接粘贴货代微信消息或 Excel 剪贴板，带交互式列映射器与常用货代列映射预设保存。

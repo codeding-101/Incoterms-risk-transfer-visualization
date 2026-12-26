@@ -128,7 +128,7 @@ describe('Phase 13: R13 Freight VAT Firewall, Quote PK AIR Mode & Approval Expor
 
     const zhText = buildQuoteCompareSummaryText(res, QUOTE_COMPARE_DEMO.shipment, 'zh')
     expect(zhText).toContain('【FreightLint 多货代订舱比价审批摘要】')
-    expect(zhText).toContain('低价钓鱼警示')
+    expect(zhText).toContain('低报价漏项警示')
     expect(zhText).toContain('CNY 39,448.50')
 
     const enText = buildQuoteCompareSummaryText(res, QUOTE_COMPARE_DEMO.shipment, 'en')
