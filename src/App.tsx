@@ -57,6 +57,7 @@ import {
 } from '@/storage/customPolicies'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type { WorkspaceRestoreSummary } from '@/storage/workspaceBackup'
+import type { DDSingleBillSyncPayload } from './ui/components/dd/DDWorkbench'
 import { TopBar, type WorkspaceView } from './ui/components/TopBar'
 import { DemoBar } from './ui/components/DemoBar'
 import { KpiSummaryStrip } from './ui/components/KpiSummaryStrip'
@@ -616,6 +617,42 @@ export function App() {
     setDroppedImportFile(null)
   }
 
+  const handleSyncDDToSingleBill = (payload: DDSingleBillSyncPayload) => {
+    const rawName = 'Demurrage & Detention (D&D 滞港滞箱费)'
+    const syncedBill: BillLineItem = {
+      id: 'dd-sync-bill',
+      rawName,
+      currency: payload.currency,
+      unitPrice: payload.invoicedMajor,
+      quantity: 1,
+      unit: 'per_bl',
+      billedAmount: payload.invoicedMajor,
+      notes: payload.note,
+    }
+    setBillItems((prev) => [...prev.filter((item) => item.id !== 'dd-sync-bill'), syncedBill])
+    setQuoteItems((prev) => {
+      if (prev.length === 0) return prev
+      const syncedQuote: QuoteBaselineItem = {
+        id: 'dd-sync-quote',
+        rawName,
+        currency: payload.currency,
+        unitPrice: payload.auditedMajor,
+        quantity: 1,
+        unit: 'per_bl',
+      }
+      return [...prev.filter((item) => item.id !== 'dd-sync-quote'), syncedQuote]
+    })
+    setHasLinkedDD(true)
+    setSelectedLineId('dd-sync-bill')
+    setEditorTab('bill')
+    setActiveView('audit')
+    showToast(
+      locale === 'zh'
+        ? `已将 D&D 账单（${payload.currency} ${payload.invoicedMajor.toFixed(2)}，核定 ${payload.auditedMajor.toFixed(2)}）同步至单票审计台`
+        : `Synced D&D (${payload.currency} ${payload.invoicedMajor.toFixed(2)}, audited ${payload.auditedMajor.toFixed(2)}) into Single-Bill Audit`,
+    )
+  }
+
   const handleLoadSoaDemo = () => {
     setSoaForwarder(MONTHLY_SOA_DEMO.forwarderName)
     setSoaDefaultShipment({
@@ -1003,11 +1040,13 @@ export function App() {
                 activeTemplateId={ddTemplateId}
                 input={ddInput}
                 rulesPack={activeRulesPack}
+                shipmentRef={shipment.shipmentRef}
                 onChange={(next, nextTplId) => {
                   setDdInput(next)
                   setHasLinkedDD(true)
                   if (nextTplId !== undefined) setDdTemplateId(nextTplId)
                 }}
+                onSyncToSingleBill={handleSyncDDToSingleBill}
               />
             )}
 

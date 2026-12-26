@@ -300,7 +300,12 @@ export function ShipmentContextPanel({
           </div>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="text-[11px] font-medium text-zinc-500">{t.originPort}</span>
+            <span
+              className="text-[11px] font-medium text-zinc-500"
+              title={`${rulesPack.portBenchmarks.sourceNote} (${rulesPack.portBenchmarks.updatedAt})`}
+            >
+              {t.originPort} · {rulesPack.portBenchmarks.updatedAt.slice(0, 7)}
+            </span>
             <select
               value={shipment.originPortCode ?? ''}
               onChange={(e) => update('originPortCode', e.target.value || undefined)}

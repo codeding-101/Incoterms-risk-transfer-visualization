@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import type { RulesPack } from '@/rules/types'
+import { evaluateRulesPackFreshness } from '@/domain/rules/benchmarkFreshness'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type { CustomPolicyRule } from '@/domain/audit/types'
 import { ContractRateCardManager } from './ContractRateCardManager'
@@ -498,79 +499,85 @@ export function SettingsAndExtensionsModal({
               )}
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {RULE_PACK_META.map((meta) => {
-                  const isCustom = Boolean(customOverrides[meta.kind])
-                  const packVersion = activeRulesPack[meta.kind].version
-                  return (
-                    <div
-                      key={meta.kind}
-                      className={`flex flex-col justify-between rounded-lg border p-4 ${
-                        isCustom
-                          ? 'border-zinc-900 bg-zinc-50/70'
-                          : 'border-zinc-200 bg-white'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-medium text-zinc-500">
-                            {meta.filename} · v{packVersion}
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                              isCustom
-                                ? 'bg-zinc-950 text-white'
-                                : 'border border-zinc-200 bg-zinc-50 text-zinc-600'
-                            }`}
-                          >
-                            {isCustom
-                              ? locale === 'zh'
-                                ? '已本地热加载'
-                                : 'Custom Active'
-                              : getPackCountLabel(meta.kind)}
-                          </span>
+                {(() => {
+                  const freshness = evaluateRulesPackFreshness(activeRulesPack, customOverrides)
+                  return RULE_PACK_META.map((meta) => {
+                    const isCustom = Boolean(customOverrides[meta.kind])
+                    const packFresh = freshness.packs[meta.kind]
+                    const statusTag =
+                      packFresh.status === 'custom'
+                        ? { zh: '本地覆盖', en: 'Custom', cls: 'bg-zinc-950 text-white' }
+                        : packFresh.status === 'stale'
+                          ? { zh: '已超一年 · 建议复核', en: 'Stale (>1y)', cls: 'border border-red-200 bg-red-50 text-red-700' }
+                          : packFresh.status === 'aging'
+                            ? { zh: '半年以上 · 建议核验', en: 'Aging (>6m)', cls: 'border border-amber-200 bg-amber-50 text-amber-800' }
+                            : { zh: '基准有效', en: 'Current', cls: 'border border-zinc-200 bg-zinc-50 text-zinc-600' }
+                    return (
+                      <div
+                        key={meta.kind}
+                        className={`flex flex-col justify-between rounded-lg border p-4 ${
+                          isCustom
+                            ? 'border-zinc-900 bg-zinc-50/70'
+                            : 'border-zinc-200 bg-white'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-mono text-[11px] font-medium text-zinc-500">
+                              {meta.filename} · v{packFresh.version} · {packFresh.updatedAt}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${statusTag.cls}`}>
+                                {locale === 'zh' ? statusTag.zh : statusTag.en}
+                              </span>
+                              <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                                {getPackCountLabel(meta.kind)}
+                              </span>
+                            </div>
+                          </div>
+                          <h3 className="mt-1.5 text-xs font-semibold text-zinc-950">
+                            {locale === 'zh' ? meta.titleZh : meta.titleEn}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                            {locale === 'zh' ? meta.descZh : meta.descEn}
+                          </p>
                         </div>
-                        <h3 className="mt-1.5 text-xs font-semibold text-zinc-950">
-                          {locale === 'zh' ? meta.titleZh : meta.titleEn}
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                          {locale === 'zh' ? meta.descZh : meta.descEn}
-                        </p>
-                      </div>
 
-                      <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3">
-                        <button
-                          type="button"
-                          onClick={() => handleExportRulePack(meta.kind, meta.filename)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                        >
-                          <Download className="h-3.5 w-3.5 text-zinc-400" />
-                          {locale === 'zh' ? '导出 JSON' : 'Export JSON'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadKind(meta.kind)
-                            ruleFileRef.current?.click()
-                          }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100"
-                        >
-                          <Upload className="h-3.5 w-3.5 text-zinc-500" />
-                          {locale === 'zh' ? '校验并热加载' : 'Validate & Load'}
-                        </button>
-                        {isCustom && (
+                        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3">
                           <button
                             type="button"
-                            onClick={() => onResetRuleOverride(meta.kind)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                            onClick={() => handleExportRulePack(meta.kind, meta.filename)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                           >
-                            <RotateCcw className="h-3 w-3" />
-                            {locale === 'zh' ? '还原默认' : 'Reset'}
+                            <Download className="h-3.5 w-3.5 text-zinc-400" />
+                            {locale === 'zh' ? '导出 JSON' : 'Export JSON'}
                           </button>
-                        )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadKind(meta.kind)
+                              ruleFileRef.current?.click()
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100"
+                          >
+                            <Upload className="h-3.5 w-3.5 text-zinc-500" />
+                            {locale === 'zh' ? '校验并热加载' : 'Validate & Load'}
+                          </button>
+                          {isCustom && (
+                            <button
+                              type="button"
+                              onClick={() => onResetRuleOverride(meta.kind)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              {locale === 'zh' ? '还原默认' : 'Reset'}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })
+                })()}
               </div>
 
               {overrideCount > 0 && (

@@ -13,6 +13,7 @@ import {
   FileSpreadsheet,
   FileText,
   Layers,
+  Printer,
   ScrollText,
   Search,
   ShieldAlert,
@@ -34,6 +35,7 @@ import {
 import { downloadSampleSoaXlsx, triggerLocalDownload } from '@/importers/sampleFiles'
 import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
+import { SoaClaimPrintModal } from './SoaClaimPrintModal'
 
 interface SoaBatchViewProps {
   locale: Locale
@@ -76,6 +78,7 @@ export function SoaBatchView({
   const [archiveFeedback, setArchiveFeedback] = useState<string | null>(null)
   const [blQuery, setBlQuery] = useState('')
   const [blFilter, setBlFilter] = useState<'all' | 'flagged' | 'contract' | 'r8'>('all')
+  const [printModalOpen, setPrintModalOpen] = useState(false)
   const activePolicyCount = customPolicies.filter((p) => p.enabled).length
 
   const batchReport = useMemo(
@@ -279,6 +282,16 @@ export function SoaBatchView({
                   : `Archive All (${batchReport.totalShipments})`}
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={batchReport.totalShipments === 0}
+            onClick={() => setPrintModalOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+          >
+            <Printer className="h-3.5 w-3.5 text-zinc-400" />
+            {locale === 'zh' ? '打印 A4 月结函' : 'Print A4 Letter'}
+          </button>
 
           <button
             type="button"
@@ -651,6 +664,15 @@ export function SoaBatchView({
           })}
         </div>
       </section>
+
+      {printModalOpen && (
+        <SoaClaimPrintModal
+          locale={locale}
+          forwarderName={forwarderName}
+          batchReport={batchReport}
+          onClose={() => setPrintModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

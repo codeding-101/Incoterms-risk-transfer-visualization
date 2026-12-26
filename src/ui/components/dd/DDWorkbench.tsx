@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { AlertCircle, CalendarDays, Download, Layers, Upload } from 'lucide-react'
-import type { DDTariffTemplate, RulesPack } from '@/rules/types'
+import {
+  AlertCircle,
+  ArrowRightLeft,
+  CalendarDays,
+  Download,
+  Layers,
+  Printer,
+  Upload,
+} from 'lucide-react'
+import type { CurrencyCode, DDTariffTemplate, RulesPack } from '@/rules/types'
 import { DEFAULT_RULES_PACK } from '@/rules'
 import {
   calculateDD,
@@ -8,8 +16,18 @@ import {
   type DisputedDayEntry,
   type DisputeReasonCode,
 } from '@/domain/dd/ddCalculator'
-import type { DDContainerRowInput } from '@/domain/dd/ddBatchCalculator'
+import {
+  calculateDDBatch,
+  type DDContainerRowInput,
+} from '@/domain/dd/ddBatchCalculator'
+import {
+  buildDefaultFmcInput,
+  buildOverdueSampleFmcInput,
+  evaluateFmcCompliance,
+  type FmcComplianceInput,
+} from '@/domain/dd/fmcCompliance'
 import { buildDDInputFromTemplate } from '@/domain/dd/ddTemplates'
+import { fromMinor } from '@/domain/primitives/money'
 import { DD_BATCH_DEMO_ROWS } from '@/demos/ddBatchDemo'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { DDKpiStrip } from './DDKpiStrip'
@@ -17,14 +35,26 @@ import { DDConfigPanel } from './DDConfigPanel'
 import { DDTierEditor } from './DDTierEditor'
 import { DDTimelineGrid } from './DDTimelineGrid'
 import { DDBatchPanel } from './DDBatchPanel'
+import { DDFmcCompliancePanel } from './DDFmcCompliancePanel'
+import { DDClaimPrintModal } from './DDClaimPrintModal'
 import type { Locale } from '../../i18n'
+
+export interface DDSingleBillSyncPayload {
+  currency: CurrencyCode
+  invoicedMajor: number
+  auditedMajor: number
+  containerCount: number
+  note: string
+}
 
 interface DDWorkbenchProps {
   locale: Locale
   activeTemplateId: string | null
   input: DDCalculationInput
   rulesPack?: RulesPack
+  shipmentRef?: string
   onChange: (next: DDCalculationInput, templateId?: string | null) => void
+  onSyncToSingleBill?: (payload: DDSingleBillSyncPayload) => void
 }
 
 export function DDWorkbench({
@@ -32,11 +62,15 @@ export function DDWorkbench({
   activeTemplateId,
   input,
   rulesPack = DEFAULT_RULES_PACK,
+  shipmentRef,
   onChange,
+  onSyncToSingleBill,
 }: DDWorkbenchProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [workMode, setWorkMode] = useState<'single' | 'batch'>('single')
+  const [printModalOpen, setPrintModalOpen] = useState(false)
+  const [fmcInput, setFmcInput] = useState<FmcComplianceInput>(() => buildDefaultFmcInput(input))
   const [batchRows, setBatchRows] = useState<DDContainerRowInput[]>(() =>
     DD_BATCH_DEMO_ROWS.map((r) => ({ ...r, disputedDays: r.disputedDays ? [...r.disputedDays] : [] })),
   )
@@ -54,6 +88,51 @@ export function DDWorkbench({
       }
     }
   }, [input])
+
+  const batchSummary = useMemo(
+    () => (workMode === 'batch' ? calculateDDBatch(input, batchRows) : null),
+    [workMode, input, batchRows],
+  )
+
+  const fmcReport = useMemo(() => {
+    const billedMinor =
+      workMode === 'batch' && batchSummary
+        ? batchSummary.totalBilledMinor
+        : calcOutcome.result?.billedTotalMinor ?? calcOutcome.result?.strictTotalMinor ?? 0
+    return evaluateFmcCompliance(fmcInput, {
+      ddResult: workMode === 'single' ? calcOutcome.result : null,
+      billedTotalMinor: billedMinor,
+      currency: input.currency,
+    })
+  }, [fmcInput, workMode, batchSummary, calcOutcome.result, input.currency])
+
+  const handleSyncToSingleBill = () => {
+    if (!onSyncToSingleBill) return
+    const invoicedMinor =
+      workMode === 'batch' && batchSummary
+        ? batchSummary.totalBilledMinor
+        : calcOutcome.result?.billedTotalMinor ?? calcOutcome.result?.strictTotalMinor ?? 0
+    const rawAuditedMinor =
+      workMode === 'batch' && batchSummary
+        ? batchSummary.totalAuditedMinor
+        : calcOutcome.result?.auditedTotalMinor ?? 0
+    const auditedMinor =
+      fmcInput.enabled && fmcReport.paymentObligationEliminated ? 0 : rawAuditedMinor
+    const ccy = input.currency
+    const cntrCount =
+      workMode === 'batch' && batchSummary ? batchSummary.containerCount : input.containerCount
+    const fmcTag =
+      fmcInput.enabled && fmcReport.paymentObligationEliminated
+        ? ' · 46 CFR § 541.5 Statutory Waiver'
+        : ''
+    onSyncToSingleBill({
+      currency: ccy,
+      invoicedMajor: fromMinor(invoicedMinor, ccy),
+      auditedMajor: fromMinor(auditedMinor, ccy),
+      containerCount: cntrCount,
+      note: `${input.dischargeDate} -> ${input.emptyReturnDate} (${cntrCount} cntr)${fmcTag}`,
+    })
+  }
 
   const handleSelectTemplate = (template: DDTariffTemplate) => {
     const next = buildDDInputFromTemplate(
@@ -217,6 +296,28 @@ export function DDWorkbench({
             <Download className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh' ? '导出配置 JSON' : 'Export JSON'}
           </button>
+
+          {onSyncToSingleBill && (
+            <button
+              type="button"
+              onClick={handleSyncToSingleBill}
+              disabled={workMode === 'single' && !calcOutcome.result}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-50"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5 text-zinc-400" />
+              {locale === 'zh' ? '同步至单票审计' : 'Sync to Single Bill'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setPrintModalOpen(true)}
+            disabled={workMode === 'single' && !calcOutcome.result}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {locale === 'zh' ? '打印 A4 抗辩函' : 'Print A4 Letter'}
+          </button>
         </div>
       </div>
 
@@ -250,6 +351,15 @@ export function DDWorkbench({
         onChangeCombined={(sched) => onChange({ ...input, combinedSchedule: sched }, null)}
         onChangeDemurrage={(sched) => onChange({ ...input, demurrageSchedule: sched }, null)}
         onChangeDetention={(sched) => onChange({ ...input, detentionSchedule: sched }, null)}
+      />
+
+      <DDFmcCompliancePanel
+        locale={locale}
+        currency={input.currency}
+        input={fmcInput}
+        report={fmcReport}
+        onChange={setFmcInput}
+        onLoadOverdueSample={() => setFmcInput(buildOverdueSampleFmcInput(input, calcOutcome.result))}
       />
 
       {workMode === 'batch' ? (
@@ -290,6 +400,20 @@ export function DDWorkbench({
             onClearDisputes={() => onChange({ ...input, disputedDays: [] }, activeTemplateId)}
           />
         )
+      )}
+
+      {printModalOpen && (
+        <DDClaimPrintModal
+          locale={locale}
+          workMode={workMode}
+          input={input}
+          singleResult={calcOutcome.result}
+          batchSummary={batchSummary}
+          fmcReport={fmcInput.enabled ? fmcReport : null}
+          activeTemplateName={activeTemplateName}
+          defaultReferenceNo={shipmentRef}
+          onClose={() => setPrintModalOpen(false)}
+        />
       )}
     </div>
   )

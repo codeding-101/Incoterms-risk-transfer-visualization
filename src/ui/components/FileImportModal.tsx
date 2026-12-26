@@ -25,8 +25,10 @@ import {
 import { FileImportError, parseFreightFile } from '@/importers/fileImporter'
 import {
   buildSampleCsvBlob,
+  buildSampleDualCurrencyXlsxBlob,
   buildSampleXlsxBlob,
   SAMPLE_DEBIT_NOTE_ROWS,
+  SAMPLE_DUAL_CURRENCY_ROWS,
   triggerLocalDownload,
 } from '@/importers/sampleFiles'
 import type {
@@ -66,6 +68,9 @@ const COLUMN_ROLES: ColumnRole[] = [
   'quantity',
   'unit',
   'billedAmount',
+  'usdAmount',
+  'cnyAmount',
+  'eurAmount',
   'billedFxRate',
   'billedSettlementAmount',
   'containerNo',
@@ -81,6 +86,9 @@ const ROLE_LABELS: Record<Locale, Record<ColumnRole, string>> = {
     quantity: '数量',
     unit: '计费单位',
     billedAmount: '原币金额',
+    usdAmount: 'USD 金额 (美金列)',
+    cnyAmount: 'RMB / CNY 金额 (人民币列)',
+    eurAmount: 'EUR 金额 (欧元列)',
     billedFxRate: '账单汇率',
     billedSettlementAmount: '折合本币金额',
     containerNo: '柜号 / 箱号',
@@ -94,6 +102,9 @@ const ROLE_LABELS: Record<Locale, Record<ColumnRole, string>> = {
     quantity: 'Quantity',
     unit: 'Billing Unit',
     billedAmount: 'Billed Amount',
+    usdAmount: 'USD Amount Column',
+    cnyAmount: 'CNY / RMB Amount Column',
+    eurAmount: 'EUR Amount Column',
     billedFxRate: 'Billed FX',
     billedSettlementAmount: 'Settlement Amt',
     containerNo: 'Container No.',
@@ -211,9 +222,27 @@ export function FileImportModal({
     setActiveSheetIdx(0)
   }
 
+  const handleLoadDualCurrencySheet = () => {
+    setErrorMsg(null)
+    setFileName('sample-dual-currency-debit-note.xlsx')
+    setSheets([
+      {
+        name: 'Dual-CCY (USD+RMB)',
+        rows: SAMPLE_DUAL_CURRENCY_ROWS,
+        sourceType: 'xlsx',
+      },
+    ])
+    setActiveSheetIdx(0)
+  }
+
   const handleDownloadSampleXlsx = async () => {
     const blob = await buildSampleXlsxBlob()
     triggerLocalDownload(blob, 'freightlint-sample-debit-note.xlsx')
+  }
+
+  const handleDownloadDualCurrencyXlsx = async () => {
+    const blob = await buildSampleDualCurrencyXlsxBlob()
+    triggerLocalDownload(blob, 'freightlint-dual-currency-debit-note.xlsx')
   }
 
   const handleDownloadSampleCsv = () => {
@@ -391,29 +420,45 @@ export function FileImportModal({
                     ? '可载入内置示例表格体验列映射，或下载模拟账单文件测试上传：'
                     : 'Test column mapping directly or download sample files:'}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleLoadBuiltInSheet}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5" />
-                    {locale === 'zh' ? '载入示例表格' : 'Try Built-In Sample Sheet'}
+                    {locale === 'zh' ? '载入标准示例' : 'Standard Sample'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLoadDualCurrencySheet}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-zinc-500" />
+                    {locale === 'zh' ? '双币种示例 (USD+RMB)' : 'Dual-CCY (USD+RMB)'}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDownloadSampleXlsx()}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 text-zinc-400" />
                     .xlsx
                   </button>
                   <button
                     type="button"
-                    onClick={handleDownloadSampleCsv}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    onClick={() => void handleDownloadDualCurrencyXlsx()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 text-zinc-400" />
+                    {locale === 'zh' ? '双币种.xlsx' : 'Dual.xlsx'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSampleCsv}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
+                    <Download className="h-3.5 w-3.5 text-zinc-400" />
                     .csv
                   </button>
                 </div>

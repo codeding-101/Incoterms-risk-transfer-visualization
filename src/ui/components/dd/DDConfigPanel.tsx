@@ -8,6 +8,7 @@ import {
   type DDTariffTemplate,
   type RulesPack,
 } from '@/rules'
+import { evaluateRulesPackFreshness } from '@/domain/rules/benchmarkFreshness'
 import type { DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { parseIsoDate } from '@/domain/primitives/isoDate'
 import type { Locale } from '../../i18n'
@@ -34,6 +35,7 @@ export function DDConfigPanel({
   const [customHoliday, setCustomHoliday] = useState('')
   const templates = rulesPack.ddTariffs.templates
   const holidayPresets = Object.entries(rulesPack.ddTariffs.holidayPresets)
+  const ddFreshness = evaluateRulesPackFreshness(rulesPack).packs.ddTariffs
 
   const update = <K extends keyof DDCalculationInput>(key: K, value: DDCalculationInput[K]) => {
     onChange({ ...input, [key]: value })
@@ -84,10 +86,16 @@ export function DDConfigPanel({
                 ? '港口 / 船东参考费率模板'
                 : 'Carrier / Port Reference Templates'}
             </span>
-            <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500">
+            <span
+              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+                ddFreshness.status === 'stale'
+                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-500'
+              }`}
+            >
               {locale === 'zh'
-                ? `基准版本 ${rulesPack.ddTariffs.version} · 可自定义覆盖`
-                : `Ref ${rulesPack.ddTariffs.version} · Customizable`}
+                ? `基准 ${ddFreshness.updatedAt} · v${ddFreshness.version}${ddFreshness.status === 'stale' ? ' · 建议核验最新船东费率' : ' · 可自定义覆盖'}`
+                : `Ref ${ddFreshness.updatedAt} · v${ddFreshness.version}${ddFreshness.status === 'stale' ? ' · Review Carrier Rates' : ' · Customizable'}`}
             </span>
           </div>
           <span className="text-[11px] text-zinc-400">
