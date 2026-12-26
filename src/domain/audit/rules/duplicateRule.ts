@@ -4,6 +4,10 @@ import type { AuditContext, AuditFinding, AuditRule, PreparedBillLine } from '..
 /**
  * R2: Detects duplicate / alias-disguised charges (e.g. THC + 码头操作费, THC + ORC, DOC + 提单费)
  * and surcharges billed separately alongside an All-In ocean freight rate.
+ *
+ * Credit-reversal aware: negative credit/rebate rows (<= 0) are never flagged as duplicates,
+ * and an explicit credit reversal cancelling a prior positive line allows a single corrected re-bill
+ * on the same scope without triggering a false duplicate error.
  */
 export const duplicateRule: AuditRule = {
   id: 'R2_DUPLICATE',
@@ -12,12 +16,27 @@ export const duplicateRule: AuditRule = {
     const findings: AuditFinding[] = []
     const { settlementCurrency } = ctx.shipment
 
+    // Count negative credit reversals per (groupKey, scope) so a cancelled line can be cleanly re-billed once
+    const creditReversalAllowance = new Map<string, number>()
+    for (const line of ctx.lines) {
+      const entry = line.normalized.entry
+      if (!entry) continue
+      if (line.billedOriginalMinor < 0 || line.billedSettlementMinor < 0) {
+        const groupKey = entry.conflictGroup ?? entry.id
+        const scope = (line.item.containerNo ?? '__SHIPMENT__').trim().toUpperCase()
+        const compositeKey = `${groupKey}::${scope}`
+        creditReversalAllowance.set(compositeKey, (creditReversalAllowance.get(compositeKey) ?? 0) + 1)
+      }
+    }
+
     // 2a. Duplicate canonical charge or conflict group within same container/shipment scope
     const seenByKey = new Map<string, PreparedBillLine>()
 
     for (const line of ctx.lines) {
       const entry = line.normalized.entry
       if (!entry) continue
+      // Credit notes, rebates, and zero-value informational lines are not duplicate overcharges
+      if (line.billedOriginalMinor <= 0 || line.billedSettlementMinor <= 0) continue
 
       const groupKey = entry.conflictGroup ?? entry.id
       const scope = (line.item.containerNo ?? '__SHIPMENT__').trim().toUpperCase()
@@ -25,6 +44,14 @@ export const duplicateRule: AuditRule = {
 
       const first = seenByKey.get(compositeKey)
       if (!first) {
+        seenByKey.set(compositeKey, line)
+        continue
+      }
+
+      // If a matching negative credit reversal exists on this scope, consume one reversal allowance
+      const reversalsLeft = creditReversalAllowance.get(compositeKey) ?? 0
+      if (reversalsLeft > 0) {
+        creditReversalAllowance.set(compositeKey, reversalsLeft - 1)
         seenByKey.set(compositeKey, line)
         continue
       }
@@ -56,8 +83,11 @@ export const duplicateRule: AuditRule = {
 
     // 2b. Surcharges separately billed when Ocean Freight All-In is present
     if (ctx.allInPresent) {
-      const allInLine = ctx.lines.find((l) => l.normalized.canonicalId === 'ocean_freight_all_in')
+      const allInLine = ctx.lines.find(
+        (l) => l.normalized.canonicalId === 'ocean_freight_all_in' && l.billedOriginalMinor > 0,
+      )
       for (const line of ctx.lines) {
+        if (line.billedOriginalMinor <= 0 || line.billedSettlementMinor <= 0) continue
         const canonicalId = line.normalized.canonicalId
         if (!canonicalId || !ctx.allInIncludedIds.has(canonicalId)) continue
 

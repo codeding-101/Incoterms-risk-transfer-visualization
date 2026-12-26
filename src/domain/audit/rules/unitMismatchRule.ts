@@ -21,6 +21,7 @@ export const unitMismatchRule: AuditRule = {
     }
 
     for (const line of ctx.lines) {
+      if (line.billedOriginalMinor <= 0 || line.billedSettlementMinor <= 0) continue
       const entry = line.normalized.entry
       if (!entry || entry.expectedUnitFcl !== 'per_bl') continue
 

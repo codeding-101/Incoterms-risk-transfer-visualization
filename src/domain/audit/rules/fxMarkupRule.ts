@@ -21,6 +21,7 @@ export const fxMarkupRule: AuditRule = {
     const thresholdBps = ctx.shipment.fxMarkupThresholdBps ?? DEFAULT_FX_MARKUP_THRESHOLD_BPS
 
     for (const line of ctx.lines) {
+      if (line.billedOriginalMinor <= 0) continue
       const { item } = line
       if (item.currency === settlementCurrency) continue
       if (item.billedFxRate === undefined || item.billedFxRate <= 0) continue

@@ -10,6 +10,17 @@ function normalizeKey(raw: string): string {
 }
 
 /**
+ * Primary ocean freight lines billed as "Ocean Freight" should match a contract/quote baseline
+ * written as "Ocean Freight All-In" (and vice versa) so unit-rate variance is compared instead
+ * of falsely flagging the entire main freight as an unquoted surcharge. Separate surcharges
+ * (LSS/BAF/etc.) are still flagged as unquoted under All-In via `quoteHasAllIn`.
+ */
+const PRIMARY_FREIGHT_EQUIVALENTS: Readonly<Record<string, string>> = {
+  ocean_freight: 'ocean_freight_all_in',
+  ocean_freight_all_in: 'ocean_freight',
+}
+
+/**
  * R4: Compares actual Debit Note items against pre-booking quote baseline.
  * Flags unquoted surprise surcharges and unit-price / total overcharges.
  */
@@ -37,10 +48,15 @@ export const quoteVarianceRule: AuditRule = {
     }
 
     for (const line of ctx.lines) {
+      if (line.billedOriginalMinor <= 0 || line.billedSettlementMinor <= 0) continue
       const { item } = line
       const canonicalId = line.normalized.canonicalId
+      const equivalentCanonicalId = canonicalId
+        ? PRIMARY_FREIGHT_EQUIVALENTS[canonicalId]
+        : undefined
       const matchedQuote =
         (canonicalId ? quoteByCanonical.get(canonicalId) : undefined) ??
+        (equivalentCanonicalId ? quoteByCanonical.get(equivalentCanonicalId) : undefined) ??
         quoteByRawKey.get(normalizeKey(item.rawName))
 
       if (!matchedQuote) {
