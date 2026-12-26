@@ -20,6 +20,8 @@ export interface LedgerDDSnapshot {
   input: DDCalculationInput
 }
 
+export type LedgerDisputeStatus = 'pending' | 'disputing' | 'recovered' | 'settled'
+
 export interface LedgerRecord {
   id: string
   savedAt: string
@@ -33,6 +35,8 @@ export interface LedgerRecord {
   totalHardDisputedMinor: number
   totalAdvisoryDisputedMinor: number
   auditedPayableMinor: number
+  /** Settlement / dispute follow-up workflow state tracked locally in IndexedDB. */
+  disputeStatus?: LedgerDisputeStatus
   counts: {
     error: number
     warning: number
@@ -76,6 +80,7 @@ export interface LedgerAnalytics {
     totalBilledMinor: number
     totalHardSavedMinor: number
     totalDDSavedMinor: number
+    realizedSavedMinor: number
     auditCount: number
   }>
   forwarderStats: ForwarderStat[]
@@ -144,6 +149,11 @@ export function createLedgerRecord(params: {
     totalHardDisputedMinor: report.totalHardDisputedMinor,
     totalAdvisoryDisputedMinor: report.totalAdvisoryDisputedMinor,
     auditedPayableMinor: report.auditedPayableMinor,
+    disputeStatus:
+      report.totalHardDisputedMinor > 0 ||
+      Boolean(ddResult && (ddResult.overchargeVsBilledMinor ?? ddResult.disputeSavingsMinor) > 0)
+        ? 'disputing'
+        : 'settled',
     counts: { ...report.counts },
     categoryCounts,
     shipment: { ...shipment, benchmarkFxRates: { ...shipment.benchmarkFxRates } },
@@ -227,6 +237,24 @@ export async function deleteLedgerRecord(id: string): Promise<void> {
   })
 }
 
+export function getEffectiveDisputeStatus(record: LedgerRecord): LedgerDisputeStatus {
+  if (record.disputeStatus) return record.disputeStatus
+  const hasDispute =
+    record.totalHardDisputedMinor > 0 || Boolean(record.ddSnapshot && record.ddSnapshot.overchargeMinor > 0)
+  return hasDispute ? 'disputing' : 'settled'
+}
+
+export async function updateLedgerRecordStatus(
+  id: string,
+  status: LedgerDisputeStatus,
+): Promise<LedgerRecord[]> {
+  const all = await listLedgerRecords()
+  const target = all.find((r) => r.id === id)
+  if (!target) return all
+  await saveLedgerRecord({ ...target, disputeStatus: status })
+  return listLedgerRecords()
+}
+
 export async function clearLedgerRecords(): Promise<void> {
   if (!hasIndexedDB()) {
     memoryStore = []
@@ -304,7 +332,14 @@ function gradeFromScore(score: number): ForwarderGrade {
 export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics {
   const ccyMap = new Map<
     CurrencyCode,
-    { currency: CurrencyCode; totalBilledMinor: number; totalHardSavedMinor: number; totalDDSavedMinor: number; auditCount: number }
+    {
+      currency: CurrencyCode
+      totalBilledMinor: number
+      totalHardSavedMinor: number
+      totalDDSavedMinor: number
+      realizedSavedMinor: number
+      auditCount: number
+    }
   >()
   const forwarderAcc = new Map<
     string,
@@ -324,15 +359,21 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
 
   for (const rec of records) {
     // Currency summary (never mix currencies)
+    const effectiveStatus = getEffectiveDisputeStatus(rec)
+    const isRealized = effectiveStatus === 'recovered' || effectiveStatus === 'settled'
     const cEntry = ccyMap.get(rec.settlementCurrency) ?? {
       currency: rec.settlementCurrency,
       totalBilledMinor: 0,
       totalHardSavedMinor: 0,
       totalDDSavedMinor: 0,
+      realizedSavedMinor: 0,
       auditCount: 0,
     }
     cEntry.totalBilledMinor += rec.totalBilledMinor
     cEntry.totalHardSavedMinor += rec.totalHardDisputedMinor
+    if (isRealized) {
+      cEntry.realizedSavedMinor += rec.totalHardDisputedMinor
+    }
     cEntry.auditCount += 1
     ccyMap.set(rec.settlementCurrency, cEntry)
 
@@ -343,9 +384,13 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
         totalBilledMinor: 0,
         totalHardSavedMinor: 0,
         totalDDSavedMinor: 0,
+        realizedSavedMinor: 0,
         auditCount: 0,
       }
       ddEntry.totalDDSavedMinor += rec.ddSnapshot.overchargeMinor
+      if (isRealized) {
+        ddEntry.realizedSavedMinor += rec.ddSnapshot.overchargeMinor
+      }
       ccyMap.set(ddCcy, ddEntry)
     }
 

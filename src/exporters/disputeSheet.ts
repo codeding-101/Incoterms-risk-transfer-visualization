@@ -1,4 +1,5 @@
 import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import { computeCurrencyBreakdown } from '@/domain/audit/currencyBreakdown'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import { getDisputeReasonMeta } from '@/domain/dd/ddTemplates'
 import { formatMoney, fromMinor } from '@/domain/primitives/money'
@@ -33,6 +34,9 @@ export function buildDisputeText(input: DisputeSheetInput): string {
   const disputedLines = report.lineSummaries.filter(
     (l) => l.hardDisputedMinor > 0 || l.advisoryDisputedMinor > 0 || l.findings.length > 0,
   )
+  const currencyBreakdown = computeCurrencyBreakdown(shipment, input.billItems, report)
+  const showCurrencySplit =
+    currencyBreakdown.isMultiCurrency || currencyBreakdown.totalFxMarkupLossMinor > 0
 
   const lines: string[] = []
 
@@ -43,7 +47,9 @@ export function buildDisputeText(input: DisputeSheetInput): string {
       `成交条款：${shipment.incoterm} (${shipment.userRole === 'seller' ? '卖方' : '买方'}) ｜ 运输：${
         shipment.transportMode === 'LCL'
           ? `LCL ${shipment.volumeCbm ?? 1} CBM`
-          : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} 票提单`
+          : shipment.transportMode === 'AIR'
+            ? `AIR ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} 票空运单`
+            : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} 票提单`
       }`,
     )
     lines.push('')
@@ -54,6 +60,18 @@ export function buildDisputeText(input: DisputeSheetInput): string {
       lines.push(`- 市场基准议价参考：另含 ${formatMoney(report.totalAdvisoryDisputedMinor, ccy)}`)
     }
     lines.push(`- 核定建议应付：${formatMoney(report.auditedPayableMinor, ccy)}`)
+    if (showCurrencySplit) {
+      lines.push(`- 分币种付款与汇损拆解：`)
+      for (const row of currencyBreakdown.rows) {
+        const fxTag =
+          row.fxMarkupLossMinor > 0
+            ? `（含汇差损耗 ${formatMoney(row.fxMarkupLossMinor, ccy)}，账单均汇 ${row.weightedBilledFxRate} vs 基准 ${row.benchmarkFxRate}）`
+            : ''
+        lines.push(
+          `   • ${row.currency}：原币实收 ${formatMoney(row.originalBilledMinor, row.currency)} → 审定建议付 ${formatMoney(row.suggestedOriginalPayableMinor, row.currency)}（折合 ${formatMoney(row.settlementPayableMinor, ccy)}）${fxTag}`,
+        )
+      }
+    }
     lines.push('')
     lines.push(`二、逐项异议明细（共 ${disputedLines.length} 项）`)
     if (disputedLines.length === 0) {
@@ -111,7 +129,9 @@ export function buildDisputeText(input: DisputeSheetInput): string {
       `Terms: ${shipment.incoterm} (${shipment.userRole}) | Shipment: ${
         shipment.transportMode === 'LCL'
           ? `LCL ${shipment.volumeCbm ?? 1} CBM`
-          : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
+          : shipment.transportMode === 'AIR'
+            ? `AIR ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} AWB`
+            : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
       }`,
     )
     lines.push('')
@@ -122,6 +142,18 @@ export function buildDisputeText(input: DisputeSheetInput): string {
       lines.push(`- Market Benchmark Advisory: +${formatMoney(report.totalAdvisoryDisputedMinor, ccy)}`)
     }
     lines.push(`- Audited Payable Amount: ${formatMoney(report.auditedPayableMinor, ccy)}`)
+    if (showCurrencySplit) {
+      lines.push(`- Split-Currency Settlement Breakdown:`)
+      for (const row of currencyBreakdown.rows) {
+        const fxTag =
+          row.fxMarkupLossMinor > 0
+            ? ` (incl. FX markup ${formatMoney(row.fxMarkupLossMinor, ccy)}, avg FX ${row.weightedBilledFxRate} vs ref ${row.benchmarkFxRate})`
+            : ''
+        lines.push(
+          `   • ${row.currency}: Billed ${formatMoney(row.originalBilledMinor, row.currency)} -> Suggested Wire ${formatMoney(row.suggestedOriginalPayableMinor, row.currency)} (${formatMoney(row.settlementPayableMinor, ccy)})${fxTag}`,
+        )
+      }
+    }
     lines.push('')
     lines.push(`2. Itemized Discrepancies (${disputedLines.length} line(s))`)
     if (disputedLines.length === 0) {
@@ -247,6 +279,34 @@ export async function buildDisputeXlsxBuffer(input: DisputeSheetInput): Promise<
 
     if (line.hardDisputedMinor > 0) {
       row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } }
+    }
+  }
+
+  const currencyBreakdown = computeCurrencyBreakdown(shipment, billItems, report)
+  if (currencyBreakdown.isMultiCurrency || currencyBreakdown.totalFxMarkupLossMinor > 0) {
+    s1.addRow([])
+    const splitTitle = s1.addRow([
+      isEn ? 'Split-Currency Settlement & FX Exposure' : '分币种实收 / 审定应付 / 汇差拆解',
+    ])
+    splitTitle.font = { bold: true, size: 11 }
+    const splitHeader = s1.addRow(
+      isEn
+        ? ['Orig CCY', 'Lines', 'Billed Orig', 'Suggested Wire (Orig)', 'Avg Billed FX', 'Benchmark FX', `FX Markup Loss (${ccy})`, `Audited Payable (${ccy})`]
+        : ['原币种', '行数', '原币实收', '建议原币直付', '账单均汇', '基准汇率', `隐性汇差 (${ccy})`, `折合应付 (${ccy})`],
+    )
+    splitHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    splitHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } }
+    for (const r of currencyBreakdown.rows) {
+      s1.addRow([
+        r.currency,
+        r.lineCount,
+        fromMinor(r.originalBilledMinor, r.currency),
+        fromMinor(r.suggestedOriginalPayableMinor, r.currency),
+        r.weightedBilledFxRate,
+        r.benchmarkFxRate,
+        fromMinor(r.fxMarkupLossMinor, ccy),
+        fromMinor(r.settlementPayableMinor, ccy),
+      ])
     }
   }
 
