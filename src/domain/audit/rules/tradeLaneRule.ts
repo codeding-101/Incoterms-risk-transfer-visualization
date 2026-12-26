@@ -27,6 +27,9 @@ const NON_RED_SEA_REGIONS = new Set<DestinationRegion>([
   'AUSTRALIA',
 ])
 
+/** Regions where EU Emissions Trading System (EU ETS) & FuelEU Maritime surcharges legitimately apply. */
+const EU_ETS_APPLICABLE_REGIONS = new Set<DestinationRegion>(['EUROPE', 'UK'])
+
 const SECURITY_FILING_ALLOWED_REGIONS: Record<
   string,
   { allowed: ReadonlySet<DestinationRegion>; expectedZh: string; expectedEn: string }
@@ -112,6 +115,28 @@ export const tradeLaneRule: AuditRule = {
             titleEn: `Suspicious Red Sea / War Risk Surcharge on Non-Suez Route (${regionLabel.en})`,
             detailZh: `发往「${regionLabel.zh}」的常规跨太平洋/亚洲近洋/澳新航线不经由红海与苏伊士运河，但账单收取「${line.item.rawName}」${formatMoney(line.billedSettlementMinor, settlementCurrency)}。请要求货代出示船东官方书面航线附加费通告，否则应全额拒付。`,
             detailEn: `Standard routes to ${regionLabel.en} do not transit the Red Sea / Suez Canal, yet "${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) is billed. Demand official carrier notice or request full removal.`,
+            disputedAmountMinor: line.billedSettlementMinor,
+            evidence: {
+              destinationRegion,
+              chargeId: cid,
+            },
+          })
+          continue
+        }
+
+        // 12d. Phantom EU ETS / FuelEU Maritime carbon surcharge billed on non-European routes
+        if (cid === 'eu_ets_surcharge' && !EU_ETS_APPLICABLE_REGIONS.has(destinationRegion)) {
+          const regionLabel = REGION_META[destinationRegion]
+          findings.push({
+            id: `R12_EU_ETS_${line.item.id}`,
+            ruleId: this.id,
+            category: 'trade_lane',
+            severity: 'error',
+            lineItemId: line.item.id,
+            titleZh: `非欧线违规加收欧盟碳排放税 (EU ETS / FuelEU · ${regionLabel.zh})`,
+            titleEn: `Phantom EU ETS / FuelEU Surcharge on Non-EU Route (${regionLabel.en})`,
+            detailZh: `欧盟碳排放交易体系 (EU ETS) 与 FuelEU Maritime 仅适用于挂靠欧盟/欧洲经济区港口的航次；本票发往「${regionLabel.zh}」，不应收取「${line.item.rawName}」(${formatMoney(line.billedSettlementMinor, settlementCurrency)})，建议全额核减。`,
+            detailEn: `EU ETS and FuelEU Maritime surcharges apply only to voyages calling EU/EEA ports. This shipment is bound for ${regionLabel.en}, so "${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) should be removed in full.`,
             disputedAmountMinor: line.billedSettlementMinor,
             evidence: {
               destinationRegion,

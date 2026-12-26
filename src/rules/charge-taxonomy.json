@@ -380,6 +380,16 @@
       "aliases": ["WRS", "ERS", "WAR RISK", "RED SEA SURCHARGE", "战争附加费", "战争险附加费", "紧急风险附加费", "红海附加费"]
     },
     {
+      "id": "eu_ets_surcharge",
+      "stage": "main_surcharge",
+      "nameZh": "欧盟碳排放 / 燃料附加费 (EU ETS / FuelEU)",
+      "nameEn": "EU Emissions Trading / FuelEU Surcharge (ETS)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "conflictGroup": "eu_ets_carbon",
+      "aliases": ["EU ETS", "EU-ETS", "ETS SURCHARGE", "EMISSION TRADING", "EMISSIONS SURCHARGE", "FUELEU", "FUEL EU", "FUELEU MARITIME", "CARBON SURCHARGE", "欧盟碳排放费", "欧盟碳排放附加费", "欧盟碳税", "碳排放附加费", "ETS附加费"]
+    },
+    {
       "id": "marine_insurance",
       "stage": "insurance",
       "nameZh": "货运保险费",

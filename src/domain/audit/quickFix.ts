@@ -124,3 +124,53 @@ export function applyQuickFix(
     return item
   })
 }
+
+/**
+ * Counts how many findings in a report have deterministic 1-click Quick-Fix suggestions.
+ */
+export function getFixableFindings(
+  findings: AuditFinding[],
+  shipment: ShipmentContext,
+  billItems: BillLineItem[],
+): AuditFinding[] {
+  return findings.filter((f) => getQuickFixSuggestion(f, shipment, billItems) !== null)
+}
+
+/**
+ * Purely applies all deterministic Quick-Fixes (R1 math -> R3 unit -> R5 FX -> R2 duplicate removal)
+ * in a safe dependency order so overlapping fixes on the same row never conflict.
+ */
+export function applyAllQuickFixes(
+  findings: AuditFinding[],
+  shipment: ShipmentContext,
+  billItems: BillLineItem[],
+): { items: BillLineItem[]; appliedCount: number } {
+  const priority: Record<QuickFixSuggestion['actionKind'], number> = {
+    FIX_UNIT_PER_BL: 1,
+    FIX_ARITHMETIC: 2,
+    FIX_FX_TO_BENCHMARK: 3,
+    REMOVE_DUPLICATE_LINE: 4,
+  }
+
+  const actionable = findings
+    .map((f) => ({ finding: f, fix: getQuickFixSuggestion(f, shipment, billItems) }))
+    .filter((x): x is { finding: AuditFinding; fix: QuickFixSuggestion } => x.fix !== null)
+    .sort((a, b) => priority[a.fix.actionKind] - priority[b.fix.actionKind])
+
+  let current = billItems.map((b) => ({ ...b }))
+  const appliedKeys = new Set<string>()
+  let appliedCount = 0
+
+  for (const { finding, fix } of actionable) {
+    // Avoid applying the exact same fix kind twice to the same line
+    const dedupKey = `${finding.lineItemId}::${fix.actionKind}`
+    if (appliedKeys.has(dedupKey)) continue
+    if (!current.some((b) => b.id === finding.lineItemId)) continue
+
+    current = applyQuickFix(finding, shipment, current)
+    appliedKeys.add(dedupKey)
+    appliedCount += 1
+  }
+
+  return { items: current, appliedCount }
+}
