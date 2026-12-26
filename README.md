@@ -33,7 +33,8 @@
 - **R12 · Trade-Lane Geographic & Regulatory Coherence Auditor**：校验跨航线错收安全申报费（如欧线错收美线 `AMS`、美线错收欧线 `ENS`、非日/加航线错收 `AFR/ACI`）、跨太平洋/近洋/澳新航线虚收红海/战争风险附加费（`WRS/ERS`），以及华东/华北 THC 港口违规收取华南专属 `ORC`。
 - **R13 · International Freight VAT & Tax-Point Firewall**：依据《财税〔2016〕36号》与欧美出口零税率惯例，拦截在免征增值税的国际海/空运账单中违规加收 6% 发票税点/开票费，或将 >9%（如 13%）货物税率错用于物流服务。
 - **R14 · Enterprise Custom Policy Rules Engine（可视化企业审计红线）**：无需手改 JSON，即可在「规则/插件 → 自定义红线 (R14)」可视化配置 4 类企业专属规则（**禁止收费**、**单价封顶**、**单行限额**、**大额审批提醒**），支持按货代/起运港/运输形态精准限定范围，实时作用于单票与月结 SOA，并支持通过零服务器 `#fl-rules=gz...` 链接一键共享给财务/采购团队。
-- **ESLint-Style `R1–R14` Rule Matrix & Monthly SOA Batch Audit**：检查器顶部实时展示 14 条规则绿灯通过/命中状态并支持按规则过滤；月结 SOA 支持一键下载 `.xlsx` 样本模板、按提单号自动拆分并匹配协议价跑完 R1–R14。
+- **ESLint-Style `R1–R14` Rule Matrix, Quick-Fix & Monthly SOA Batch Audit**：检查器顶部实时展示 14 条规则绿灯通过/命中状态并支持按规则过滤；针对 R1 算术差错、R2 重复项、R3 按票错按柜、R5 汇率暗扣提供 **一键试算修正 (`Quick-Fix`) 与撤回 (`Undo`)**，并在账单明细每行支持一键「拉黑设为 R14 禁收红线」；月结 SOA 支持一键下载 `.xlsx` 样本模板、提单检索/状态筛选、自动匹配协议价跑完 R1–R14，并支持**一键批量归档全月提单至本地台账**（供次月 R8 跨月防重与货代评分卡自动比对）。
+- **Carton Packing, CBM, IATA/Express Chargeable Weight & Container Fit Calculator**：发运参数栏内置可展开的「装箱/计费重精算器」，录入多规格外箱长宽高与毛重即实时输出总 CBM、海运拼箱 W/M、空运 IATA (`÷6000`) 与快递 (`÷5000`) 泡重差额及 14 CBM 整拼切换/装柜建议，一键回填参数即时触发 R7/R11 审计。
 
 ### 2. Local Multi-Format File Importer (Zero Upload)
 - **Excel (`.xlsx`)**：基于 MIT `ExcelJS` 纯浏览器读取多工作表与公式结果值（禁用含 CVE 的旧版 `.xls`）。
@@ -68,8 +69,8 @@
 
 ### 8. Contract Rate Cards, Forwarder Scorecard & Landed Cost Guard (v1.4–v1.5)
 - **Contract Rate Card Manager & Team Share**：在「规则/插件 → 协议价目表库」可视化新建、编辑、删除与微信粘贴长期协议价目表（含有效期到期警示），支持通过零服务器 `#fl-rules=gz...` 链接一键同步给同事，并在单票与月结 SOA 中自动匹配触发 R4 审计。
-- **Selective Dispute Sheet & Landed-Cost Margin Guard**：导出核减单支持逐条勾选/剔除异常项（按需保留客情豁免项），动态重算核减总额后生成双语话术/PDF/`.xlsx`；KPI 汇总条内置可展开的「单位落地运费与毛利保护测算器」，精准量化每件/每方/每公斤运费及审计保住的毛利率百分点。
-- **Forwarder Integrity Scorecard (`0–100 / A+–D`) & Monthly Recovery Trend**：基于本地 `IndexedDB` 历史台账自动计算每家货代的综合诚信分、零异常率、平均多收率与高频踩坑类型，附月度核减追回趋势柱状图与管理层季度复盘 `.xlsx` 一键导出。
+- **Formal Printable A4 Credit Note Letter, Split-Currency FX Exposure & Landed-Cost Guard**：导出核减单支持在**「正式 A4 核减与 Credit Note 确认函」**（支持本机自动记忆公司抬头/经办人、逐项核减表、分币种直付拆解与双签章打印区）与**「微信/邮件纯文本」**间自由切换，同时支持逐条勾选/剔除异常项与 `.xlsx` 导出；KPI 汇总条内置可展开的「分币种/汇损拆解」与「单位落地运费与毛利保护测算器」。
+- **Forwarder Integrity Scorecard (`0–100 / A+–D`), Search & Recovery Closure Tracking**：基于本地 `IndexedDB` 历史台账自动计算每家货代的综合诚信分、零异常率、平均多收率与高频踩坑类型，支持按单号/货代关键词搜索、按「待发异议 / 交涉核减中 / 已追回核减 / 已对账结清」流转追踪实际已落袋追回金额，附月度趋势柱状图与管理层 `.xlsx` 一键导出。
 
 ---
 
