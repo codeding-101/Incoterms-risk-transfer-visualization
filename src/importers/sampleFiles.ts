@@ -19,6 +19,22 @@ export const SAMPLE_DEBIT_NOTE_ROWS: string[][] = [
   ['合计 Total', '', '', '', '', '', '', '67791.75'],
 ]
 
+export const SAMPLE_DUAL_CURRENCY_ROWS: string[][] = [
+  ['中外运华东国际货运有限公司 — 费用确认单 (Dual-Currency Debit Note)', '', '', '', '', '', ''],
+  ['提单号: COSU639199881', '起运港: CNNGB', '柜型: 2x40HQ', '条款: CIF', '', '', ''],
+  ['费用名称', '数量', '计费单位', 'USD金额', 'RMB金额', '汇率', '折合人民币'],
+  ['Ocean Freight All-In', '2', 'CNTR', '4800', '0', '7.45', '35760'],
+  ['LSS 低硫燃油费', '2', 'CNTR', '240', '', '7.45', '1788'],
+  ['THC 起运港码头费', '2', 'CNTR', '0', '2300', '1', '2300'],
+  ['THC 冲红减免', '1', 'CNTR', '', '(1150)', '1', '(1150)'],
+  ['THC 修正重开', '1', 'CNTR', '', '1150', '1', '1150'],
+  ['DOC 文件费', '2', 'CNTR', '', '1100', '1', '1100'],
+  ['EU ETS 碳排放附加费', '2', 'CNTR', '160', '', '7.45', '1192'],
+  ['USD合计', '', '', '5200', '', '', ''],
+  ['RMB合计', '', '', '', '3400', '', ''],
+  ['折合人民币合计', '', '', '', '', '', '42140'],
+]
+
 export function buildSampleCsvBlob(): Blob {
   const csv = SAMPLE_DEBIT_NOTE_ROWS.map((row) =>
     row.map((cell) => (cell.includes(',') ? `"${cell.replaceAll('"', '""')}"` : cell)).join(','),
@@ -35,6 +51,28 @@ export async function buildSampleXlsxBlob(): Promise<Blob> {
   for (const row of SAMPLE_DEBIT_NOTE_ROWS) {
     ws.addRow(row)
   }
+
+  const buffer = await wb.xlsx.writeBuffer()
+  return new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+}
+
+export async function buildSampleDualCurrencyXlsxBlob(): Promise<Blob> {
+  const mod = await import('exceljs')
+  const ExcelJS = mod.default ?? mod
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Dual-CCY Debit Note')
+
+  for (const row of SAMPLE_DUAL_CURRENCY_ROWS) {
+    ws.addRow(row)
+  }
+  ws.getRow(3).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  ws.getRow(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF09090B' } }
+  ws.columns.forEach((c) => {
+    c.width = 16
+  })
+  ws.getColumn(1).width = 28
 
   const buffer = await wb.xlsx.writeBuffer()
   return new Blob([buffer], {

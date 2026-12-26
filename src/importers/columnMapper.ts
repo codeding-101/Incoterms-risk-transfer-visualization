@@ -30,13 +30,37 @@ const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: 
   {
     role: 'billedSettlementAmount',
     patterns: [
-      /(?:折合|本币|人民币合计|人民币金额|RMB金额|CNY金额|结算金额|本位币)/i,
-      /(?:local\s*amount|settlement\s*amount|cny\s*amount|rmb\s*amount|amount\s*\((?:rmb|cny)\))/i,
+      /(?:折合|本币|人民币合计|折合人民币|结算金额|本位币)/i,
+      /(?:local\s*amount|settlement\s*amount|converted\s*amount|cny\s*total|rmb\s*total)/i,
+    ],
+  },
+  {
+    role: 'usdAmount',
+    patterns: [
+      /^(?:usd|us\$|美金|美元)(?:\s*(?:金额|应收|实收|小计|费用|amount|total))?$/i,
+      /(?:usd\s*amount|amount\s*\(\s*usd\s*\)|美元金额|美金金额|应收\s*usd|usd\s*应收|外币金额\s*\(?\s*usd)/i,
+    ],
+  },
+  {
+    role: 'eurAmount',
+    patterns: [
+      /^(?:eur|欧元)(?:\s*(?:金额|应收|实收|小计|费用|amount|total))?$/i,
+      /(?:eur\s*amount|amount\s*\(\s*eur\s*\)|欧元金额|应收\s*eur)/i,
+    ],
+  },
+  {
+    role: 'cnyAmount',
+    patterns: [
+      /^(?:cny|rmb|人民币)(?:\s*(?:金额|应收|实收|小计|费用|amount|total))?$/i,
+      /(?:(?:rmb|cny)\s*amount|amount\s*\(\s*(?:rmb|cny)\s*\)|人民币金额|rmb金额|cny金额|应收\s*(?:rmb|cny))/i,
     ],
   },
   {
     role: 'billedFxRate',
-    patterns: [/^(?:汇率|结算汇率|折算汇率|fx|fx\s*rate|ex\.?\s*rate|exchange\s*rate|rate\s*of\s*exchange)$/i, /(?:汇率|exchange\s*rate|fx\s*rate)/i],
+    patterns: [
+      /^(?:汇率|结算汇率|折算汇率|fx|fx\s*rate|ex\.?\s*rate|exchange\s*rate|rate\s*of\s*exchange)$/i,
+      /(?:汇率|exchange\s*rate|fx\s*rate)/i,
+    ],
   },
   {
     role: 'currency',
@@ -44,15 +68,24 @@ const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: 
   },
   {
     role: 'unitPrice',
-    patterns: [/^(?:单价|费率|价格|unit\s*price|rate|price|tariff)$/i, /(?:单价|unit\s*price|unit\s*rate)/i],
+    patterns: [
+      /^(?:单价|费率|价格|unit\s*price|rate|price|tariff)$/i,
+      /(?:单价|unit\s*price|unit\s*rate)/i,
+    ],
   },
   {
     role: 'quantity',
-    patterns: [/^(?:数量|件数|箱量|柜数|计费数量|qty|quantity|count|vol|volume|cbm)$/i, /(?:数量|quantity|qty)/i],
+    patterns: [
+      /^(?:数量|件数|箱量|柜数|计费数量|qty|quantity|count|vol|volume|cbm)$/i,
+      /(?:数量|quantity|qty)/i,
+    ],
   },
   {
     role: 'unit',
-    patterns: [/^(?:单位|计费单位|计费方式|unit|uom|basis|billing\s*unit|per)$/i, /(?:计费单位|billing\s*unit)/i],
+    patterns: [
+      /^(?:单位|计费单位|计费方式|unit|uom|basis|billing\s*unit|per)$/i,
+      /(?:计费单位|billing\s*unit)/i,
+    ],
   },
   {
     role: 'billedAmount',
@@ -63,12 +96,17 @@ const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: 
   },
   {
     role: 'containerNo',
-    patterns: [/^(?:柜号|箱号|集装箱号|cntr|container|container\s*no\.?)$/i, /(?:柜号|箱号|container\s*no)/i],
+    patterns: [
+      /^(?:柜号|箱号|集装箱号|cntr|container|container\s*no\.?)$/i,
+      /(?:柜号|箱号|container\s*no)/i,
+    ],
   },
 ]
 
 const FOOTER_ROW_RE =
-  /^(?:合计|总计|小计|总金额|应付合计|金额合计|开户行|银行账号|备注|说明|制单|审核|total|grand\s*total|sub\s*total|subtotal|balance\s*due|bank\s*details|remarks?|note\s*:)/i
+  /^(?:(?:usd|rmb|cny|eur|美元|美金|人民币|本币|外币)\s*(?:合计|小计|总计|总额)|合计|总计|小计|总金额|应付合计|应收合计|本期应付|金额合计|折合(?:人民币|本币)?合计|开户行|银行账号|备注|说明|制单|审核|total|grand\s*total|sub\s*-?\s*total|subtotal|balance\s*due|amount\s*due|bank\s*details|remarks?|note\s*:)/i
+
+const GENERIC_AMOUNT_SUBHEADER_RE = /^(?:金额|小计|实收|应收|amount|total|subtotal)$/i
 
 function classifyHeaderCell(cell: string): ColumnRole {
   const cleaned = cell.replace(/\s+/g, ' ').trim()
@@ -81,8 +119,57 @@ function classifyHeaderCell(cell: string): ColumnRole {
   return 'ignore'
 }
 
+function detectCurrencyGroupTag(cell: string): 'USD' | 'CNY' | 'EUR' | null {
+  const cleaned = cell.replace(/\s+/g, ' ').trim()
+  if (!cleaned || cleaned.length > 24 || /\d/.test(cleaned)) return null
+  const hasUsd = /(?:USD|US\$|美金|美元)/i.test(cleaned)
+  const hasCny = /(?:CNY|RMB|人民币)/i.test(cleaned)
+  const hasEur = /(?:EUR|欧元)/i.test(cleaned)
+  const hits = Number(hasUsd) + Number(hasCny) + Number(hasEur)
+  if (hits !== 1) return null
+  if (hasUsd) return 'USD'
+  if (hasEur) return 'EUR'
+  return 'CNY'
+}
+
+/**
+ * Extracts forward-filled currency group headers from row r-1 when an ERP sheet exports
+ * a 2-row stacked merged header (e.g. Row 0: "美金 (USD)" spanning cols 2-3, Row 1: "单价 | 金额").
+ */
+function buildStackedCurrencyGroups(
+  prevRow: string[] | undefined,
+  colCount: number,
+): Array<'USD' | 'CNY' | 'EUR' | null> {
+  const groups: Array<'USD' | 'CNY' | 'EUR' | null> = Array.from({ length: colCount }, () => null)
+  if (!prevRow) return groups
+
+  let detectedAny = false
+  for (let c = 0; c < Math.min(prevRow.length, colCount); c++) {
+    const tag = detectCurrencyGroupTag(prevRow[c] ?? '')
+    if (tag) {
+      groups[c] = tag
+      detectedAny = true
+    }
+  }
+  if (!detectedAny) return groups
+
+  // Forward-fill across at most 2 immediately trailing empty cells (typical merged 2-3 col group)
+  for (let c = 0; c < colCount; c++) {
+    const tag = groups[c]
+    if (!tag) continue
+    for (let offset = 1; offset <= 2 && c + offset < colCount; offset++) {
+      const neighborRaw = (prevRow[c + offset] ?? '').trim()
+      if (neighborRaw !== '' || groups[c + offset] !== null) break
+      groups[c + offset] = tag
+    }
+  }
+  return groups
+}
+
 /**
  * Scans the top rows of a sheet to automatically locate the header row and map columns.
+ * Supports both single-currency tables and Chinese dual-currency split-column Debit Notes/SOAs
+ * (including 2-row stacked ERP merged headers).
  */
 export function detectColumnMapping(sheet: ParsedSheet): ColumnMapping {
   const scanLimit = Math.min(sheet.rows.length, 15)
@@ -92,21 +179,63 @@ export function detectColumnMapping(sheet: ParsedSheet): ColumnMapping {
 
   for (let r = 0; r < scanLimit; r++) {
     const row = sheet.rows[r] ?? []
+    const prevRow = r > 0 ? sheet.rows[r - 1] : undefined
+    const stackedGroups = buildStackedCurrencyGroups(prevRow, row.length)
     const mapping: Record<number, ColumnRole> = {}
     const usedRoles = new Set<ColumnRole>()
     let score = 0
 
     for (let c = 0; c < row.length; c++) {
-      const role = classifyHeaderCell(row[c] ?? '')
+      const cellText = (row[c] ?? '').replace(/\s+/g, ' ').trim()
+      let role = classifyHeaderCell(cellText)
+
+      // Fuse 2-row stacked currency group headers (e.g. "美金(USD)" above "金额" -> usdAmount)
+      const groupTag = stackedGroups[c]
+      if (groupTag && GENERIC_AMOUNT_SUBHEADER_RE.test(cellText)) {
+        role = groupTag === 'USD' ? 'usdAmount' : groupTag === 'EUR' ? 'eurAmount' : 'cnyAmount'
+      }
+
       if (role !== 'ignore' && !usedRoles.has(role)) {
         mapping[c] = role
         usedRoles.add(role)
-        // Give rawName and amount/unitPrice extra weight so real table headers win over letterhead lines
-        score += role === 'rawName' || role === 'billedAmount' || role === 'unitPrice' ? 2 : 1
+        score +=
+          role === 'rawName' ||
+          role === 'billedAmount' ||
+          role === 'usdAmount' ||
+          role === 'cnyAmount' ||
+          role === 'eurAmount' ||
+          role === 'unitPrice'
+            ? 2
+            : 1
       }
     }
 
-    if (score > bestScore) {
+    // Disambiguate single-currency Debit Notes that have "币种 + 原币金额 + 人民币金额":
+    // when no foreign split-currency column exists and currency/billedAmount is already present,
+    // treat "人民币金额 / CNY Amount" as the converted settlement column (billedSettlementAmount).
+    if (
+      usedRoles.has('cnyAmount') &&
+      !usedRoles.has('usdAmount') &&
+      !usedRoles.has('eurAmount') &&
+      !usedRoles.has('billedSettlementAmount') &&
+      (usedRoles.has('currency') || usedRoles.has('billedAmount'))
+    ) {
+      for (const [colStr, assigned] of Object.entries(mapping)) {
+        if (assigned === 'cnyAmount') {
+          mapping[Number(colStr)] = 'billedSettlementAmount'
+          usedRoles.delete('cnyAmount')
+          usedRoles.add('billedSettlementAmount')
+          break
+        }
+      }
+    }
+
+    // Require at least 2 distinct recognized header columns so a single currency value ("USD")
+    // inside a headerless data row never falsely wins as a table header.
+    if (usedRoles.size < 2) continue
+
+    // Prefer the detail row over a parent currency-group row on equal score
+    if (score > bestScore || (score === bestScore && score >= 2 && usedRoles.has('rawName'))) {
       bestScore = score
       bestRowIndex = r
       bestMapping = mapping
@@ -236,7 +365,7 @@ export function applyColumnMapping(
     const firstText = nonEmptyCells[0] ?? ''
     const rawName = getCell(row, 'rawName')
 
-    if (FOOTER_ROW_RE.test(rawName || firstText)) {
+    if (FOOTER_ROW_RE.test(rawName || firstText) || FOOTER_ROW_RE.test(firstText)) {
       skippedRows.push({ rowIndex: r, reason: 'footer' })
       // Reset merged B/L carry-over across subtotal / section footer rows
       lastSeenBlNo = undefined
@@ -251,27 +380,12 @@ export function applyColumnMapping(
       continue
     }
 
-    // Detect currency from dedicated currency column, or inline symbol in price/amount cell
-    const currencyRaw = getCell(row, 'currency')
     const unitPriceRaw = getCell(row, 'unitPrice')
-    const billedAmountRaw = getCell(row, 'billedAmount')
-    const settlementRaw = getCell(row, 'billedSettlementAmount')
-
-    const currency = parseCurrencyCell(
-      `${currencyRaw} ${unitPriceRaw} ${billedAmountRaw}`,
-      defaultCurrency,
-    )
-
     const parsedUnitPrice = parseNumericCell(unitPriceRaw)
     const parsedQty = parseNumericCell(getCell(row, 'quantity'))
-    const parsedBilledAmount = parseNumericCell(billedAmountRaw)
     const parsedFx = parseNumericCell(getCell(row, 'billedFxRate'))
+    const settlementRaw = getCell(row, 'billedSettlementAmount')
     const parsedSettlement = parseNumericCell(settlementRaw)
-
-    if (parsedUnitPrice === null && parsedBilledAmount === null && parsedSettlement === null) {
-      skippedRows.push({ rowIndex: r, reason: 'no_amount' })
-      continue
-    }
 
     const normalized = normalizer.normalize(rawName)
     const explicitUnit = parseUnitCell(getCell(row, 'unit'))
@@ -292,6 +406,80 @@ export function applyColumnMapping(
             ? Math.max(1, shipment?.volumeCbm ?? 1)
             : 1
 
+    const containerNo = getCell(row, 'containerNo') || undefined
+    const explicitBl = hasBlCol ? getCell(row, 'blNo') : ''
+    if (explicitBl) lastSeenBlNo = explicitBl
+    const blNo = explicitBl || (hasBlCol ? lastSeenBlNo : undefined)
+
+    // Check split-currency columns (USD / CNY / EUR side-by-side) first
+    const splitCandidates: Array<{ ccy: CurrencyCode; amount: number }> = []
+    const usdVal = parseNumericCell(getCell(row, 'usdAmount'))
+    const cnyVal = parseNumericCell(getCell(row, 'cnyAmount'))
+    const eurVal = parseNumericCell(getCell(row, 'eurAmount'))
+    if (usdVal !== null && usdVal !== 0) splitCandidates.push({ ccy: 'USD', amount: usdVal })
+    if (cnyVal !== null && cnyVal !== 0) splitCandidates.push({ ccy: 'CNY', amount: cnyVal })
+    if (eurVal !== null && eurVal !== 0) splitCandidates.push({ ccy: 'EUR', amount: eurVal })
+
+    if (splitCandidates.length > 0) {
+      for (const entry of splitCandidates) {
+        const isMultiOnRow = splitCandidates.length > 1
+        const unitPrice =
+          !isMultiOnRow && parsedUnitPrice !== null
+            ? parsedUnitPrice
+            : Number((entry.amount / quantity).toFixed(4))
+        const billedFxRate =
+          parsedFx !== null && parsedFx > 0 && entry.ccy !== defaultCurrency
+            ? parsedFx
+            : undefined
+        const id = isMultiOnRow
+          ? `imp-${sheet.sourceType}-${r + 1}-${entry.ccy.toLowerCase()}`
+          : `imp-${sheet.sourceType}-${r + 1}`
+
+        rows.push({
+          sourceRowIndex: r,
+          canonicalId: normalized.canonicalId,
+          item: {
+            id,
+            rawName: isMultiOnRow ? `${rawName} (${entry.ccy})` : rawName,
+            currency: entry.ccy,
+            unitPrice,
+            quantity,
+            unit,
+            billedAmount: entry.amount,
+            billedFxRate,
+            billedSettlementAmount:
+              !isMultiOnRow && parsedSettlement !== null ? parsedSettlement : undefined,
+            containerNo,
+            blNo,
+          },
+          quoteItem: {
+            id: `q-${id}`,
+            rawName: isMultiOnRow ? `${rawName} (${entry.ccy})` : rawName,
+            currency: entry.ccy,
+            unitPrice,
+            quantity,
+            unit,
+          },
+        })
+      }
+      continue
+    }
+
+    // Standard single-amount column mode
+    const currencyRaw = getCell(row, 'currency')
+    const billedAmountRaw = getCell(row, 'billedAmount')
+    const parsedBilledAmount = parseNumericCell(billedAmountRaw)
+
+    if (parsedUnitPrice === null && parsedBilledAmount === null && parsedSettlement === null) {
+      skippedRows.push({ rowIndex: r, reason: 'no_amount' })
+      continue
+    }
+
+    const currency = parseCurrencyCell(
+      `${currencyRaw} ${unitPriceRaw} ${billedAmountRaw}`,
+      defaultCurrency,
+    )
+
     const unitPrice =
       parsedUnitPrice !== null
         ? parsedUnitPrice
@@ -308,10 +496,6 @@ export function applyColumnMapping(
     const billedFxRate =
       parsedFx !== null && parsedFx > 0 && currency !== defaultCurrency ? parsedFx : undefined
 
-    const containerNo = getCell(row, 'containerNo') || undefined
-    const explicitBl = hasBlCol ? getCell(row, 'blNo') : ''
-    if (explicitBl) lastSeenBlNo = explicitBl
-    const blNo = explicitBl || (hasBlCol ? lastSeenBlNo : undefined)
     const id = `imp-${sheet.sourceType}-${r + 1}`
 
     rows.push({
