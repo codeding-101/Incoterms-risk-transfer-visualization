@@ -29,18 +29,18 @@ export function buildQuoteCompareSummaryText(
     )
     if (winner) {
       lines.push(
-        `推荐定标：🏆 ${winner.forwarderName}（真实全包落地估算 ${formatMoney(winner.trueLandedTotalMinor, ccy)}，较最高价立省 ${formatMoney(result.spreadMinor, ccy)}）`,
+        `推荐定标：${winner.forwarderName}（真实全包落地估算 ${formatMoney(winner.trueLandedTotalMinor, ccy)}，较最高价节省 ${formatMoney(result.spreadMinor, ccy)}）`,
       )
     }
     if (baits.length > 0) {
       lines.push(
-        `⚠️ 低价钓鱼警示：${baits.map((b) => `${b.forwarderName} 表面最低 ${formatMoney(b.quotedTotalMinor, ccy)}，但漏报 ${b.omittedCharges.length} 项必备港杂 (+${formatMoney(b.estimatedOmissionsMinor, ccy)}) 且含汇差溢价 ${formatMoney(b.fxMarkupExtraMinor, ccy)}，真实落地升至 ${formatMoney(b.trueLandedTotalMinor, ccy)}`).join('；')}`,
+        `低报价漏项警示：${baits.map((b) => `${b.forwarderName} 表面最低 ${formatMoney(b.quotedTotalMinor, ccy)}，但漏报 ${b.omittedCharges.length} 项必备港杂 (+${formatMoney(b.estimatedOmissionsMinor, ccy)}) 且含汇差溢价 ${formatMoney(b.fxMarkupExtraMinor, ccy)}，真实落地升至 ${formatMoney(b.trueLandedTotalMinor, ccy)}`).join('；')}`,
       )
     }
     lines.push('')
     lines.push('各竞价方拉齐排名（由低到高）：')
     result.offers.forEach((o) => {
-      const tag = o.offerId === result.winnerOfferId ? ' [推荐定标]' : o.isLowBallBait ? ' [低价钓鱼陷阱]' : ''
+      const tag = o.offerId === result.winnerOfferId ? ' [推荐定标]' : o.isLowBallBait ? ' [低报价漏项风险]' : ''
       lines.push(
         `#${o.trueRank} ${o.forwarderName}${tag}：真实落地 ${formatMoney(o.trueLandedTotalMinor, ccy)}（表面 ${formatMoney(o.quotedTotalMinor, ccy)} + 漏报补估 ${formatMoney(o.estimatedOmissionsMinor, ccy)}，其中汇差 ${formatMoney(o.fxMarkupExtraMinor, ccy)}）`,
       )
@@ -104,7 +104,7 @@ export async function buildQuoteCompareWorkbook(
     isEn ? 'Normalized Charge' : '标准费用科目',
     isEn ? 'Mandatory' : '必备项',
     ...result.offers.map((o) =>
-      `#${o.trueRank} ${o.forwarderName}${o.isLowBallBait ? (isEn ? ' [BAIT]' : ' [钓鱼]') : ''}`,
+      `#${o.trueRank} ${o.forwarderName}${o.isLowBallBait ? (isEn ? ' [OMISSION RISK]' : ' [漏项风险]') : ''}`,
     ),
   ])
   h1.font = { bold: true, color: { argb: 'FFFFFFFF' } }

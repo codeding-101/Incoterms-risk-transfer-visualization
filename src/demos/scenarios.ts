@@ -24,11 +24,11 @@ const usHolidays2026 = DEFAULT_RULES_PACK.ddTariffs.holidayPresets['US_PORT_2026
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'demo-szx-lcl-fob',
-    badgeZh: '案例 1 · FOB 指定货代宰客',
-    badgeEn: 'Demo 1 · FOB LCL Gouging',
-    titleZh: 'FOB 深圳拼箱（6.5 CBM）指定货代天价港杂单',
+    badgeZh: 'FOB 深圳拼箱',
+    badgeEn: 'FOB Shenzhen LCL',
+    titleZh: 'FOB 深圳拼箱（6.5 CBM）指定货代本地费用核查',
     titleEn: 'FOB Shenzhen LCL (6.5 CBM) Nominated Forwarder Bill',
-    summaryZh: '抓出：超市场价 144% 拼箱费、DOC 与提单费换马甲重复、暗抬汇率 +5.59%、越界收取目的港 DTHC。',
+    summaryZh: '涵盖：CFS 偏离基准 +144%、DOC 与提单费重复列支、USD 汇差 +5.59%、FOB 术语越界收取 DTHC。',
     summaryEn: 'Catches +144% inflated CFS, duplicate DOC/B/L fee, +5.59% FX markup, and out-of-scope DTHC.',
     shipment: {
       shipmentRef: 'SZX-LCL-20260418',
@@ -109,11 +109,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'demo-ngb-fcl-cif',
-    badgeZh: '案例 2 · CIF 多柜暗坑单',
-    badgeEn: 'Demo 2 · CIF 3×40HQ Traps',
-    titleZh: 'CIF 宁波整柜（3×40HQ）按票误按柜 + All-In 拆收 + 汇差',
-    titleEn: 'CIF Ningbo FCL (3×40HQ) Unit Mismatch + All-In Overlap + FX',
-    summaryZh: '含完整事前报价：抓出 All-In 下拆收 LSS/PSS、DOC/AMS 误按 3 柜收取、USD 汇率暗加 0.30。',
+    badgeZh: 'CIF 宁波整柜',
+    badgeEn: 'CIF Ningbo FCL',
+    titleZh: 'CIF 宁波整柜（3×40HQ）含事前报价基线合审',
+    titleEn: 'CIF Ningbo FCL (3×40HQ) with Pre-Booking Baseline',
+    summaryZh: '涵盖：All-In 全包价下重复拆收 LSS/PSS、DOC/AMS 按柜乘倍计费、USD 折算汇率溢价 0.30。',
     summaryEn: 'With quote baseline: catches LSS/PSS billed over All-In, DOC/AMS billed ×3 containers, +4.20% FX.',
     shipment: {
       shipmentRef: 'NGB-USWC-20260509',
@@ -220,11 +220,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'demo-lax-dd-buyer',
-    badgeZh: '案例 3 · 美西目的港 + D&D 暴雷',
-    badgeEn: 'Demo 3 · USLAX Import + D&D',
-    titleZh: 'CIF 洛杉矶买方目的港账单 + 40HQ 滞港滞箱费抗辩',
+    badgeZh: '美西进口 D&D',
+    badgeEn: 'USLAX Import + D&D',
+    titleZh: 'CIF 洛杉矶进口目的港账单及 40HQ D&D 滞期核查',
     titleEn: 'CIF Los Angeles Buyer Arrival Bill + 40HQ D&D Dispute',
-    summaryZh: '抓出：CIF 目的港 CISF 运费倒挂、查验费算术多算、起运港海运费越界重收，并联动重算 LA/LB 滞期费立省 $1,335。',
+    summaryZh: '涵盖：目的港 CISF 倒挂、查验费算术差错、海运费越界列支，联动 LA/LB D&D 逐日抗辩核减 $1,335。',
     summaryEn: 'Catches CIF CISF kickback trap, arithmetic error, duplicate origin freight, plus $1,335 USLAX D&D recovery.',
     shipment: {
       shipmentRef: 'LAX-IMP-20260521',
@@ -320,11 +320,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'demo-rtm-lcl-trap',
-    badgeZh: '案例 4 · 拼箱目的港高收陷阱',
-    badgeEn: 'Demo 4 · LCL Dest Rip-Off',
-    titleZh: 'CIF 鹿特丹拼箱买方（5 CBM / 1.2T）拆分名目目的港高收 + 虚报计费方',
-    titleEn: 'CIF Rotterdam Buyer LCL (5 CBM / 1.2T) Disguised Destination Rip-Off + Inflated W/M',
-    summaryZh: '抓出：货代拆分 4 项目的港杂费变相高收（€251/CBM，超健康上限 +153%）、5 CBM 货物虚按 6.5 CBM 计费（R7）。',
+    badgeZh: '拼箱目的港费用',
+    badgeEn: 'Rotterdam LCL Dest',
+    titleZh: 'CIF 鹿特丹拼箱（5 CBM / 1.2T）目的港拆分费用与计费方核查',
+    titleEn: 'CIF Rotterdam Buyer LCL (5 CBM / 1.2T) Destination Fees & W/M Audit',
+    summaryZh: '涵盖：目的港 4 项拆分杂费折合 €251/CBM（超参考区间 +153%）、5 CBM 货物按 6.5 CBM 计费（R7）。',
     summaryEn: 'Catches €251/CBM disguised split destination charges (+153% over ceiling, R9) plus 6.5 vs 5.0 CBM W/M inflation (R7).',
     shipment: {
       shipmentRef: 'RTM-LCL-20260612',
@@ -395,11 +395,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'demo-pvg-air-fsc',
-    badgeZh: '案例 5 · 空运计泡与燃油暗坑',
-    badgeEn: 'Demo 5 · Air Cargo Traps',
-    titleZh: 'CIF 上海浦东空运洛杉矶（2.4 CBM / 280 KG）偷用 ÷5000 + 高额 FSC + AWB 重复',
-    titleEn: 'CIF Shanghai PVG Air Cargo (2.4 CBM / 280 KG) ÷5000 Trap + Inflated FSC + AWB/DOC Dup',
-    summaryZh: '抓出：偷用快递 1:200 (÷5000) 虚增计费重 79 KG（R7+R11）、燃油费高达主运费 34%（R11）、AWB 与 DOC 重复收取（R2）及隐形系统录入费（R10）。',
+    badgeZh: '空运计泡与燃油',
+    badgeEn: 'PVG Air Cargo FSC',
+    titleZh: 'CIF 上海浦东空运洛杉矶（2.4 CBM / 280 KG）计泡系数与燃油核查',
+    titleEn: 'CIF Shanghai PVG Air Cargo (2.4 CBM / 280 KG) Divisor, FSC & AWB Audit',
+    summaryZh: '涵盖：快递 1:200 (÷5000) 替代 IATA 1:167 多计 79 KG、燃油费占比 34%、AWB 与 DOC 重复及系统录入费。',
     summaryEn: 'Catches sneaky courier ÷5000 divisor (+79 KG, R7+R11), 34% inflated Air FSC (R11), AWB/DOC duplicate (R2), and stealth Admin Fee (R10).',
     shipment: {
       shipmentRef: 'PVG-LAX-AIR-20260618',

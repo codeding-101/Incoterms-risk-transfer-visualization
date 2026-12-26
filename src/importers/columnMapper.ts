@@ -14,8 +14,8 @@ const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: 
   {
     role: 'blNo',
     patterns: [
-      /^(?:提单号|提单|业务单号|工作号|进仓编号|委托编号|主单号|分单号|单号)$/i,
-      /^(?:b\/?l\s*no\.?|mbl|hbl|job\s*no\.?|ref\s*no\.?|shipment\s*no\.?|awb\s*no\.?)$/i,
+      /^(?:提单号|提单|业务单号|工作号|进仓编号|委托编号|主单号|分单号|单号|运单号|提单\/运单号)$/i,
+      /^(?:b\/?l\s*no\.?|mbl\s*no\.?|hbl\s*no\.?|mbl|hbl|job\s*no\.?|ref\s*no\.?|shipment\s*no\.?|awb\s*no\.?)$/i,
       /(?:提单号|业务单号|工作号|b\/?l\s*no|shipment\s*ref)/i,
     ],
   },
@@ -160,7 +160,11 @@ function parseCurrencyCell(text: string, fallback: CurrencyCode): CurrencyCode {
 }
 
 function parseNumericCell(text: string): number | null {
-  const cleaned = text
+  const trimmed = text.trim()
+  // Support accounting parentheses negatives like "(250.00)" or "($120.50)"
+  const isParenNeg = /^\(.*\)$/.test(trimmed)
+  const cleaned = trimmed
+    .replace(/^\(|\)$/g, '')
     .replace(/(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥|元|刀)/gi, '')
     .replaceAll(',', '')
     .trim()
@@ -168,7 +172,8 @@ function parseNumericCell(text: string): number | null {
   const match = /-?\d+(?:\.\d+)?/.exec(cleaned)
   if (!match) return null
   const num = Number(match[0])
-  return Number.isFinite(num) ? num : null
+  if (!Number.isFinite(num)) return null
+  return isParenNeg && num > 0 ? -num : num
 }
 
 function parseUnitCell(text: string): BillingUnit | null {
@@ -217,6 +222,8 @@ export function applyColumnMapping(
   const rows: MappedRowPreview[] = []
   const skippedRows: MappedSheetResult['skippedRows'] = []
   const startRow = mapping.headerRowIndex >= 0 ? mapping.headerRowIndex + 1 : 0
+  const hasBlCol = roleToCol.has('blNo')
+  let lastSeenBlNo: string | undefined
 
   for (let r = startRow; r < sheet.rows.length; r++) {
     const row = sheet.rows[r] ?? []
@@ -231,10 +238,15 @@ export function applyColumnMapping(
 
     if (FOOTER_ROW_RE.test(rawName || firstText)) {
       skippedRows.push({ rowIndex: r, reason: 'footer' })
+      // Reset merged B/L carry-over across subtotal / section footer rows
+      lastSeenBlNo = undefined
       continue
     }
 
     if (!rawName) {
+      // Carry forward B/L number if a section header row only specifies B/L
+      const strayBl = hasBlCol ? getCell(row, 'blNo') : ''
+      if (strayBl) lastSeenBlNo = strayBl
       skippedRows.push({ rowIndex: r, reason: 'no_name' })
       continue
     }
@@ -297,7 +309,9 @@ export function applyColumnMapping(
       parsedFx !== null && parsedFx > 0 && currency !== defaultCurrency ? parsedFx : undefined
 
     const containerNo = getCell(row, 'containerNo') || undefined
-    const blNo = getCell(row, 'blNo') || undefined
+    const explicitBl = hasBlCol ? getCell(row, 'blNo') : ''
+    if (explicitBl) lastSeenBlNo = explicitBl
+    const blNo = explicitBl || (hasBlCol ? lastSeenBlNo : undefined)
     const id = `imp-${sheet.sourceType}-${r + 1}`
 
     rows.push({

@@ -45,7 +45,7 @@ export const QUOTE_COMPARE_DEMO: QuoteCompareDemoBundle = {
     },
     {
       id: 'offer-b',
-      forwarderName: 'B · 低海运钓鱼报价 (Low-Ball Bait)',
+      forwarderName: 'B · 低主运价漏项报价 (Low-Ball Offer)',
       quotedFxRates: { USD: 7.5 },
       transitDays: 22,
       freeTimeDays: 7,
