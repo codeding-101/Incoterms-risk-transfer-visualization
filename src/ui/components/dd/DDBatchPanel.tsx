@@ -9,8 +9,8 @@ import {
   Copy,
   Download,
   FileSpreadsheet,
+  FileText,
   Plus,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -207,64 +207,72 @@ export function DDBatchPanel({
 
   return (
     <div className="space-y-4">
-      {/* Batch KPI Strip */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <p className="text-xs font-medium text-slate-500">
+      {/* Unified Batch Financial Summary Bar */}
+      <section className="grid grid-cols-1 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '批量核对箱数 / 存在多收' : 'Containers Audited / Overbilled'}
           </p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {summary.containerCount}
-            <span className="ml-2 text-sm font-semibold text-rose-600">
+            <span className="ml-2 text-xs font-semibold text-red-700">
               / {summary.overbilledContainerCount} {locale === 'zh' ? '柜异常' : 'overbilled'}
             </span>
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh'
               ? `总计费天数：滞港 ${summary.totalBillableDemurrageDays} 天 · 滞箱 ${summary.totalBillableDetentionDays} 天`
               : `Total billable: ${summary.totalBillableDemurrageDays}d Dem · ${summary.totalBillableDetentionDays}d Det`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '船东多柜账单实收合计' : 'Carrier Total Invoiced'}
           </p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {formatMoney(summary.totalBilledMinor, ccy)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh'
               ? `按当前费率模板规则复算：${formatMoney(summary.totalStrictMinor, ccy)}`
               : `Strict carrier tariff total: ${formatMoney(summary.totalStrictMinor, ccy)}`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-teal-800">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '核定应付总额（剔除抗辩日）' : 'Audited Payable Total'}
           </p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-teal-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {formatMoney(summary.totalAuditedMinor, ccy)}
           </p>
-          <p className="mt-1 text-[11px] text-teal-700">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh'
               ? '已应用 FMC 未放行、节假日顺延与逐箱抗辩豁免'
               : 'Includes FMC pre-availability, holiday & disputed-day waivers'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-rose-800">
-            {locale === 'zh' ? '多柜合计可追回 / 核减金额' : 'Total Recoverable Reduction'}
-          </p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-rose-700">
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-500">
+              {locale === 'zh' ? '多柜合计可追回 / 核减金额' : 'Total Recoverable Reduction'}
+            </p>
+            {summary.totalRecoverableMinor > 0 && (
+              <span className="num-tabular rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">
+                −{overchargePct}%
+              </span>
+            )}
+          </div>
+          <p
+            className={`num-tabular mt-1.5 text-[22px] font-semibold tracking-tight ${
+              summary.totalRecoverableMinor > 0 ? 'text-red-700' : 'text-zinc-950'
+            }`}
+          >
             {formatMoney(summary.totalRecoverableMinor, ccy)}
-            <span className="ml-1.5 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700">
-              -{overchargePct}%
-            </span>
           </p>
-          <p className="mt-1 text-[11px] text-rose-700">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh'
               ? '点击下方任意箱号，直接在逐日日历上点选抗辩日'
               : 'Click any container below to inspect & dispute days live'}
@@ -273,9 +281,9 @@ export function DDBatchPanel({
       </section>
 
       {/* Action Toolbar */}
-      <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <section className="rounded-lg border border-zinc-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               ref={fileRef}
               type="file"
@@ -290,7 +298,7 @@ export function DDBatchPanel({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
             >
               <Upload className="h-3.5 w-3.5" />
               {locale === 'zh' ? '导入船东 Excel / CSV' : 'Import Carrier Excel / CSV'}
@@ -298,10 +306,10 @@ export function DDBatchPanel({
             <button
               type="button"
               onClick={() => setPasteOpen((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
                 pasteOpen
-                  ? 'border-teal-500 bg-teal-50 text-teal-800'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-zinc-900 bg-zinc-900 text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
               }`}
             >
               <ClipboardPaste className="h-3.5 w-3.5" />
@@ -310,15 +318,15 @@ export function DDBatchPanel({
             <button
               type="button"
               onClick={onLoadDemo}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
             >
-              <Sparkles className="h-3.5 w-3.5 text-teal-600" />
+              <FileText className="h-3.5 w-3.5 text-zinc-400" />
               {locale === 'zh' ? '载入 4 柜美西示例' : 'Load 4-Cntr Demo'}
             </button>
             <button
               type="button"
               onClick={handleAddRow}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
             >
               <Plus className="h-3.5 w-3.5" />
               {locale === 'zh' ? '新增箱行' : 'Add Row'}
@@ -326,24 +334,24 @@ export function DDBatchPanel({
             <button
               type="button"
               onClick={() => void downloadSampleDDBatchXlsx()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
             >
-              <Download className="h-3.5 w-3.5 text-slate-400" />
+              <Download className="h-3.5 w-3.5 text-zinc-400" />
               {locale === 'zh' ? '下载模板 (.xlsx)' : 'Sample .xlsx'}
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => void handleCopyDisputeText()}
               disabled={rows.length === 0}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                <Copy className="h-3.5 w-3.5 text-zinc-400" />
               )}
               {copied
                 ? locale === 'zh'
@@ -357,7 +365,7 @@ export function DDBatchPanel({
               type="button"
               onClick={() => void handleExportXlsx()}
               disabled={rows.length === 0 || exporting}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               {locale === 'zh' ? '导出多柜核减单 (.xlsx)' : 'Export .xlsx'}
@@ -645,16 +653,16 @@ export function DDBatchPanel({
       {/* Live Interactive Day-by-Day Drilldown for the Selected Container */}
       {activeContainer && activeContainer.calculation && (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-2.5 text-xs text-teal-900">
-            <div className="flex items-center gap-2 font-semibold">
-              <CalendarDays className="h-4 w-4 text-teal-700" />
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-800">
+            <div className="flex items-center gap-2 font-medium">
+              <CalendarDays className="h-4 w-4 text-zinc-500" />
               <span>
                 {locale === 'zh'
                   ? `当前正在逐日核查箱号：${activeContainer.row.containerNo}（在下方点击任意计费日即可增减抗辩豁免，上方多柜汇总将实时联动重算）`
                   : `Inspecting Container ${activeContainer.row.containerNo} — click any billable day below to toggle dispute waiver and update batch totals live`}
               </span>
             </div>
-            <span className="font-mono font-bold text-rose-700">
+            <span className="num-tabular font-semibold text-red-700">
               {locale === 'zh' ? '单箱可核减：' : 'Container Credit: '}
               {formatMoney(activeContainer.recoverableMinor, ccy)}
             </span>

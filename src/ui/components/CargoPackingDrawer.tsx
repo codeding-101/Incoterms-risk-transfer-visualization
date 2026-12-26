@@ -72,13 +72,13 @@ export function CargoPackingDrawer({
   }
 
   return (
-    <div className="border-t border-indigo-100 bg-indigo-50/30 px-4 py-3.5 text-xs">
+    <div className="border-t border-zinc-200 bg-zinc-50/80 px-4 py-3.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Box className="h-4 w-4 text-indigo-600" />
-          <span className="font-bold text-indigo-950">
+          <Box className="h-4 w-4 text-zinc-500" />
+          <span className="font-semibold text-zinc-900">
             {locale === 'zh'
-              ? '装箱清单 CBM / 泡重 / 装柜精算器（反查货代虚报体积与 ÷5000 套路）'
+              ? '装箱清单 CBM、计费重与装柜精算（核验申报体积与 ÷6000 / ÷5000 计泡差异）'
               : 'Carton Packing, CBM, IATA/Express Chargeable Weight & Container Fit Calculator'}
           </span>
         </div>
@@ -86,7 +86,7 @@ export function CargoPackingDrawer({
           <button
             type="button"
             onClick={addLine}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100"
           >
             <Plus className="h-3 w-3" />
             {locale === 'zh' ? '添加箱规' : 'Add Spec'}
@@ -95,13 +95,13 @@ export function CargoPackingDrawer({
             type="button"
             disabled={metrics.totalPieces === 0}
             onClick={handleApply}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
           >
             <ArrowDownToLine className="h-3 w-3" />
             {applied
               ? locale === 'zh'
-                ? '已回填并触发 R7/R11 核查！'
-                : 'Applied to Shipment!'
+                ? '已回填并触发 R7/R11 核查'
+                : 'Applied to Shipment'
               : locale === 'zh'
                 ? '回填体积/毛重到发运参数'
                 : 'Apply CBM & Weight'}
@@ -110,7 +110,7 @@ export function CargoPackingDrawer({
       </div>
 
       {/* Editable Packing Specs */}
-      <div className="mt-2.5 overflow-x-auto rounded-lg border border-indigo-100 bg-white">
+      <div className="mt-2.5 overflow-x-auto rounded-md border border-zinc-200 bg-white">
         <table className="w-full min-w-[620px] border-collapse text-left text-xs">
           <thead className="bg-slate-50 text-[10px] font-semibold text-slate-500">
             <tr>
@@ -190,14 +190,14 @@ export function CargoPackingDrawer({
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <p className="text-[10px] text-slate-500">
+        <div className="rounded-md border border-zinc-200 bg-white px-3 py-2">
+          <p className="text-[10px] text-zinc-500">
             {locale === 'zh' ? `海运拼箱标准计费 (1:${lclRatio})` : `LCL W/M Chargeable (1:${lclRatio})`}
           </p>
-          <p className="num-tabular mt-0.5 font-bold text-teal-800">
+          <p className="num-tabular mt-0.5 font-semibold text-zinc-950">
             {metrics.lclChargeableRt} RT / CBM
           </p>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[10px] text-zinc-400">
             {metrics.isVolumetricCargo
               ? locale === 'zh'
                 ? '泡货（按体积计费为主）'
@@ -208,24 +208,24 @@ export function CargoPackingDrawer({
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <p className="text-[10px] text-slate-500">
+        <div className="rounded-md border border-zinc-200 bg-white px-3 py-2">
+          <p className="text-[10px] text-zinc-500">
             {locale === 'zh' ? '空运 IATA (÷6000) vs 快递 (÷5000)' : 'Air IATA (÷6000) vs Express (÷5000)'}
           </p>
-          <p className="num-tabular mt-0.5 font-bold text-indigo-900">
+          <p className="num-tabular mt-0.5 font-semibold text-zinc-950">
             {metrics.airChargeableIataKg} KG{' '}
-            <span className="text-[11px] font-normal text-slate-400">
+            <span className="text-[11px] font-normal text-zinc-400">
               / {metrics.airChargeableExpressKg} KG
             </span>
           </p>
           {metrics.expressDivisorExtraKg > 0 ? (
-            <p className="num-tabular text-[10px] font-bold text-amber-700">
+            <p className="num-tabular text-[10px] font-semibold text-amber-800">
               {locale === 'zh'
-                ? `警惕偷用 ÷5000 多算 +${metrics.expressDivisorExtraKg} KG`
+                ? `÷5000 计泡多算 +${metrics.expressDivisorExtraKg} KG`
                 : `÷5000 adds +${metrics.expressDivisorExtraKg} KG`}
             </p>
           ) : (
-            <p className="text-[10px] text-emerald-700">
+            <p className="text-[10px] text-zinc-500">
               {locale === 'zh' ? '按实重计费，不受计泡系数影响' : 'Actual weight governs'}
             </p>
           )}

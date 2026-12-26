@@ -7,11 +7,10 @@ import {
   ClipboardPaste,
   Copy,
   FileSpreadsheet,
+  FileText,
   Plus,
   Scale,
-  Sparkles,
   Trash2,
-  Trophy,
 } from 'lucide-react'
 import type { ContainerSizeMode, CurrencyCode, RulesPack, TransportMode } from '@/rules/types'
 import type { QuoteBaselineItem, ShipmentContext } from '@/domain/audit/types'
@@ -157,48 +156,48 @@ export function QuoteCompareView({
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3.5">
         <div className="flex items-start gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
-            <Scale className="h-5 w-5" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white">
+            <Scale className="h-4 w-4" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-bold text-slate-900">
+              <h1 className="text-sm font-semibold tracking-tight text-zinc-950">
                 {locale === 'zh'
-                  ? '多货代报价拉齐 PK 台（订舱前防钓鱼报价）'
-                  : 'Forwarder Quote Comparator (Expose Low-Ball Bait Before Booking)'}
+                  ? '多货代报价拉齐对比台（订舱前漏项与汇差核验）'
+                  : 'Forwarder Quote Comparator (Pre-Booking Omission & FX Audit)'}
               </h1>
-              <span className="rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+              <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                 {ports.length} {locale === 'zh' ? '大亚太港口基准' : 'APAC Ports'}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '粘贴 2–4 家货代的微信/邮件报价，自动统一币种与汇率、按起运港基准补估故意漏报的必备港杂，算出真实全包底价并一键锁定为事后审计基准。'
+                ? '录入 2–4 家货代报价，自动统一币种与汇率、按起运港基准补估漏报的必备港杂，核算真实全包落地成本并锁定为事后审计基准。'
                 : 'Paste quotes from 2–4 forwarders to normalize currencies/FX, estimate intentionally omitted mandatory origin charges, rank true landed cost, and lock winner as your audit baseline.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onLoadDemo}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
           >
-            <Sparkles className="h-3.5 w-3.5 text-teal-600" />
-            {locale === 'zh' ? '载入 3 家货代比价示例' : 'Load 3-Forwarder PK Demo'}
+            <FileText className="h-3.5 w-3.5 text-zinc-400" />
+            {locale === 'zh' ? '载入 3 家货代比价示例' : 'Load 3-Forwarder Demo'}
           </button>
           <button
             type="button"
             onClick={() => void handleCopyApprovalText()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
           >
             {copiedApproval ? (
               <Check className="h-3.5 w-3.5 text-emerald-600" />
             ) : (
-              <Copy className="h-3.5 w-3.5 text-slate-500" />
+              <Copy className="h-3.5 w-3.5 text-zinc-400" />
             )}
             {copiedApproval
               ? locale === 'zh'
@@ -212,16 +211,16 @@ export function QuoteCompareView({
             type="button"
             disabled={exportingXlsx}
             onClick={() => void handleExportCompareXlsx()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-zinc-500" />
             {locale === 'zh' ? '导出比价表 (.xlsx)' : 'Export .xlsx'}
           </button>
           <button
             type="button"
             disabled={offers.length >= 4}
             onClick={handleAddOffer}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
           >
             <Plus className="h-3.5 w-3.5" />
             {locale === 'zh' ? '新增竞价方' : 'Add Forwarder'} ({offers.length}/4)
@@ -384,32 +383,31 @@ export function QuoteCompareView({
           return (
             <article
               key={ev.offerId}
-              className={`flex flex-col justify-between rounded-xl border p-4 shadow-2xs ${
+              className={`flex flex-col justify-between rounded-lg border bg-white p-4 ${
                 isWinner
-                  ? 'border-emerald-300 bg-emerald-50/40'
+                  ? 'border-zinc-900 ring-1 ring-zinc-900/10'
                   : ev.isLowBallBait
-                    ? 'border-rose-300 bg-rose-50/45'
-                    : 'border-slate-200 bg-white'
+                    ? 'border-red-200'
+                    : 'border-zinc-200'
               }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isWinner ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                        <Trophy className="h-3 w-3" />
-                        {locale === 'zh' ? '#1 真实底价冠军' : '#1 True Lowest'}
+                      <span className="inline-flex items-center gap-1 rounded bg-zinc-950 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        {locale === 'zh' ? '#1 综合底价最优' : '#1 True Lowest'}
                       </span>
                     ) : (
-                      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      <span className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-600">
                         #{ev.trueRank}
                       </span>
                     )}
 
                     {ev.isLowBallBait && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
                         <AlertTriangle className="h-3 w-3" />
-                        {locale === 'zh' ? '低价钓鱼陷阱' : 'Low-Ball Bait'}
+                        {locale === 'zh' ? '低报价漏项风险' : 'Omission Risk'}
                       </span>
                     )}
                   </div>
@@ -562,17 +560,17 @@ export function QuoteCompareView({
               </div>
 
               {/* Card Footer Actions */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setPasteOfferId(isPasting ? null : ev.offerId)
                     setPasteBuffer('')
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
                 >
-                  <ClipboardPaste className="h-3 w-3 text-teal-600" />
-                  {locale === 'zh' ? '粘贴微信报价' : 'Paste Quote'}
+                  <ClipboardPaste className="h-3 w-3 text-zinc-400" />
+                  {locale === 'zh' ? '粘贴文本报价' : 'Paste Quote'}
                 </button>
 
                 <div className="flex items-center gap-1.5">
@@ -590,12 +588,12 @@ export function QuoteCompareView({
                           ? '沉淀为长期协议价目表，供后续单票与月结 SOA 自动 R4 审计'
                           : 'Save as reusable Contract Rate Card for future SOA R4 audits'
                       }
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-40"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
                     >
                       {savedCardOfferId === ev.offerId ? (
                         <Check className="h-3 w-3 text-emerald-600" />
                       ) : (
-                        <BookmarkPlus className="h-3 w-3" />
+                        <BookmarkPlus className="h-3 w-3 text-zinc-400" />
                       )}
                       {savedCardOfferId === ev.offerId
                         ? locale === 'zh'
@@ -616,10 +614,10 @@ export function QuoteCompareView({
                         forwarderName: rawOffer.forwarderName,
                       })
                     }
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
                       isWinner
-                        ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                        : 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                        ? 'bg-zinc-950 text-white hover:bg-zinc-800'
+                        : 'border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
                     }`}
                   >
                     {locale === 'zh' ? '锁定为事前基准' : 'Lock as Baseline'}
@@ -633,16 +631,16 @@ export function QuoteCompareView({
       </section>
 
       {/* Side-by-Side Normalized Charge Matrix */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-xs font-bold text-slate-900">
+      <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3">
+          <h2 className="text-xs font-semibold text-zinc-900">
             {locale === 'zh'
-              ? `逐科目拉齐比价矩阵（统一折合 ${ccy} · 橙色标注漏报必备项估算）`
+              ? `逐科目拉齐比价矩阵（统一折合 ${ccy} · 虚线框为漏报必备项估算）`
               : `Normalized Side-by-Side Matrix (in ${ccy} · Amber = Estimated Omitted Mandatory Fee)`}
           </h2>
           {result.spreadMinor > 0 && (
-            <span className="num-tabular rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-              {locale === 'zh' ? '选对真实底价可立省 ' : 'Picking #1 True Lowest saves '}
+            <span className="num-tabular rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-semibold text-zinc-800">
+              {locale === 'zh' ? '选优综合差价 ' : 'Top vs High spread '}
               {formatMoney(result.spreadMinor, ccy)}
             </span>
           )}
@@ -717,7 +715,7 @@ export function QuoteCompareView({
                   </td>
                 ))}
               </tr>
-              <tr className="bg-slate-900 text-white">
+              <tr className="bg-zinc-950 text-white">
                 <td className="px-4 py-3 font-bold">
                   {locale === 'zh' ? '= 真实全包落地估算总价' : '= True Landed Total Estimate'}
                 </td>

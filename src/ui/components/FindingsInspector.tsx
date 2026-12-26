@@ -9,7 +9,7 @@ import {
   Info,
   RotateCcw,
   ShieldCheck,
-  Wand2,
+  Wrench,
 } from 'lucide-react'
 import type {
   AuditFinding,
@@ -18,7 +18,7 @@ import type {
   BillLineItem,
   ShipmentContext,
 } from '@/domain/audit/types'
-import { getQuickFixSuggestion } from '@/domain/audit/quickFix'
+import { getFixableFindings, getQuickFixSuggestion } from '@/domain/audit/quickFix'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { formatMoney } from '@/domain/primitives/money'
 import { CATEGORY_LABELS, SEVERITY_LABELS, UI_TEXT, type Locale } from '../i18n'
@@ -48,8 +48,12 @@ interface FindingsInspectorProps {
   selectedLineId: string | null
   onLocateLine: (lineItemId: string) => void
   onApplyQuickFix?: (finding: AuditFinding) => void
+  onApplyAllQuickFixes?: () => void
   canUndoFix?: boolean
   onUndoFix?: () => void
+  r8Bypassed?: boolean
+  r8HasHistoricalMatch?: boolean
+  onToggleR8Bypass?: () => void
   ddSample?: DDCalculationInput
   onOpenDDWorkbench?: () => void
   activePolicyCount?: number
@@ -64,8 +68,12 @@ export function FindingsInspector({
   selectedLineId,
   onLocateLine,
   onApplyQuickFix,
+  onApplyAllQuickFixes,
   canUndoFix = false,
   onUndoFix,
+  r8Bypassed = false,
+  r8HasHistoricalMatch = false,
+  onToggleR8Bypass,
   ddSample,
   onOpenDDWorkbench,
   activePolicyCount = 0,
@@ -102,6 +110,13 @@ export function FindingsInspector({
     return [...base].sort((a, b) => rank[a.severity] - rank[b.severity])
   }, [report.findings, severityFilter, ruleFilter])
 
+  const fixableCount = useMemo(() => {
+    if (!shipment || !billItems) return 0
+    return getFixableFindings(report.findings, shipment, billItems).length
+  }, [report.findings, shipment, billItems])
+
+  const r8HitCount = ruleHitMap.get('R8_PRIOR_LEDGER_DUP')?.count ?? 0
+
   const ddResult = useMemo(() => {
     if (!ddSample) return null
     try {
@@ -112,18 +127,20 @@ export function FindingsInspector({
   }, [ddSample])
 
   return (
-    <aside className="flex flex-col gap-4">
-      <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="border-b border-slate-200 px-4 py-3">
+    <aside className="flex flex-col gap-3.5">
+      <div className="flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <div className="border-b border-zinc-200 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="whitespace-nowrap text-sm font-bold text-slate-900">{t.inspectorTitle}</h2>
+            <h2 className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-zinc-900">
+              {t.inspectorTitle}
+            </h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowMatrix((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-700 transition hover:bg-zinc-100"
               >
-                <ShieldCheck className="h-3 w-3 text-teal-600" />
+                <ShieldCheck className="h-3 w-3 text-zinc-500" />
                 {locale === 'zh'
                   ? `R1–R14 (${ruleHitMap.size} 命中)`
                   : `R1–R14 (${ruleHitMap.size} hit)`}
@@ -132,10 +149,10 @@ export function FindingsInspector({
                 <button
                   type="button"
                   onClick={onOpenPolicies}
-                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-medium transition ${
                     activePolicyCount > 0
-                      ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
                   }`}
                 >
                   {activePolicyCount > 0
@@ -143,27 +160,27 @@ export function FindingsInspector({
                       ? `红线 ${activePolicyCount} 生效`
                       : `${activePolicyCount} Policy`
                     : locale === 'zh'
-                      ? '+红线'
-                      : '+Policy'}
+                      ? '+ 红线'
+                      : '+ Policy'}
                 </button>
               )}
               {canUndoFix && onUndoFix && (
                 <button
                   type="button"
                   onClick={onUndoFix}
-                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900 transition hover:bg-amber-100"
                 >
                   <RotateCcw className="h-3 w-3" />
                   {locale === 'zh' ? '撤回修正' : 'Undo Fix'}
                 </button>
               )}
-              <span className="num-tabular whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+              <span className="num-tabular whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-700">
                 {filteredFindings.length}
               </span>
             </div>
           </div>
 
-          {/* ESLint-Style Live R1-R14 Rule Coverage Matrix */}
+          {/* Deterministic Live R1-R14 Rule Coverage Matrix */}
           {showMatrix && (
             <div className="mt-2.5 flex flex-wrap gap-1">
               {RULE_MATRIX.map((r) => {
@@ -172,16 +189,16 @@ export function FindingsInspector({
                 const cls = hit
                   ? hit.worst === 'error'
                     ? selected
-                      ? 'border-rose-700 bg-rose-600 text-white'
-                      : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                      ? 'border-red-700 bg-red-700 text-white'
+                      : 'border-red-200 bg-red-50/80 text-red-700 hover:bg-red-100'
                     : hit.worst === 'warning'
                       ? selected
-                        ? 'border-amber-700 bg-amber-600 text-white'
-                        : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                        ? 'border-amber-700 bg-amber-700 text-white'
+                        : 'border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100'
                       : selected
-                        ? 'border-sky-700 bg-sky-600 text-white'
-                        : 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
-                  : 'border-emerald-200/80 bg-emerald-50/40 text-emerald-700'
+                        ? 'border-zinc-800 bg-zinc-800 text-white'
+                        : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                  : 'border-zinc-200/70 bg-zinc-50/60 text-zinc-400'
 
                 return (
                   <button
@@ -194,51 +211,100 @@ export function FindingsInspector({
                         ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit.count} hit(s)`
                         : `${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`
                     }
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition ${
-                      hit ? 'cursor-pointer' : 'cursor-default opacity-85'
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition ${
+                      hit ? 'cursor-pointer' : 'cursor-default'
                     } ${cls}`}
                   >
                     <span>
                       {r.code}·{locale === 'zh' ? r.zh : r.en}
                     </span>
-                    <span>{hit ? hit.count : '✓'}</span>
+                    <span className={hit ? 'font-semibold' : 'text-zinc-300'}>
+                      {hit ? hit.count : '✓'}
+                    </span>
                   </button>
                 )
               })}
             </div>
           )}
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {(['all', 'error', 'warning', 'advisory'] as const).map((level) => {
-              const active = severityFilter === level
-              const count =
-                level === 'all' ? report.findings.length : report.counts[level]
-              const label =
-                level === 'all' ? t.filterAll : SEVERITY_LABELS[locale][level]
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  onClick={() => setSeverityFilter(level)}
-                  className={`num-tabular cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
-                    active
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {label} ({count})
-                </button>
-              )
-            })}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap gap-1">
+              {(['all', 'error', 'warning', 'advisory'] as const).map((level) => {
+                const active = severityFilter === level
+                const count =
+                  level === 'all' ? report.findings.length : report.counts[level]
+                const label =
+                  level === 'all' ? t.filterAll : SEVERITY_LABELS[locale][level]
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setSeverityFilter(level)}
+                    className={`num-tabular cursor-pointer rounded border px-2 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                    }`}
+                  >
+                    {label} ({count})
+                  </button>
+                )
+              })}
+            </div>
+
+            {onApplyAllQuickFixes && fixableCount >= 2 && (
+              <button
+                type="button"
+                onClick={onApplyAllQuickFixes}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-zinc-800"
+              >
+                <Wrench className="h-3 w-3" />
+                {locale === 'zh' ? `一键批量修正 (${fixableCount})` : `Fix All (${fixableCount})`}
+              </button>
+            )}
           </div>
+
+          {/* Contextual R8 Prior-Ledger Self-Match Control Banner */}
+          {onToggleR8Bypass && (r8HasHistoricalMatch || r8HitCount > 0) && (
+            <div
+              className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px] ${
+                r8Bypassed
+                  ? 'border-zinc-200 bg-zinc-50 text-zinc-600'
+                  : 'border-red-200 bg-red-50/70 text-red-800'
+              }`}
+            >
+              <span className="font-medium">
+                {r8Bypassed
+                  ? locale === 'zh'
+                    ? '已跳过本地台账同单号自撞（还原逐项核查结果）'
+                    : 'Skipped same-ref ledger self-match for clean audit view'
+                  : locale === 'zh'
+                    ? `R8 命中台账同单号历史归档 (${r8HitCount} 项)`
+                    : `R8 matched archived ledger ref (${r8HitCount} hit(s))`}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleR8Bypass}
+                className="cursor-pointer whitespace-nowrap font-semibold text-zinc-900 underline underline-offset-2"
+              >
+                {r8Bypassed
+                  ? locale === 'zh'
+                    ? '开启 R8 跨月拦截'
+                    : 'Enable R8 Check'
+                  : locale === 'zh'
+                    ? '本次忽略历史比对'
+                    : 'Ignore Prior Match'}
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto">
+        <div className="max-h-[640px] divide-y divide-zinc-100 overflow-y-auto">
           {filteredFindings.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />
-              <p className="mt-2.5 text-sm font-semibold text-slate-900">{t.noFindingsTitle}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{t.noFindingsDesc}</p>
+              <CheckCircle2 className="mx-auto h-8 w-8 text-zinc-300" />
+              <p className="mt-2.5 text-sm font-semibold text-zinc-900">{t.noFindingsTitle}</p>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">{t.noFindingsDesc}</p>
             </div>
           ) : (
             filteredFindings.map((finding) => {
@@ -246,55 +312,57 @@ export function FindingsInspector({
               const styles =
                 finding.severity === 'error'
                   ? {
-                      badge: 'bg-rose-100 text-rose-800 border-rose-200',
-                      icon: <AlertOctagon className="h-3.5 w-3.5 text-rose-600" />,
-                      amount: 'text-rose-700',
+                      badge: 'bg-red-50 text-red-700 border-red-200',
+                      icon: <AlertOctagon className="h-3.5 w-3.5 text-red-600" />,
+                      amount: 'text-red-700',
                     }
                   : finding.severity === 'warning'
                     ? {
-                        badge: 'bg-amber-100 text-amber-900 border-amber-200',
+                        badge: 'bg-amber-50 text-amber-800 border-amber-200',
                         icon: <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />,
                         amount: 'text-amber-800',
                       }
                     : {
-                        badge: 'bg-sky-100 text-sky-800 border-sky-200',
-                        icon: <Info className="h-3.5 w-3.5 text-sky-600" />,
-                        amount: 'text-sky-700',
+                        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+                        icon: <Info className="h-3.5 w-3.5 text-zinc-500" />,
+                        amount: 'text-zinc-700',
                       }
 
               return (
                 <article
                   key={finding.id}
                   onClick={() => onLocateLine(finding.lineItemId)}
-                  className={`cursor-pointer p-4 transition ${
-                    isFocused ? 'bg-teal-50/70' : 'bg-white hover:bg-slate-50'
+                  className={`cursor-pointer border-l-2 p-3.5 transition ${
+                    isFocused
+                      ? 'border-l-zinc-900 bg-zinc-50'
+                      : 'border-l-transparent bg-white hover:bg-zinc-50/70'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {styles.icon}
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${styles.badge}`}
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${styles.badge}`}
                       >
                         {CATEGORY_LABELS[locale][finding.category]}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[10px] text-zinc-400">
                         {finding.ruleId}
                       </span>
                     </div>
 
                     {finding.disputedAmountMinor > 0 && (
-                      <span className={`num-tabular shrink-0 text-xs font-bold ${styles.amount}`}>
+                      <span className={`num-tabular shrink-0 text-xs font-semibold ${styles.amount}`}>
                         {finding.isAdvisory ? t.advisoryAmount : t.disputableAmount}{' '}
                         {formatMoney(finding.disputedAmountMinor, report.settlementCurrency)}
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-2 text-xs font-bold text-slate-900">
+                  <h3 className="mt-1.5 text-xs font-semibold text-zinc-900">
                     {locale === 'zh' ? finding.titleZh : finding.titleEn}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">
                     {locale === 'zh' ? finding.detailZh : finding.detailEn}
                   </p>
 
@@ -310,9 +378,9 @@ export function FindingsInspector({
                               e.stopPropagation()
                               onApplyQuickFix(finding)
                             }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-100"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-800 transition hover:bg-zinc-100"
                           >
-                            <Wand2 className="h-3 w-3" />
+                            <Wrench className="h-3 w-3 text-zinc-500" />
                             {locale === 'zh' ? fix.labelZh : fix.labelEn}
                           </button>
                         )
@@ -320,7 +388,7 @@ export function FindingsInspector({
                     ) : (
                       <span />
                     )}
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900">
                       <Crosshair className="h-3 w-3" />
                       {t.clickToLocate}
                     </span>
@@ -332,49 +400,49 @@ export function FindingsInspector({
         </div>
       </div>
 
-      {/* Linked D&D Engine Preview Card (powered by Phase 1 calculateDD) */}
+      {/* Linked D&D Engine Preview Card */}
       {ddResult && (
-        <section className="rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100 shadow-sm">
+        <section className="rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-zinc-100">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-teal-400" />
-              <h3 className="text-xs font-bold text-white">{t.ddPreviewTitle}</h3>
+              <Clock className="h-3.5 w-3.5 text-zinc-400" />
+              <h3 className="text-xs font-semibold text-white">{t.ddPreviewTitle}</h3>
             </div>
-            <span className="rounded bg-teal-900/80 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
+            <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-300">
               USLAX 40HQ
             </span>
           </div>
 
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh'
-              ? '已与 D&D 逐日核查台实时同步，可点击下方按钮展开逐日日历与抗辩模拟器。'
+              ? '已与 D&D 逐日核查台实时同步，可展开逐日日历与不可抗力抗辩模拟器。'
               : 'Synced live with the D&D Verifier — open the full day-by-day timeline to toggle dispute days.'}
           </p>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-lg bg-slate-800/80 p-2.5">
-              <p className="text-[11px] text-slate-400">{t.ddBilled}</p>
-              <p className="num-tabular mt-0.5 font-bold text-white">
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-md border border-zinc-800/80 bg-zinc-900/80 p-2.5">
+              <p className="text-[11px] text-zinc-400">{t.ddBilled}</p>
+              <p className="num-tabular mt-0.5 font-semibold text-white">
                 {ddResult.billedTotalMinor !== undefined
                   ? formatMoney(ddResult.billedTotalMinor, ddResult.currency)
                   : '—'}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-800/80 p-2.5">
-              <p className="text-[11px] text-slate-400">{t.ddStrict}</p>
-              <p className="num-tabular mt-0.5 font-bold text-amber-300">
+            <div className="rounded-md border border-zinc-800/80 bg-zinc-900/80 p-2.5">
+              <p className="text-[11px] text-zinc-400">{t.ddStrict}</p>
+              <p className="num-tabular mt-0.5 font-semibold text-amber-300">
                 {formatMoney(ddResult.strictTotalMinor, ddResult.currency)}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-800/80 p-2.5">
-              <p className="text-[11px] text-slate-400">{t.ddAudited}</p>
-              <p className="num-tabular mt-0.5 font-bold text-teal-300">
+            <div className="rounded-md border border-zinc-800/80 bg-zinc-900/80 p-2.5">
+              <p className="text-[11px] text-zinc-400">{t.ddAudited}</p>
+              <p className="num-tabular mt-0.5 font-semibold text-zinc-200">
                 {formatMoney(ddResult.auditedTotalMinor, ddResult.currency)}
               </p>
             </div>
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/60 p-2.5">
-              <p className="text-[11px] text-emerald-300">{t.ddOvercharge}</p>
-              <p className="num-tabular mt-0.5 font-bold text-emerald-200">
+            <div className="rounded-md border border-zinc-700 bg-zinc-900 p-2.5">
+              <p className="text-[11px] text-zinc-400">{t.ddOvercharge}</p>
+              <p className="num-tabular mt-0.5 font-semibold text-emerald-400">
                 {ddResult.overchargeVsBilledMinor !== undefined
                   ? formatMoney(ddResult.overchargeVsBilledMinor, ddResult.currency)
                   : '—'}
@@ -383,9 +451,9 @@ export function FindingsInspector({
           </div>
 
           {ddResult.demurrageSummary && ddResult.detentionSummary && (
-            <p className="num-tabular mt-3 text-[11px] text-slate-300">
+            <p className="num-tabular mt-3 text-[11px] text-zinc-400">
               {t.ddDaysSummary}:{' '}
-              <span className="font-semibold text-white">
+              <span className="font-medium text-zinc-200">
                 Demurrage ({ddResult.demurrageSummary.freeDaysUsed}F /{' '}
                 {ddResult.demurrageSummary.skippedWeekendHolidayDays}H /{' '}
                 {ddResult.demurrageSummary.disputedExcusedDays}D /{' '}
@@ -400,7 +468,7 @@ export function FindingsInspector({
             <button
               type="button"
               onClick={onOpenDDWorkbench}
-              className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-500"
+              className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
             >
               {locale === 'zh' ? '打开完整逐日核查台与抗辩日历' : 'Open Interactive D&D Timeline'}
               <ArrowRight className="h-3.5 w-3.5" />

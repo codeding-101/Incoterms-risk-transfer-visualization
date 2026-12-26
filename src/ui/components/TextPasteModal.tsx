@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ClipboardPaste, X, Sparkles } from 'lucide-react'
+import { ClipboardPaste, FileText, X } from 'lucide-react'
 import { DEFAULT_RULES_PACK } from '@/rules'
 import type { ShipmentContext } from '@/domain/audit/types'
 import { formatMoney, toMinor } from '@/domain/primitives/money'
@@ -57,37 +57,37 @@ export function TextPasteModal({
       aria-labelledby="paste-modal-title"
     >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
           <div className="flex items-center gap-2">
-            <ClipboardPaste className="h-5 w-5 text-teal-600" />
-            <h2 id="paste-modal-title" className="text-base font-bold text-slate-900">
+            <ClipboardPaste className="h-4.5 w-4.5 text-zinc-700" />
+            <h2 id="paste-modal-title" className="text-sm font-semibold text-zinc-950">
               {target === 'bill' ? t.pasteModalTitleBill : t.pasteModalTitleQuote}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="cursor-pointer rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
             aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          <p className="text-xs leading-relaxed text-slate-600">{t.pasteHint}</p>
+          <p className="text-xs leading-relaxed text-zinc-600">{t.pasteHint}</p>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">
+              <span className="text-xs font-medium text-zinc-700">
                 {locale === 'zh' ? '原始文本 / 表格粘贴区' : 'Raw Text / Clipboard Input'}
               </span>
               <button
                 type="button"
                 onClick={() => setRawText(target === 'bill' ? SAMPLE_BILL_TEXT : SAMPLE_QUOTE_TEXT)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <FileText className="h-3.5 w-3.5 text-zinc-400" />
                 {t.loadSampleText}
               </button>
             </div>
@@ -96,7 +96,7 @@ export function TextPasteModal({
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder={t.pastePlaceholder}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3 font-mono text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 p-3 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -136,7 +136,7 @@ export function TextPasteModal({
                           <td className="px-3 py-2">
                             <div className="font-medium text-slate-900">{d.rawName}</div>
                             {entry ? (
-                              <span className="inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
+                              <span className="inline-block rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                                 {locale === 'zh' ? entry.nameZh : entry.nameEn}
                               </span>
                             ) : (
@@ -175,7 +175,7 @@ export function TextPasteModal({
             type="button"
             disabled={drafts.length === 0}
             onClick={() => onApply(drafts, 'append')}
-            className="cursor-pointer rounded-lg border border-teal-600 bg-white px-3.5 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="cursor-pointer rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {t.applyAppend} ({drafts.length})
           </button>
@@ -183,7 +183,7 @@ export function TextPasteModal({
             type="button"
             disabled={drafts.length === 0}
             onClick={() => onApply(drafts, 'replace')}
-            className="cursor-pointer rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="cursor-pointer rounded-md bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {t.applyReplace} ({drafts.length})
           </button>

@@ -11,12 +11,11 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
   Layers,
   ScrollText,
   Search,
   ShieldAlert,
-  Sparkles,
-  TrendingDown,
 } from 'lucide-react'
 import type { RulesPack } from '@/rules/types'
 import { runBatchSoaAudit, type BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
@@ -183,44 +182,44 @@ export function SoaBatchView({
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3.5">
         <div className="flex items-start gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
-            <Layers className="h-5 w-5" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white">
+            <Layers className="h-4 w-4" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-bold text-slate-900">
+              <h1 className="text-sm font-semibold tracking-tight text-zinc-950">
                 {locale === 'zh'
                   ? '货代月结对账单 (SOA) 多票批量审计台'
                   : 'Monthly Statement of Account (SOA) Batch Auditor'}
               </h1>
-              <span className="rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+              <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
                 R1–R14
               </span>
               {activePolicyCount > 0 && (
-                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800">
                   {locale === 'zh'
                     ? `R14 红线 ${activePolicyCount} 条生效`
                     : `R14: ${activePolicyCount} Policy Active`}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '按提单号 / 业务单号自动拆分月结表，逐票跑 14 大确定性审计规则（含 R4 协议价 + R7/R11 空运泡重 + R8 跨月防重 + R9–R14 陷阱/航线/税点/企业红线）。'
+                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R14 确定性审计规则（含 R4 协议价、R8 跨月防重、航线/税点与企业红线）。'
                 : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 14 deterministic audit rules (R1–R14 including R4 contracts, R8 prior-ledger, R12/R13 lane/VAT & R14 company policies).'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onLoadDemo}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
           >
-            <Sparkles className="h-3.5 w-3.5 text-teal-600" />
+            <FileText className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh'
               ? `载入 5 票月结示例 (${MONTHLY_SOA_DEMO.periodLabel})`
               : `Load 5-B/L SOA Demo`}
@@ -229,18 +228,18 @@ export function SoaBatchView({
           <button
             type="button"
             onClick={onOpenImportModal}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-zinc-500" />
             {locale === 'zh' ? '导入月结 Excel / CSV / PDF' : 'Import SOA File'}
           </button>
 
           <button
             type="button"
             onClick={() => void downloadSampleSoaXlsx()}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
           >
-            <Download className="h-3.5 w-3.5 text-slate-400" />
+            <Download className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh' ? '下载模板 (.xlsx)' : 'Sample .xlsx'}
           </button>
 
@@ -248,7 +247,7 @@ export function SoaBatchView({
             type="button"
             disabled={batchReport.totalShipments === 0}
             onClick={() => void handleCopyBatchText()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
           >
             {copied ? (
               <>
@@ -257,7 +256,7 @@ export function SoaBatchView({
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                <Copy className="h-3.5 w-3.5 text-zinc-400" />
                 {locale === 'zh' ? '复制月结核减话术' : 'Copy Summary'}
               </>
             )}
@@ -268,9 +267,9 @@ export function SoaBatchView({
               type="button"
               disabled={batchReport.totalShipments === 0 || archiving}
               onClick={() => void handleArchiveAll()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-40"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
             >
-              <Archive className="h-3.5 w-3.5" />
+              <Archive className="h-3.5 w-3.5 text-zinc-500" />
               {archiving
                 ? locale === 'zh'
                   ? '归档中...'
@@ -285,9 +284,9 @@ export function SoaBatchView({
             type="button"
             disabled={batchReport.totalShipments === 0 || exporting}
             onClick={() => void handleExportBatchXlsx()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400" />
+            <FileSpreadsheet className="h-3.5 w-3.5" />
             {exporting
               ? locale === 'zh'
                 ? '导出中...'
@@ -300,7 +299,7 @@ export function SoaBatchView({
       </section>
 
       {archiveFeedback && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-xs font-medium text-zinc-800">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             {archiveFeedback}
@@ -308,28 +307,28 @@ export function SoaBatchView({
           <button
             type="button"
             onClick={() => setArchiveFeedback(null)}
-            className="cursor-pointer text-[11px] text-emerald-700 hover:underline"
+            className="cursor-pointer text-[11px] text-zinc-500 hover:text-zinc-900 hover:underline"
           >
-            {locale === 'zh' ? '知道了' : 'Dismiss'}
+            {locale === 'zh' ? '关闭' : 'Dismiss'}
           </button>
         </div>
       )}
 
       {/* R4 Contract Rate Card Auto-Match + R8 Prior-Ledger Firewall Strips */}
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 px-4 py-2.5 text-xs text-indigo-950">
-          <div className="flex items-center gap-2 font-semibold">
-            <ScrollText className="h-4 w-4 shrink-0 text-indigo-600" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-800">
+          <div className="flex items-center gap-2 font-medium">
+            <ScrollText className="h-4 w-4 shrink-0 text-zinc-400" />
             <span>
               {locale === 'zh'
-                ? `R4 协议价目表对账（已自动命中 ${batchReport.matchedContractShipments}/${batchReport.totalShipments} 票）`
+                ? `R4 协议价目表对账（已命中 ${batchReport.matchedContractShipments}/${batchReport.totalShipments} 票）`
                 : `R4 Contract Rate Card Audit (${batchReport.matchedContractShipments}/${batchReport.totalShipments} matched)`}
             </span>
           </div>
           <select
             value={rateCardMode}
             onChange={(e) => setRateCardMode(e.target.value)}
-            className="rounded-md border border-indigo-200 bg-white px-2 py-1 text-xs font-medium text-slate-800"
+            className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none"
           >
             <option value="auto">
               {locale === 'zh'
@@ -348,103 +347,90 @@ export function SoaBatchView({
         </div>
 
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
             r8Hits > 0
-              ? 'border-rose-300 bg-rose-50 text-rose-900'
-              : 'border-slate-200 bg-white text-slate-600'
+              ? 'border-red-200 bg-red-50/70 text-red-800'
+              : 'border-zinc-200 bg-white text-zinc-600'
           }`}
         >
           <div className="flex items-center gap-2">
-            <ShieldAlert className={`h-4 w-4 shrink-0 ${r8Hits > 0 ? 'text-rose-600' : 'text-teal-600'}`} />
-            <span className="font-semibold">
+            <ShieldAlert className={`h-4 w-4 shrink-0 ${r8Hits > 0 ? 'text-red-600' : 'text-zinc-400'}`} />
+            <span className="font-medium">
               {r8Hits > 0
                 ? locale === 'zh'
-                  ? `R8 跨月防重防火墙已拦截 ${r8Hits} 条疑似重复请款！`
-                  : `R8 Firewall caught ${r8Hits} potential double-billed line(s)!`
+                  ? `R8 跨月防重防火墙已拦截 ${r8Hits} 条疑似重复请款`
+                  : `R8 Firewall caught ${r8Hits} potential double-billed line(s)`
                 : locale === 'zh'
-                  ? `R8 跨月防重防火墙：自动比对台账 ${priorLedgerRefs.length} 票历史单号`
+                  ? `R8 跨月防重防火墙：比对本地台账 ${priorLedgerRefs.length} 票历史单号`
                   : `R8 Firewall: screening ${priorLedgerRefs.length} archived ledger shipment(s)`}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 4-Card Batch KPI Strip */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <p className="text-xs font-medium text-slate-500">
+      {/* Unified 4-Column Financial Summary Bar */}
+      <section className="grid grid-cols-1 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '月结提单总数' : 'Total SOA Shipments'}
           </p>
-          <p className="num-tabular mt-1.5 text-2xl font-bold text-slate-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {batchReport.totalShipments}{' '}
-            <span className="text-sm font-medium text-slate-400">
+            <span className="text-xs font-normal text-zinc-400">
               {locale === 'zh' ? '票' : 'B/Ls'}
             </span>
           </p>
-          <p className="num-tabular mt-1 text-xs text-slate-500">
-            <span className="font-semibold text-rose-700">
+          <p className="num-tabular mt-1 text-[11px] text-zinc-400">
+            <span className="font-semibold text-red-700">
               {batchReport.flaggedShipments} {locale === 'zh' ? '票异常' : 'flagged'}
             </span>{' '}
-            ·{' '}
-            <span className="font-semibold text-emerald-700">
-              {batchReport.cleanShipments} {locale === 'zh' ? '票正常' : 'clean'}
-            </span>{' '}
-            · {batchReport.totalLines} {locale === 'zh' ? '行明细' : 'lines'}
+            · {batchReport.cleanShipments} {locale === 'zh' ? '票正常' : 'clean'} ·{' '}
+            {batchReport.totalLines} {locale === 'zh' ? '行明细' : 'lines'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '月结实列总额' : 'Total SOA Invoiced'}
           </p>
-          <p className="num-tabular mt-1.5 text-2xl font-bold text-slate-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {formatMoney(batchReport.totalBilledMinor, ccy)}
           </p>
-          <p className="mt-1 text-xs text-slate-400">{forwarderName}</p>
+          <p className="mt-1 text-[11px] text-zinc-400">{forwarderName}</p>
         </div>
 
-        <div
-          className={`rounded-xl border p-4 shadow-2xs ${
-            batchReport.totalHardDisputedMinor > 0
-              ? 'border-rose-200 bg-rose-50/75'
-              : 'border-emerald-200 bg-emerald-50/60'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <p
-              className={`text-xs font-semibold ${
-                batchReport.totalHardDisputedMinor > 0 ? 'text-rose-700' : 'text-emerald-700'
-              }`}
-            >
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-500">
               {locale === 'zh' ? '月结确定性可核减' : 'Total Disputable Savings'}
             </p>
             {batchReport.totalHardDisputedMinor > 0 && (
-              <span className="num-tabular inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
-                <TrendingDown className="h-3 w-3" />−{savingPct}%
+              <span className="num-tabular rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">
+                −{savingPct}%
               </span>
             )}
           </div>
           <p
-            className={`num-tabular mt-1.5 text-2xl font-bold ${
-              batchReport.totalHardDisputedMinor > 0 ? 'text-rose-700' : 'text-emerald-700'
+            className={`num-tabular mt-1.5 text-[22px] font-semibold tracking-tight ${
+              batchReport.totalHardDisputedMinor > 0 ? 'text-red-700' : 'text-zinc-950'
             }`}
           >
             {formatMoney(batchReport.totalHardDisputedMinor, ccy)}
           </p>
-          <p className="num-tabular mt-1 text-xs text-slate-600">
+          <p className="num-tabular mt-1 text-[11px] text-zinc-400">
             {batchReport.counts.error} {locale === 'zh' ? '项硬性异常' : 'errors'} ·{' '}
             {batchReport.counts.warning} {locale === 'zh' ? '项预警' : 'warnings'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-teal-800">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium text-zinc-500">
             {locale === 'zh' ? '月结核定建议应付' : 'Audited SOA Payable'}
           </p>
-          <p className="num-tabular mt-1.5 text-2xl font-bold text-teal-900">
+          <p className="num-tabular mt-1.5 text-[22px] font-semibold tracking-tight text-zinc-950">
             {formatMoney(batchReport.auditedPayableMinor, ccy)}
           </p>
-          <p className="mt-1 text-xs text-teal-800/80">
+          <p className="mt-1 text-[11px] text-zinc-400">
             {locale === 'zh' ? '逐票去重封顶后汇总' : 'Sum of per-B/L audited payables'}
           </p>
         </div>
@@ -506,12 +492,12 @@ export function SoaBatchView({
               <div key={s.blNo} className="bg-white">
                 <div
                   onClick={() => setExpandedBl(isOpen ? null : s.blNo)}
-                  className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 ${
+                  className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 transition hover:bg-zinc-50/70 ${
                     hasHardError
-                      ? 'border-l-4 border-l-rose-500'
+                      ? 'border-l-2 border-l-red-600'
                       : hasWarning
-                        ? 'border-l-4 border-l-amber-500'
-                        : 'border-l-4 border-l-emerald-400'
+                        ? 'border-l-2 border-l-amber-500'
+                        : 'border-l-2 border-l-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -589,18 +575,18 @@ export function SoaBatchView({
 
                     <div className="min-w-[82px]">
                       {!s.hasIssues ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600/80" />
                           {locale === 'zh' ? '正常' : 'Clean'}
                         </span>
                       ) : hasHardError ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-800">
-                          <AlertOctagon className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50/80 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+                          <AlertOctagon className="h-3 w-3" />
                           {s.report.findings.length} {locale === 'zh' ? '项异常' : 'issues'}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          <AlertTriangle className="h-3 w-3" />
                           {s.report.findings.length} {locale === 'zh' ? '项预警' : 'warn'}
                         </span>
                       )}
@@ -612,9 +598,9 @@ export function SoaBatchView({
                         e.stopPropagation()
                         onDrillIntoShipment(s)
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
                     >
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-3 w-3 text-zinc-500" />
                       {locale === 'zh' ? '单票深查' : 'Inspect'}
                     </button>
                   </div>

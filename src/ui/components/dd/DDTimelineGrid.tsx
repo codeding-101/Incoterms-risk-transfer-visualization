@@ -38,29 +38,29 @@ function DayTile({
   const shortDate = day.date.slice(5) // MM-DD
   const weekday = locale === 'zh' ? `周${WEEKDAYS_ZH[day.dayOfWeek]}` : WEEKDAYS_EN[day.dayOfWeek]
 
-  let cardClasses = 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-400'
+  let cardClasses = 'border-zinc-200 bg-zinc-50 text-zinc-500 hover:border-zinc-400'
   let statusBadge = ''
-  let badgeClasses = 'bg-slate-200 text-slate-600'
+  let badgeClasses = 'bg-zinc-200/80 text-zinc-600'
 
   switch (day.status) {
     case 'unavailable_pre_clock':
-      cardClasses = 'border-dashed border-indigo-300 bg-indigo-50/70 text-indigo-900'
+      cardClasses = 'border-dashed border-zinc-400 bg-zinc-50 text-zinc-700'
       statusBadge = locale === 'zh' ? '未放行' : 'Unavail'
-      badgeClasses = 'bg-indigo-100 text-indigo-800'
+      badgeClasses = 'border border-zinc-300 bg-white text-zinc-700'
       break
     case 'pre_clock':
-      cardClasses = 'border-slate-200 bg-slate-100/70 text-slate-500'
+      cardClasses = 'border-zinc-200 bg-zinc-100/70 text-zinc-500'
       statusBadge = locale === 'zh' ? '起算日' : 'Anchor'
-      badgeClasses = 'bg-slate-200 text-slate-600'
+      badgeClasses = 'bg-zinc-200 text-zinc-600'
       break
     case 'free_time':
-      cardClasses = 'border-emerald-200 bg-emerald-50/80 text-emerald-950 hover:border-sky-400'
+      cardClasses = 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-500'
       statusBadge = locale === 'zh' ? `免箱 F${day.freeDayNumber}` : `Free F${day.freeDayNumber}`
-      badgeClasses = 'bg-emerald-200/80 text-emerald-900'
+      badgeClasses = 'border border-emerald-200 bg-emerald-50 text-emerald-800'
       break
     case 'free_weekend_holiday':
     case 'non_billable_holiday':
-      cardClasses = 'border-teal-200 bg-teal-50/60 text-teal-900 hover:border-sky-400'
+      cardClasses = 'border-zinc-200 bg-zinc-50/90 text-zinc-700 hover:border-zinc-500'
       statusBadge = day.isHoliday
         ? locale === 'zh'
           ? '假日顺延'
@@ -68,32 +68,32 @@ function DayTile({
         : locale === 'zh'
           ? '周末顺延'
           : 'Weekend'
-      badgeClasses = 'bg-teal-100 text-teal-800'
+      badgeClasses = 'border border-zinc-200 bg-white text-zinc-600'
       break
     case 'disputed_excused': {
       const reasonMeta = day.disputeReason ? getDisputeReasonMeta(day.disputeReason) : null
-      cardClasses = 'border-2 border-sky-500 bg-sky-50 text-sky-950 shadow-xs hover:bg-sky-100/80'
+      cardClasses = 'border-2 border-zinc-950 bg-zinc-100/90 text-zinc-950 hover:bg-zinc-200/70'
       statusBadge = reasonMeta
         ? locale === 'zh'
-          ? `★ ${reasonMeta.shortZh}`
-          : `★ ${reasonMeta.shortEn}`
+          ? `免责 · ${reasonMeta.shortZh}`
+          : `Excused · ${reasonMeta.shortEn}`
         : locale === 'zh'
-          ? '★ 抗辩免责'
-          : '★ Excused'
-      badgeClasses = 'bg-sky-600 text-white'
+          ? '抗辩免责'
+          : 'Excused'
+      badgeClasses = 'bg-zinc-950 text-white'
       break
     }
     case 'billable': {
       const tier = day.tierIndex ?? 1
       if (tier === 1) {
-        cardClasses = 'border-amber-300 bg-amber-50 text-amber-950 hover:border-sky-500'
-        badgeClasses = 'bg-amber-200 text-amber-900'
+        cardClasses = 'border-amber-200 bg-amber-50/60 text-zinc-950 hover:border-zinc-900'
+        badgeClasses = 'border border-amber-200 bg-amber-100/80 text-amber-900'
       } else if (tier === 2) {
-        cardClasses = 'border-orange-300 bg-orange-50 text-orange-950 hover:border-sky-500'
-        badgeClasses = 'bg-orange-200 text-orange-900'
+        cardClasses = 'border-orange-200 bg-orange-50/70 text-zinc-950 hover:border-zinc-900'
+        badgeClasses = 'border border-orange-200 bg-orange-100/80 text-orange-900'
       } else {
-        cardClasses = 'border-rose-300 bg-rose-50 text-rose-950 hover:border-sky-500'
-        badgeClasses = 'bg-rose-200 text-rose-900'
+        cardClasses = 'border-red-200 bg-red-50/70 text-zinc-950 hover:border-zinc-900'
+        badgeClasses = 'border border-red-200 bg-red-100/80 text-red-800'
       }
       statusBadge = `T${tier} · D${day.chargeableDayNumber}`
       break
@@ -114,15 +114,15 @@ function DayTile({
             : `${day.date} (${weekday}) — click to toggle excusable dispute day`
           : `${day.date} (${weekday})`
       }
-      className={`flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${cardClasses} ${
+      className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition ${cardClasses} ${
         interactive ? 'cursor-pointer' : 'cursor-default opacity-80'
       }`}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="num-tabular text-xs font-bold">{shortDate}</span>
+        <span className="num-tabular text-xs font-semibold">{shortDate}</span>
         <span
           className={`text-[10px] font-medium ${
-            day.isHoliday ? 'font-bold text-teal-700' : day.isWeekend ? 'opacity-70' : 'opacity-60'
+            day.isHoliday ? 'font-semibold text-zinc-900' : 'text-zinc-400'
           }`}
         >
           {weekday}
@@ -130,12 +130,12 @@ function DayTile({
       </div>
 
       <div className="mt-2">
-        <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${badgeClasses}`}>
+        <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${badgeClasses}`}>
           {statusBadge}
         </span>
       </div>
 
-      <div className="num-tabular mt-2 text-right text-xs font-bold">
+      <div className="num-tabular mt-2 text-right text-xs font-semibold">
         {day.dailyTotalMinor > 0 ? formatMoney(day.dailyTotalMinor, currency, true) : '0'}
       </div>
     </button>
@@ -158,11 +158,11 @@ function PhaseTimelineSection({
   onToggleDate: (date: string) => void
 }) {
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+    <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-          <p className="num-tabular mt-0.5 text-[11px] text-slate-500">
+          <h3 className="text-[13px] font-semibold text-zinc-950">{title}</h3>
+          <p className="num-tabular mt-0.5 text-[11px] text-zinc-500">
             {summary.startDate} → {summary.endDate} ({summary.totalSpanDays}{' '}
             {locale === 'zh' ? '天跨度' : 'days span'} ·{' '}
             {locale === 'zh'
@@ -172,7 +172,7 @@ function PhaseTimelineSection({
           </p>
         </div>
 
-        <span className="num-tabular rounded-lg bg-slate-900 px-3 py-1 text-xs font-bold text-white">
+        <span className="num-tabular rounded-md bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-white">
           {formatMoney(summary.totalMinor, currency)}
         </span>
       </div>
@@ -207,21 +207,21 @@ export function DDTimelineGrid({
   const combinedDays = result.days.filter((d) => d.phase === 'combined')
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3.5">
       {/* Interactive Brush Bar + Color Legend */}
-      <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-950">
-              <ShieldCheck className="h-4 w-4 text-sky-600" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+              <ShieldCheck className="h-3.5 w-3.5 text-zinc-500" />
               {locale === 'zh'
-                ? '抗辩画笔（点选下方任意日期即可标为免责日）：'
+                ? '抗辩免责标记（点击下方任意日期即可切换免责状态）：'
                 : 'Dispute Brush (click any day below to excuse it):'}
             </span>
             <select
               value={activeReason}
               onChange={(e) => setActiveReason(e.target.value as DisputeReasonCode)}
-              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-sky-950 focus:border-sky-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none"
             >
               {DISPUTE_REASONS.map((r) => (
                 <option key={r.code} value={r.code}>
@@ -235,9 +235,9 @@ export function DDTimelineGrid({
             <button
               type="button"
               onClick={onClearDisputes}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5 text-zinc-400" />
               {locale === 'zh'
                 ? `清空抗辩日 (${disputedDays.length})`
                 : `Clear Disputed (${disputedDays.length})`}
@@ -246,33 +246,33 @@ export function DDTimelineGrid({
         </div>
 
         {/* Visual Legend */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-sky-200/70 pt-2.5 text-[11px] text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-2.5 text-[11px] text-zinc-500">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-emerald-300 bg-emerald-100" />
+            <span className="h-3 w-3 rounded border border-emerald-200 bg-emerald-50" />
             {locale === 'zh' ? '免箱期 ($0)' : 'Free Time'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-teal-300 bg-teal-50" />
+            <span className="h-3 w-3 rounded border border-zinc-300 bg-zinc-100" />
             {locale === 'zh' ? '周末/假日顺延 ($0)' : 'Weekend/Holiday Skip'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-dashed border-indigo-400 bg-indigo-50" />
+            <span className="h-3 w-3 rounded border border-dashed border-zinc-400 bg-zinc-50" />
             {locale === 'zh' ? 'FMC 未放行不计钟 ($0)' : 'Pre-Available (FMC)'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border-2 border-sky-500 bg-sky-100" />
-            {locale === 'zh' ? '★ 抗辩免责日 ($0)' : '★ Disputed Excused'}
+            <span className="h-3 w-3 rounded border-2 border-zinc-950 bg-zinc-200" />
+            {locale === 'zh' ? '抗辩免责日 ($0)' : 'Disputed Excused'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-amber-400 bg-amber-100" />
+            <span className="h-3 w-3 rounded border border-amber-300 bg-amber-50" />
             {locale === 'zh' ? 'T1 阶梯计费' : 'Tier 1'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-orange-400 bg-orange-100" />
+            <span className="h-3 w-3 rounded border border-orange-300 bg-orange-50" />
             {locale === 'zh' ? 'T2 阶梯计费' : 'Tier 2'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-rose-400 bg-rose-100" />
+            <span className="h-3 w-3 rounded border border-red-300 bg-red-50" />
             {locale === 'zh' ? 'T3+ 高阶梯计费' : 'Tier 3+'}
           </span>
         </div>
@@ -324,19 +324,19 @@ export function DDTimelineGrid({
       )}
 
       {/* Disputed Days Evidence Ledger */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <div className="flex items-center gap-2">
-            <CalendarX2 className="h-4 w-4 text-sky-600" />
-            <h3 className="text-xs font-bold text-slate-900">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
+          <div className="flex items-center gap-1.5">
+            <CalendarX2 className="h-3.5 w-3.5 text-zinc-500" />
+            <h3 className="text-xs font-semibold text-zinc-900">
               {locale === 'zh'
                 ? `已标记抗辩免责日证据清单 (${disputedDays.length})`
                 : `Marked Excusable Dispute Days Evidence List (${disputedDays.length})`}
             </h3>
           </div>
           {result.disputeSavingsMinor > 0 && (
-            <span className="num-tabular inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-              <Check className="h-3.5 w-3.5" />
+            <span className="num-tabular inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <Check className="h-3 w-3" />
               {locale === 'zh' ? '抗辩减免 ' : 'Saves '}
               {formatMoney(result.disputeSavingsMinor, result.currency)}
             </span>
@@ -344,14 +344,14 @@ export function DDTimelineGrid({
         </div>
 
         {disputedDays.length === 0 ? (
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-            <Info className="h-3.5 w-3.5 text-slate-400" />
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-zinc-500">
+            <Info className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh'
               ? '尚未标记任何抗辩免责日。点击上方日历中任意计费日或免箱日，即可模拟因无预约号、码头关闸或船期延误导致的顺延减免。'
               : 'No disputed days marked yet. Click any day tile above to simulate terminal closure, no-appointment-slot, or vessel delay exclusions.'}
           </p>
         ) : (
-          <div className="mt-3 divide-y divide-slate-100">
+          <div className="mt-3 divide-y divide-zinc-100">
             {[...disputedDays]
               .sort((a, b) => a.date.localeCompare(b.date))
               .map((entry) => (
@@ -359,7 +359,7 @@ export function DDTimelineGrid({
                   key={entry.date}
                   className="grid grid-cols-1 items-center gap-2 py-2.5 sm:grid-cols-12"
                 >
-                  <span className="num-tabular text-xs font-bold text-sky-900 sm:col-span-2">
+                  <span className="num-tabular font-mono text-xs font-semibold text-zinc-900 sm:col-span-2">
                     {entry.date}
                   </span>
                   <select
@@ -369,7 +369,7 @@ export function DDTimelineGrid({
                         reason: e.target.value as DisputeReasonCode,
                       })
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 sm:col-span-4"
+                    className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none sm:col-span-4"
                   >
                     {DISPUTE_REASONS.map((r) => (
                       <option key={r.code} value={r.code}>
@@ -388,13 +388,13 @@ export function DDTimelineGrid({
                     onChange={(e) =>
                       onUpdateDisputedDay(entry.date, { note: e.target.value })
                     }
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-700 focus:border-sky-500 focus:outline-none sm:col-span-5"
+                    className="rounded-md border border-zinc-200 px-2.5 py-1 text-xs text-zinc-700 focus:border-zinc-900 focus:outline-none sm:col-span-5"
                   />
                   <div className="flex justify-end sm:col-span-1">
                     <button
                       type="button"
                       onClick={() => onToggleDisputedDay(entry.date, entry.reason)}
-                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-700"
                       aria-label="Remove disputed day"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

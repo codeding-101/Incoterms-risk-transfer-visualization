@@ -172,28 +172,28 @@ export function ContractRateCardManager({
   return (
     <div className="space-y-4">
       {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/40 px-4 py-3">
-        <div className="text-xs text-indigo-950">
-          <p className="font-bold">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-4 py-3">
+        <div className="text-xs text-zinc-900">
+          <p className="font-semibold">
             {locale === 'zh'
               ? `已保存长期协议价目表库（${cards.length} 套）`
               : `Saved Contract Rate Card Library (${cards.length})`}
           </p>
-          <p className="mt-0.5 text-[11px] text-indigo-800">
+          <p className="mt-0.5 text-[11px] text-zinc-500">
             {locale === 'zh'
-              ? '自动用于「月结 SOA」批量 R4 涨价/未报项核查与「单票审计」一键套用；支持零服务器加密链接共享给财务/采购同事。'
+              ? '自动用于「月结 SOA」批量 R4 涨价/未报项核查与「单票审计」一键套用；支持零服务器 #Hash 链接共享。'
               : 'Auto-matched in Monthly SOA R4 batch audits & 1-click Single Bill baselines. Shareable via zero-server #hash links.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setEditing(emptyDraft())
               setPasteOpen(false)
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
           >
             <Plus className="h-3.5 w-3.5" />
             {locale === 'zh' ? '新建协议价目表' : 'New Rate Card'}
@@ -203,9 +203,9 @@ export function ContractRateCardManager({
             type="button"
             disabled={cards.length === 0}
             onClick={() => void handleShareAllCards()}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
           >
-            {copiedShare ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+            {copiedShare ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5 text-zinc-400" />}
             {copiedShare
               ? locale === 'zh'
                 ? '已复制协议分享链接'
@@ -218,17 +218,17 @@ export function ContractRateCardManager({
           <button
             type="button"
             onClick={onResetDefaults}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh' ? '还原默认示例' : 'Reset Samples'}
           </button>
         </div>
       </div>
 
       {sharedUrl && (
-        <div className="rounded-xl border border-indigo-200 bg-white p-3 text-xs">
-          <p className="font-semibold text-indigo-900">
+        <div className="rounded-lg border border-zinc-200 bg-white p-3 text-xs">
+          <p className="font-semibold text-zinc-900">
             {locale === 'zh'
               ? `零服务器协议库分享链接（约 ${(sharedUrl.length / 1024).toFixed(1)} KB · 纯 URL #Hash 传输）：`
               : `Zero-Server Rate Card Share Link (~${(sharedUrl.length / 1024).toFixed(1)} KB · fragment-only):`}
@@ -238,17 +238,17 @@ export function ContractRateCardManager({
             readOnly
             value={sharedUrl}
             onFocus={(e) => e.target.select()}
-            className="mt-1.5 w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] text-slate-700"
+            className="mt-1.5 w-full rounded border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-700"
           />
         </div>
       )}
 
       {/* Inline Editor Form */}
       {editing && (
-        <div className="space-y-3 rounded-xl border-2 border-indigo-300 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-              <ScrollText className="h-4 w-4 text-indigo-600" />
+        <div className="space-y-3 rounded-lg border-2 border-zinc-900 bg-white p-4">
+          <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+              <ScrollText className="h-4 w-4 text-zinc-500" />
               {editing.id
                 ? locale === 'zh'
                   ? '编辑协议价目表'
@@ -260,15 +260,15 @@ export function ContractRateCardManager({
             <button
               type="button"
               onClick={() => setPasteOpen((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
             >
-              <ClipboardPaste className="h-3.5 w-3.5" />
-              {locale === 'zh' ? '粘贴微信/邮件协议报价' : 'Paste Contract Text'}
+              <ClipboardPaste className="h-3.5 w-3.5 text-zinc-400" />
+              {locale === 'zh' ? '粘贴文本协议报价' : 'Paste Contract Text'}
             </button>
           </div>
 
           {pasteOpen && (
-            <div className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/40 p-3">
+            <div className="space-y-2 rounded-md border border-zinc-200 bg-zinc-50 p-3">
               <textarea
                 rows={3}
                 value={pasteText}
@@ -278,20 +278,20 @@ export function ContractRateCardManager({
                     ? '粘贴货代发来的协议价目，如：O/F All-In $2350/柜, THC 1150/柜, DOC 450/票, AMS $35/票'
                     : 'Paste contract quote text, e.g.: O/F All-In $2350/cntr, THC 1150, DOC 450/BL'
                 }
-                className="w-full rounded border border-slate-200 bg-white p-2 font-mono text-xs focus:border-teal-600 focus:outline-none"
+                className="w-full rounded border border-zinc-200 bg-white p-2 font-mono text-xs focus:border-zinc-900 focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setPasteOpen(false)}
-                  className="cursor-pointer rounded border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600"
+                  className="cursor-pointer rounded border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-600"
                 >
                   {locale === 'zh' ? '取消' : 'Cancel'}
                 </button>
                 <button
                   type="button"
                   onClick={handleApplyPasteToDraft}
-                  className="cursor-pointer rounded bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+                  className="cursor-pointer rounded bg-zinc-950 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800"
                 >
                   {locale === 'zh' ? '解析填充协议明细' : 'Parse Into Items'}
                 </button>
@@ -528,7 +528,7 @@ export function ContractRateCardManager({
             <button
               type="button"
               onClick={handleSaveDraft}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
             >
               <Save className="h-3.5 w-3.5" />
               {locale === 'zh' ? '保存协议价目表' : 'Save Rate Card'}

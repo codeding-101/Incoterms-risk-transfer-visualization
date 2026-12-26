@@ -13,7 +13,6 @@ import {
   ScrollText,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react'
@@ -345,51 +344,51 @@ export function SettingsAndExtensionsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-5 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-3 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="extensions-modal-title"
     >
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
           <div>
-            <h2 id="extensions-modal-title" className="text-base font-bold text-slate-900">
+            <h2 id="extensions-modal-title" className="text-sm font-semibold tracking-tight text-zinc-950">
               {locale === 'zh'
-                ? '规则包热加载、团队零服务器分享与可选扩展'
-                : 'Rule Packs, Zero-Server Team Share & Extensions'}
+                ? '规则包配置、协议价目表、企业红线与可选扩展'
+                : 'Rule Packs, Rate Cards, Policies & Optional Extensions'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '社区规则 JSON 校验热加载 + 纯可选本机 Ollama / BYOK 脏扫描件提取（零中转服务器）'
+                ? '基准规则 JSON 校验热加载、零服务器 #Hash 团队分享，以及纯可选本机 Ollama / BYOK 扫描件识别'
                 : 'Hot-load validated custom JSON rule packs or extract scanned bills via local Ollama / BYOK'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="cursor-pointer rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
             aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
         {/* Sub-Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-zinc-50 px-5 py-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === 'rules'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-zinc-950 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            {locale === 'zh' ? '开源规则包热加载与校验' : 'Rule Packs & JSON Validator'}
+            {locale === 'zh' ? '规则包与备份' : 'Rule Packs & Backup'}
             {overrideCount > 0 && (
-              <span className="rounded-full bg-teal-500 px-1.5 text-[10px] text-white">
+              <span className="num-tabular rounded bg-zinc-700 px-1.5 text-[10px] text-white">
                 {overrideCount}
               </span>
             )}
@@ -398,15 +397,21 @@ export function SettingsAndExtensionsModal({
           <button
             type="button"
             onClick={() => setActiveTab('contracts')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === 'contracts'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-zinc-950 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
             }`}
           >
             <ScrollText className="h-3.5 w-3.5" />
             {locale === 'zh' ? '协议价目表库' : 'Contract Rate Cards'}
-            <span className="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">
+            <span
+              className={`num-tabular rounded px-1.5 text-[10px] ${
+                activeTab === 'contracts'
+                  ? 'bg-zinc-700 text-zinc-100'
+                  : 'bg-zinc-100 text-zinc-600'
+              }`}
+            >
               {contractRateCards.length}
             </span>
           </button>
@@ -414,17 +419,19 @@ export function SettingsAndExtensionsModal({
           <button
             type="button"
             onClick={() => setActiveTab('policies')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === 'policies'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-zinc-950 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
             }`}
           >
             <ShieldAlert className="h-3.5 w-3.5" />
             {locale === 'zh' ? '自定义红线 (R14)' : 'Policies (R14)'}
             <span
-              className={`rounded-full px-1.5 text-[10px] text-white ${
-                activePolicyCount > 0 ? 'bg-rose-500' : 'bg-slate-400'
+              className={`num-tabular rounded px-1.5 text-[10px] ${
+                activeTab === 'policies'
+                  ? 'bg-zinc-700 text-zinc-100'
+                  : 'bg-zinc-100 text-zinc-600'
               }`}
             >
               {activePolicyCount}
@@ -434,14 +441,14 @@ export function SettingsAndExtensionsModal({
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === 'ai'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-zinc-950 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
             }`}
           >
             <Cpu className="h-3.5 w-3.5" />
-            {locale === 'zh' ? '可选 BYOK / Ollama 扫描件提取' : 'Optional Ollama / BYOK Extractor'}
+            {locale === 'zh' ? '可选 Ollama / BYOK 扫描件识别' : 'Optional Ollama / BYOK Extractor'}
           </button>
         </div>
 
@@ -493,25 +500,26 @@ export function SettingsAndExtensionsModal({
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {RULE_PACK_META.map((meta) => {
                   const isCustom = Boolean(customOverrides[meta.kind])
+                  const packVersion = activeRulesPack[meta.kind].version
                   return (
                     <div
                       key={meta.kind}
-                      className={`flex flex-col justify-between rounded-xl border p-4 ${
+                      className={`flex flex-col justify-between rounded-lg border p-4 ${
                         isCustom
-                          ? 'border-teal-300 bg-teal-50/40'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-zinc-900 bg-zinc-50/70'
+                          : 'border-zinc-200 bg-white'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-bold text-slate-500">
-                            {meta.filename}
+                          <span className="font-mono text-[11px] font-medium text-zinc-500">
+                            {meta.filename} · v{packVersion}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                               isCustom
-                                ? 'bg-teal-600 text-white'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'bg-zinc-950 text-white'
+                                : 'border border-zinc-200 bg-zinc-50 text-zinc-600'
                             }`}
                           >
                             {isCustom
@@ -521,21 +529,21 @@ export function SettingsAndExtensionsModal({
                               : getPackCountLabel(meta.kind)}
                           </span>
                         </div>
-                        <h3 className="mt-1.5 text-sm font-bold text-slate-900">
+                        <h3 className="mt-1.5 text-xs font-semibold text-zinc-950">
                           {locale === 'zh' ? meta.titleZh : meta.titleEn}
                         </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                        <p className="mt-1 text-xs leading-relaxed text-zinc-500">
                           {locale === 'zh' ? meta.descZh : meta.descEn}
                         </p>
                       </div>
 
-                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                      <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3">
                         <button
                           type="button"
                           onClick={() => handleExportRulePack(meta.kind, meta.filename)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                         >
-                          <Download className="h-3.5 w-3.5 text-slate-500" />
+                          <Download className="h-3.5 w-3.5 text-zinc-400" />
                           {locale === 'zh' ? '导出 JSON' : 'Export JSON'}
                         </button>
                         <button
@@ -544,16 +552,16 @@ export function SettingsAndExtensionsModal({
                             setUploadKind(meta.kind)
                             ruleFileRef.current?.click()
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100"
                         >
-                          <Upload className="h-3.5 w-3.5" />
+                          <Upload className="h-3.5 w-3.5 text-zinc-500" />
                           {locale === 'zh' ? '校验并热加载' : 'Validate & Load'}
                         </button>
                         {isCustom && (
                           <button
                             type="button"
                             onClick={() => onResetRuleOverride(meta.kind)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                           >
                             <RotateCcw className="h-3 w-3" />
                             {locale === 'zh' ? '还原默认' : 'Reset'}
@@ -579,7 +587,7 @@ export function SettingsAndExtensionsModal({
                             : 'All rule packs restored to official defaults.',
                       })
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     {locale === 'zh' ? '全部还原官方默认' : 'Reset All to Defaults'}
@@ -588,21 +596,21 @@ export function SettingsAndExtensionsModal({
               )}
 
               {/* Zero-Server Team Rule Share & Full Local Workspace Backup */}
-              <div className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-4 md:grid-cols-2">
                 {/* Team Share via URL #Hash */}
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
-                      <Link2 className="h-4 w-4 text-indigo-600" />
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+                      <Link2 className="h-4 w-4 text-zinc-500" />
                       {locale === 'zh' ? '零服务器团队规则分享链接' : 'Zero-Server Team Share Link'}
                     </h3>
-                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                    <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
                       URL #Hash · Gzip
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
                     {locale === 'zh'
-                      ? '将公司协议价/港口基准压缩编码进 URL #Hash（永不经服务器上传），微信/飞书发给财务或采购，对方点开校验后即可同步。'
+                      ? '将公司协议价/港口基准压缩编码进 URL #Hash（不经服务器上传），发送给财务或采购同事后点击即可校验导入。'
                       : 'Gzip-encodes your team rule pack into a local URL #hash (never sent to any server). Teammates validate & import in 1 click.'}
                   </p>
 
@@ -616,18 +624,18 @@ export function SettingsAndExtensionsModal({
                           ? '可选备注（如：2026 美西美森合约价与华东港口基准）'
                           : 'Optional note (e.g. 2026 APAC Port Benchmarks)'
                       }
-                      className="w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                      className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-zinc-900"
                     />
 
                     {overrideCount === 0 && (
-                      <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                      <div className="flex items-center gap-2 text-[11px] text-zinc-600">
                         <span className="shrink-0">
                           {locale === 'zh' ? '选择分享规则包：' : 'Pack to share:'}
                         </span>
                         <select
                           value={shareFallbackKind}
                           onChange={(e) => setShareFallbackKind(e.target.value as RulePackKind)}
-                          className="flex-1 rounded-md border border-indigo-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                          className="flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-800"
                         >
                           {RULE_PACK_META.map((m) => (
                             <option key={m.kind} value={m.kind}>
@@ -641,17 +649,17 @@ export function SettingsAndExtensionsModal({
                     <button
                       type="button"
                       onClick={() => void handleGenerateShareLink()}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
                     >
                       {shareCopied ? (
-                        <Check className="h-3.5 w-3.5" />
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
                       ) : (
                         <Link2 className="h-3.5 w-3.5" />
                       )}
                       {shareCopied
                         ? locale === 'zh'
-                          ? '已生成并复制分享链接！'
-                          : 'Share Link Copied!'
+                          ? '已生成并复制分享链接'
+                          : 'Share Link Copied'
                         : overrideCount > 0
                           ? locale === 'zh'
                             ? `生成当前 ${overrideCount} 项自定义规则分享链接`
@@ -668,9 +676,9 @@ export function SettingsAndExtensionsModal({
                           readOnly
                           value={generatedShareUrl}
                           onFocus={(e) => e.target.select()}
-                          className="w-full rounded border border-indigo-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-600"
+                          className="w-full rounded border border-zinc-200 bg-white px-2 py-1 font-mono text-[10px] text-zinc-600"
                         />
-                        <p className="text-[10px] text-indigo-700">
+                        <p className="text-[10px] text-zinc-500">
                           {locale === 'zh'
                             ? `链接体积约 ${(generatedShareUrl.length / 1024).toFixed(1)} KB · 仅存浏览器地址栏 Hash，零服务器经手。`
                             : `Link size ~${(generatedShareUrl.length / 1024).toFixed(1)} KB · Fragment-only (never sent to HTTP servers).`}
@@ -681,21 +689,21 @@ export function SettingsAndExtensionsModal({
                 </div>
 
                 {/* Full Local Workspace Snapshot Backup & Restore */}
-                <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="flex flex-col justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 p-4">
                   <div>
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                      <HardDriveDownload className="h-4 w-4 text-teal-600" />
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+                      <HardDriveDownload className="h-4 w-4 text-zinc-500" />
                       {locale === 'zh'
                         ? '本地全量工作区备份 / 换机迁移'
                         : 'Full Local Workspace Backup / Migration'}
                     </h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
                       {locale === 'zh'
-                        ? '一键打包导出所有 IndexedDB 历史审计台账、货代列映射模板与自定义规则包为单个 JSON 快照，换电脑或清缓存时可无损还原。'
+                        ? '将 IndexedDB 历史审计台账、货代列映射模板、协议价目表、企业红线与自定义规则打包为单个 JSON 快照，换机时无损还原。'
                         : 'Export all IndexedDB audit ledger records, saved column mapping presets, and custom rule overrides into one portable JSON file.'}
                     </p>
                     {backupStatus && (
-                      <p className="mt-2 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-medium text-teal-900">
+                      <p className="mt-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-800">
                         {backupStatus}
                       </p>
                     )}
@@ -716,15 +724,15 @@ export function SettingsAndExtensionsModal({
                     <button
                       type="button"
                       onClick={() => void handleExportFullBackup()}
-                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
                     >
-                      <Download className="h-3.5 w-3.5 text-teal-600" />
+                      <Download className="h-3.5 w-3.5 text-zinc-500" />
                       {locale === 'zh' ? '导出全量备份' : 'Export Full Backup'}
                     </button>
                     <button
                       type="button"
                       onClick={() => backupFileRef.current?.click()}
-                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       {locale === 'zh' ? '从备份恢复' : 'Restore Backup'}
@@ -760,10 +768,10 @@ export function SettingsAndExtensionsModal({
 
           {activeTab === 'ai' && (
             <div className="space-y-4">
-              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex items-start gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-700">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
                 <div>
-                  <span className="font-bold">
+                  <span className="font-semibold text-zinc-950">
                     {locale === 'zh' ? '纯可选插件 · 零中转服务器：' : '100% Optional · Direct-to-Endpoint:'}
                   </span>{' '}
                   {locale === 'zh'
@@ -880,7 +888,7 @@ export function SettingsAndExtensionsModal({
                   <button
                     type="button"
                     onClick={() => imgInputRef.current?.click()}
-                    className="flex h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-xs text-slate-600 hover:border-teal-400 hover:bg-teal-50/40"
+                    className="flex h-28 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-zinc-300 bg-zinc-50 text-xs text-zinc-600 hover:border-zinc-500 hover:bg-zinc-100/70"
                   >
                     <ImagePlus className="h-6 w-6 text-slate-400" />
                     <span className="mt-1.5 font-semibold">
@@ -916,9 +924,9 @@ export function SettingsAndExtensionsModal({
                   type="button"
                   disabled={extracting || (!messyText.trim() && !imageDataUrl)}
                   onClick={() => void handleRunAiExtract()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-teal-400" />
+                  <Cpu className="h-3.5 w-3.5 text-zinc-300" />
                   {extracting
                     ? locale === 'zh'
                       ? '正在直连模型提取...'
@@ -937,8 +945,8 @@ export function SettingsAndExtensionsModal({
               )}
 
               {aiDrafts.length > 0 && (
-                <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-teal-900">
+                <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-zinc-900">
                     <span>
                       {locale === 'zh'
                         ? `提取完成（${aiDrafts.length} 条费用，请复核后导入确定性审计引擎）：`
@@ -948,14 +956,14 @@ export function SettingsAndExtensionsModal({
                       <button
                         type="button"
                         onClick={() => onApplyAiDrafts(aiDrafts, 'append')}
-                        className="cursor-pointer rounded-md border border-teal-600 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50"
+                        className="cursor-pointer rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
                       >
                         {locale === 'zh' ? '追加到账单' : 'Append'}
                       </button>
                       <button
                         type="button"
                         onClick={() => onApplyAiDrafts(aiDrafts, 'replace')}
-                        className="cursor-pointer rounded-md bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+                        className="cursor-pointer rounded-md bg-zinc-950 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800"
                       >
                         {locale === 'zh' ? '替换当前账单' : 'Replace Bill'}
                       </button>

@@ -13,7 +13,7 @@ import {
   type QuoteBaselineItem,
   type ShipmentContext,
 } from '@/domain/audit/auditPipeline'
-import { applyQuickFix } from '@/domain/audit/quickFix'
+import { applyAllQuickFixes, applyQuickFix } from '@/domain/audit/quickFix'
 import type { BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { getDefaultDDInput } from '@/domain/dd/ddTemplates'
@@ -22,6 +22,7 @@ import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
 import { QUOTE_COMPARE_DEMO } from '@/demos/quoteCompareDemo'
 import type { ForwarderQuoteOffer } from '@/domain/quote/quoteComparator'
 import { draftsToBillItems, draftsToQuoteItems, type ParsedChargeDraft } from '@/importers/textParser'
+import type { ExtractedDebitNoteMetadata } from '@/importers/debitNoteMetadata'
 import {
   clearLedgerRecords,
   createLedgerRecord,
@@ -74,6 +75,11 @@ const DisputeExportModal = lazy(() =>
 const SettingsAndExtensionsModal = lazy(() =>
   import('./ui/components/SettingsAndExtensionsModal').then((m) => ({
     default: m.SettingsAndExtensionsModal,
+  })),
+)
+const AuditReferenceModal = lazy(() =>
+  import('./ui/components/AuditReferenceModal').then((m) => ({
+    default: m.AuditReferenceModal,
   })),
 )
 const DDWorkbench = lazy(() =>
@@ -142,11 +148,23 @@ export function App() {
   const [quickFixUndoBillItems, setQuickFixUndoBillItems] = useState<BillLineItem[] | null>(null)
   const [pasteTarget, setPasteTarget] = useState<'bill' | 'quote' | null>(null)
   const [fileImportTarget, setFileImportTarget] = useState<'bill' | 'quote' | 'soa' | null>(null)
+  const [droppedImportFile, setDroppedImportFile] = useState<File | null>(null)
+  const [globalFileDragging, setGlobalFileDragging] = useState(false)
   const [exportModalOpen, setExportModalOpen] = useState(false)
   const [extensionsModalOpen, setExtensionsModalOpen] = useState(false)
+  const [referenceModalOpen, setReferenceModalOpen] = useState(false)
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<
     'rules' | 'contracts' | 'policies' | 'ai'
   >('rules')
+  const [bypassSingleBillR8, setBypassSingleBillR8] = useState(true)
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg)
+    window.setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev))
+    }, 2600)
+  }
 
   const [ledgerRecords, setLedgerRecords] = useState<LedgerRecord[]>([])
   const [activeLedgerRecordId, setActiveLedgerRecordId] = useState<string | null>(null)
@@ -173,15 +191,26 @@ export function App() {
     return () => window.removeEventListener('hashchange', inspectHash)
   }, [])
 
-  // Power-user keyboard shortcuts (Alt+1..5 switch workspace tabs, Esc closes open modals)
+  // Power-user keyboard shortcuts (Alt+1..5 switch workspace tabs, ? opens guide, Esc closes open modals)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (pasteTarget) setPasteTarget(null)
-        else if (fileImportTarget) setFileImportTarget(null)
-        else if (exportModalOpen) setExportModalOpen(false)
+        else if (fileImportTarget) {
+          setFileImportTarget(null)
+          setDroppedImportFile(null)
+        } else if (exportModalOpen) setExportModalOpen(false)
         else if (extensionsModalOpen) setExtensionsModalOpen(false)
+        else if (referenceModalOpen) setReferenceModalOpen(false)
         return
+      }
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase()
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+          e.preventDefault()
+          setReferenceModalOpen((v) => !v)
+          return
+        }
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const viewByDigit: Record<string, WorkspaceView> = {
@@ -200,7 +229,52 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pasteTarget, fileImportTarget, exportModalOpen, extensionsModalOpen])
+  }, [pasteTarget, fileImportTarget, exportModalOpen, extensionsModalOpen, referenceModalOpen])
+
+  // Global anywhere drag-and-drop for Excel / CSV / TSV / PDF Debit Notes
+  useEffect(() => {
+    let dragDepth = 0
+    const isFileDrag = (e: DragEvent) =>
+      Boolean(e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files'))
+
+    const onDragEnter = (e: DragEvent) => {
+      if (!isFileDrag(e) || fileImportTarget) return
+      e.preventDefault()
+      dragDepth += 1
+      setGlobalFileDragging(true)
+    }
+    const onDragOver = (e: DragEvent) => {
+      if (!isFileDrag(e) || fileImportTarget) return
+      e.preventDefault()
+    }
+    const onDragLeave = (e: DragEvent) => {
+      if (!isFileDrag(e) || fileImportTarget) return
+      dragDepth = Math.max(0, dragDepth - 1)
+      if (dragDepth === 0) setGlobalFileDragging(false)
+    }
+    const onDrop = (e: DragEvent) => {
+      if (!isFileDrag(e) || fileImportTarget) return
+      e.preventDefault()
+      dragDepth = 0
+      setGlobalFileDragging(false)
+      const file = e.dataTransfer?.files?.[0]
+      if (!file) return
+      if (!/\.(?:xlsx|csv|tsv|pdf)$/i.test(file.name)) return
+      setDroppedImportFile(file)
+      setFileImportTarget(activeView === 'soa' ? 'soa' : 'bill')
+    }
+
+    window.addEventListener('dragenter', onDragEnter)
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('dragleave', onDragLeave)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter)
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('dragleave', onDragLeave)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [activeView, fileImportTarget])
 
   const clearShareHash = () => {
     setPendingSharedRules(null)
@@ -315,6 +389,12 @@ export function App() {
     [priorLedgerRefs, activeLedgerRecordId],
   )
 
+  const r8HasHistoricalMatch = useMemo(() => {
+    const ref = (shipment.shipmentRef ?? '').trim().toLowerCase()
+    if (!ref) return false
+    return singleBillPriorRefs.some((r) => r.shipmentRef.trim().toLowerCase() === ref)
+  }, [shipment.shipmentRef, singleBillPriorRefs])
+
   const report = useMemo(
     () =>
       runFreightAudit(
@@ -322,12 +402,12 @@ export function App() {
           shipment,
           billItems,
           quoteItems,
-          priorLedgerRefs: singleBillPriorRefs,
+          priorLedgerRefs: bypassSingleBillR8 ? [] : singleBillPriorRefs,
           customPolicies,
         },
         { rulesPack: activeRulesPack },
       ),
-    [shipment, billItems, quoteItems, singleBillPriorRefs, customPolicies, activeRulesPack],
+    [shipment, billItems, quoteItems, bypassSingleBillR8, singleBillPriorRefs, customPolicies, activeRulesPack],
   )
 
   const ddResult = useMemo(() => {
@@ -362,6 +442,7 @@ export function App() {
   const handleSelectScenario = (scenario: DemoScenario) => {
     setActiveScenarioId(scenario.id)
     setActiveLedgerRecordId(null)
+    setBypassSingleBillR8(true)
     setShipment({ ...scenario.shipment, benchmarkFxRates: { ...scenario.shipment.benchmarkFxRates } })
     setBillItems(scenario.billItems.map((b) => ({ ...b })))
     setQuoteItems(scenario.quoteItems.map((q) => ({ ...q })))
@@ -386,6 +467,7 @@ export function App() {
   const handleResetBlank = () => {
     setActiveScenarioId(null)
     setActiveLedgerRecordId(null)
+    setBypassSingleBillR8(false)
     setShipment({
       ...BLANK_SHIPMENT_CONTEXT,
       benchmarkFxRates: { ...BLANK_SHIPMENT_CONTEXT.benchmarkFxRates },
@@ -401,12 +483,30 @@ export function App() {
   const handleApplyQuickFix = (finding: AuditFinding) => {
     setQuickFixUndoBillItems(billItems.map((b) => ({ ...b })))
     setBillItems((prev) => applyQuickFix(finding, shipment, prev))
+    showToast(
+      locale === 'zh'
+        ? '已应用试算修正（随时可点「撤回修正」还原）'
+        : 'Applied quick fix (click Undo Fix anytime to revert)',
+    )
+  }
+
+  const handleApplyAllQuickFixes = () => {
+    const res = applyAllQuickFixes(report.findings, shipment, billItems)
+    if (res.appliedCount === 0) return
+    setQuickFixUndoBillItems(billItems.map((b) => ({ ...b })))
+    setBillItems(res.items)
+    showToast(
+      locale === 'zh'
+        ? `已一键批量修正 ${res.appliedCount} 项确定性异常（可点「撤回修正」还原）`
+        : `Auto-fixed ${res.appliedCount} deterministic issue(s) (Undo anytime)`,
+    )
   }
 
   const handleUndoQuickFix = () => {
     if (!quickFixUndoBillItems) return
     setBillItems(quickFixUndoBillItems)
     setQuickFixUndoBillItems(null)
+    showToast(locale === 'zh' ? '已撤回上次试算修正' : 'Reverted last quick fix')
   }
 
   const handleQuickBlockLine = (item: BillLineItem, canonicalId: string | null) => {
@@ -434,6 +534,11 @@ export function App() {
             : 'Quick-blocked from invoice line into permanent company policy',
       })
     })
+    showToast(
+      locale === 'zh'
+        ? `已加入企业 R14 禁收红线：「${trimmedName}」`
+        : `Added R14 block policy for "${trimmedName}"`,
+    )
   }
 
   const handleApplyPaste = (drafts: ParsedChargeDraft[], mode: 'replace' | 'append') => {
@@ -459,19 +564,56 @@ export function App() {
     importedBills: BillLineItem[],
     importedQuotes: QuoteBaselineItem[],
     mode: 'replace' | 'append',
+    detectedMeta?: ExtractedDebitNoteMetadata,
   ) => {
     if (fileImportTarget === 'soa') {
       setSoaItems((prev) => (mode === 'replace' ? importedBills : [...prev, ...importedBills]))
       if (mode === 'replace') {
         setSoaOverrides({})
       }
-      setSoaForwarder(shipment.forwarderName || 'Imported Monthly SOA')
+      setSoaForwarder(
+        detectedMeta?.forwarderName || shipment.forwarderName || 'Imported Monthly SOA',
+      )
+      if (detectedMeta) {
+        setSoaDefaultShipment((prev) => ({
+          ...prev,
+          ...(detectedMeta.forwarderName ? { forwarderName: detectedMeta.forwarderName } : {}),
+          ...(detectedMeta.originPortCode ? { originPortCode: detectedMeta.originPortCode } : {}),
+          ...(detectedMeta.destinationRegion
+            ? { destinationRegion: detectedMeta.destinationRegion }
+            : {}),
+          ...(detectedMeta.incoterm ? { incoterm: detectedMeta.incoterm } : {}),
+        }))
+      }
     } else if (fileImportTarget === 'bill') {
       setBillItems((prev) => (mode === 'replace' ? importedBills : [...prev, ...importedBills]))
+      setQuickFixUndoBillItems(null)
+      setBypassSingleBillR8(false)
+      if (detectedMeta) {
+        setActiveScenarioId(null)
+        setShipment((prev) => ({
+          ...prev,
+          ...(detectedMeta.shipmentRef ? { shipmentRef: detectedMeta.shipmentRef } : {}),
+          ...(detectedMeta.forwarderName ? { forwarderName: detectedMeta.forwarderName } : {}),
+          ...(detectedMeta.incoterm ? { incoterm: detectedMeta.incoterm } : {}),
+          ...(detectedMeta.transportMode ? { transportMode: detectedMeta.transportMode } : {}),
+          ...(detectedMeta.containerSize ? { containerSize: detectedMeta.containerSize } : {}),
+          ...(detectedMeta.containerCount ? { containerCount: detectedMeta.containerCount } : {}),
+          ...(detectedMeta.originPortCode ? { originPortCode: detectedMeta.originPortCode } : {}),
+          ...(detectedMeta.destinationRegion
+            ? { destinationRegion: detectedMeta.destinationRegion }
+            : {}),
+          ...(detectedMeta.volumeCbm !== undefined ? { volumeCbm: detectedMeta.volumeCbm } : {}),
+          ...(detectedMeta.actualGrossWeightKg !== undefined
+            ? { actualGrossWeightKg: detectedMeta.actualGrossWeightKg }
+            : {}),
+        }))
+      }
     } else if (fileImportTarget === 'quote') {
       setQuoteItems((prev) => (mode === 'replace' ? importedQuotes : [...prev, ...importedQuotes]))
     }
     setFileImportTarget(null)
+    setDroppedImportFile(null)
   }
 
   const handleLoadSoaDemo = () => {
@@ -584,6 +726,11 @@ export function App() {
     setLedgerRecords(refreshed)
     setJustSaved(true)
     setTimeout(() => setJustSaved(false), 1800)
+    showToast(
+      locale === 'zh'
+        ? `已归档「${record.shipmentRef}」至本地台账`
+        : `Saved "${record.shipmentRef}" to local ledger`,
+    )
   }
 
   const handleReopenRecord = (record: LedgerRecord) => {
@@ -631,7 +778,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#f6f7f9] text-zinc-900">
       <TopBar
         locale={locale}
         activeView={activeView}
@@ -645,20 +792,21 @@ export function App() {
           setExtensionsInitialTab('rules')
           setExtensionsModalOpen(true)
         }}
+        onOpenReference={() => setReferenceModalOpen(true)}
         onToggleLocale={() => setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'))}
       />
 
-      <main className="no-print mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
+      <main className="no-print mx-auto max-w-[1440px] space-y-3.5 px-4 py-4 sm:px-6">
         {pendingSharedRules && (
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xs ${
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
               pendingSharedRules.valid
-                ? 'border-indigo-300 bg-indigo-50 text-indigo-950'
-                : 'border-rose-300 bg-rose-50 text-rose-900'
+                ? 'border-zinc-300 bg-white text-zinc-900'
+                : 'border-red-300 bg-red-50 text-red-900'
             }`}
           >
             <div>
-              <p className="font-bold">
+              <p className="font-semibold">
                 {pendingSharedRules.valid
                   ? locale === 'zh'
                     ? `收到零服务器团队分享配置（${[
@@ -680,7 +828,7 @@ export function App() {
                     : 'Shared rule link failed validation and was safely blocked'}
               </p>
               {pendingSharedRules.valid ? (
-                <p className="mt-0.5 text-indigo-800">
+                <p className="mt-0.5 text-zinc-600">
                   {pendingSharedRules.bundle?.teamNote
                     ? `${locale === 'zh' ? '团队备注' : 'Note'}：${pendingSharedRules.bundle.teamNote} · `
                     : ''}
@@ -696,7 +844,7 @@ export function App() {
                   {pendingSharedRules.bundle?.sharedAt ? ` (${pendingSharedRules.bundle.sharedAt})` : ''}
                 </p>
               ) : (
-                <p className="mt-0.5 text-rose-700">
+                <p className="mt-0.5 text-red-700">
                   {pendingSharedRules.issues[0]
                     ? locale === 'zh'
                       ? pendingSharedRules.issues[0].messageZh
@@ -710,7 +858,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleApplySharedRules}
-                  className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="cursor-pointer rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
                 >
                   {locale === 'zh' ? '应用到我的工作台' : 'Apply to Workspace'}
                 </button>
@@ -718,7 +866,7 @@ export function App() {
               <button
                 type="button"
                 onClick={clearShareHash}
-                className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="cursor-pointer rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
               >
                 {locale === 'zh' ? '忽略' : 'Dismiss'}
               </button>
@@ -784,8 +932,12 @@ export function App() {
                   selectedLineId={selectedLineId}
                   onLocateLine={handleLocateLine}
                   onApplyQuickFix={handleApplyQuickFix}
+                  onApplyAllQuickFixes={handleApplyAllQuickFixes}
                   canUndoFix={Boolean(quickFixUndoBillItems)}
                   onUndoFix={handleUndoQuickFix}
+                  r8Bypassed={bypassSingleBillR8}
+                  r8HasHistoricalMatch={r8HasHistoricalMatch}
+                  onToggleR8Bypass={() => setBypassSingleBillR8((v) => !v)}
                   ddSample={hasLinkedDD ? ddInput : undefined}
                   onOpenDDWorkbench={() => setActiveView('dd')}
                   activePolicyCount={activePolicyCount}
@@ -890,8 +1042,13 @@ export function App() {
             locale={locale}
             target={fileImportTarget}
             shipment={fileImportTarget === 'soa' ? soaDefaultShipment : shipment}
+            rulesPack={activeRulesPack}
+            initialFile={droppedImportFile}
             onApply={handleApplyFileImport}
-            onClose={() => setFileImportTarget(null)}
+            onClose={() => {
+              setFileImportTarget(null)
+              setDroppedImportFile(null)
+            }}
           />
         )}
 
@@ -931,7 +1088,40 @@ export function App() {
             onClose={() => setExtensionsModalOpen(false)}
           />
         )}
+
+        {referenceModalOpen && (
+          <AuditReferenceModal
+            locale={locale}
+            onClose={() => setReferenceModalOpen(false)}
+          />
+        )}
       </Suspense>
+
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-5 right-5 z-50 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+        >
+          {toastMsg}
+        </div>
+      )}
+      {globalFileDragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-6 backdrop-blur-xs">
+          <div className="max-w-md rounded-xl border border-dashed border-zinc-400 bg-white px-8 py-8 text-center shadow-2xl">
+            <p className="text-sm font-semibold text-zinc-950">
+              {locale === 'zh'
+                ? '松开鼠标，立即在本地解析对账单'
+                : 'Drop Debit Note to Parse Locally'}
+            </p>
+            <p className="mt-1.5 text-xs text-zinc-500">
+              {locale === 'zh'
+                ? '支持 .xlsx / .csv (UTF-8 & GBK) / 文字型 .pdf · 自动识别单头与合并提单号 · 数据不出本地'
+                : 'Supports .xlsx / .csv (UTF-8 & GBK) / digital .pdf · Auto header & merged B/L detection · Local only'}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

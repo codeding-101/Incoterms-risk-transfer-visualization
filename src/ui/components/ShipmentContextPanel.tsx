@@ -91,19 +91,31 @@ export function ShipmentContextPanel({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
+    <section className="rounded-lg border border-zinc-200 bg-white">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left"
+        className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left transition hover:bg-zinc-50/60"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SlidersHorizontal className="h-4 w-4 text-slate-500" />
-          <h2 className="text-sm font-semibold text-slate-900">{t.shipmentContextTitle}</h2>
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+        <div className="flex flex-wrap items-center gap-2">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+          <h2 className="text-[13px] font-semibold tracking-tight text-zinc-900">
+            {t.shipmentContextTitle}
+          </h2>
+          <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
             {shipment.incoterm} · {shipment.userRole === 'seller' ? t.seller : t.buyer}
           </span>
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+          {shipment.shipmentRef && (
+            <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-800">
+              {shipment.shipmentRef}
+            </span>
+          )}
+          {shipment.forwarderName && (
+            <span className="hidden text-[11px] text-zinc-500 md:inline">
+              {shipment.forwarderName}
+            </span>
+          )}
+          <span className="rounded border border-zinc-200/80 bg-zinc-50 px-1.5 py-0.5 text-[11px] text-zinc-600">
             {shipment.transportMode === 'LCL'
               ? `LCL ${shipment.volumeCbm ?? 1} CBM / ${shipment.blCount} B/L`
               : shipment.transportMode === 'AIR'
@@ -111,7 +123,7 @@ export function ShipmentContextPanel({
                 : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`}
           </span>
           {shipment.isNominatedForwarder && (
-            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+            <span className="rounded border border-amber-200 bg-amber-50/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
               {locale === 'zh' ? '指定货代加严模式' : 'Nominated Forwarder'}
             </span>
           )}
@@ -131,19 +143,19 @@ export function ShipmentContextPanel({
                 setShowPackingCalc((prev) => !prev)
               }
             }}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
               showPackingCalc
-                ? 'border-indigo-300 bg-indigo-600 text-white'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950'
             }`}
           >
             <Box className="h-3 w-3" />
-            {locale === 'zh' ? '装箱/计费重精算' : 'CBM & Wt Calc'}
+            {locale === 'zh' ? '装箱与计费重精算' : 'CBM & Wt Calc'}
           </span>
           {expanded ? (
-            <ChevronUp className="h-4 w-4 text-slate-400" />
+            <ChevronUp className="h-4 w-4 text-zinc-400" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-4 w-4 text-zinc-400" />
           )}
         </div>
       </button>
@@ -163,13 +175,43 @@ export function ShipmentContextPanel({
       )}
 
       {expanded && (
-        <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-4 py-3.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 border-t border-zinc-100 px-4 py-3 sm:grid-cols-3 lg:grid-cols-6">
+          <label className="col-span-1 flex flex-col gap-1 text-xs sm:col-span-2 lg:col-span-3">
+            <span className="text-[11px] font-medium text-zinc-500">
+              {locale === 'zh' ? '业务单号 / 提单号 (B/L · AWB)' : 'Shipment Ref / B/L / AWB No.'}
+            </span>
+            <input
+              type="text"
+              value={shipment.shipmentRef ?? ''}
+              placeholder={locale === 'zh' ? '如：COSU639100188 / NGB-20260509' : 'e.g. COSU639100188'}
+              onChange={(e) => update('shipmentRef', e.target.value)}
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+            />
+          </label>
+
+          <label className="col-span-1 flex flex-col gap-1 text-xs sm:col-span-1 lg:col-span-3">
+            <span className="text-[11px] font-medium text-zinc-500">
+              {locale === 'zh' ? '货代 / 船代对账方名称' : 'Forwarder / Carrier Name'}
+            </span>
+            <input
+              type="text"
+              value={shipment.forwarderName ?? ''}
+              placeholder={
+                locale === 'zh'
+                  ? '如：中外运 / Pacific Link Freight（用于台账评分与 R14 红线匹配）'
+                  : 'e.g. Pacific Link Freight (used in Scorecard & R14)'
+              }
+              onChange={(e) => update('forwarderName', e.target.value)}
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+            />
+          </label>
+
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.incoterm}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.incoterm}</span>
             <select
               value={shipment.incoterm}
               onChange={(e) => update('incoterm', e.target.value as IncotermCode)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               {INCOTERMS.map((code) => (
                 <option key={code} value={code}>
@@ -180,11 +222,11 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.role}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.role}</span>
             <select
               value={shipment.userRole}
               onChange={(e) => update('userRole', e.target.value as TradeParty)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               <option value="seller">{t.seller}</option>
               <option value="buyer">{t.buyer}</option>
@@ -192,7 +234,7 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.transportMode}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.transportMode}</span>
             <select
               value={shipment.transportMode}
               onChange={(e) => {
@@ -200,10 +242,15 @@ export function ShipmentContextPanel({
                 onChange({
                   ...shipment,
                   transportMode: mode,
-                  containerSize: mode === 'LCL' ? 'LCL' : shipment.containerSize === 'LCL' ? '40HQ' : shipment.containerSize,
+                  containerSize:
+                    mode === 'LCL'
+                      ? 'LCL'
+                      : shipment.containerSize === 'LCL'
+                        ? '40HQ'
+                        : shipment.containerSize,
                 })
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               <option value="FCL">{locale === 'zh' ? 'FCL (整柜)' : 'FCL (Full Container)'}</option>
               <option value="LCL">{locale === 'zh' ? 'LCL (拼箱)' : 'LCL (Consolidation)'}</option>
@@ -212,12 +259,12 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.containerSize}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.containerSize}</span>
             <select
               value={shipment.containerSize ?? '40HQ'}
               disabled={shipment.transportMode !== 'FCL'}
               onChange={(e) => update('containerSize', e.target.value as ContainerSizeMode)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 disabled:bg-slate-50 disabled:text-slate-400 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 disabled:bg-zinc-50 disabled:text-zinc-400 focus:border-zinc-900 focus:outline-none"
             >
               <option value="20GP">20GP</option>
               <option value="40HQ">40HQ / 40GP</option>
@@ -227,33 +274,37 @@ export function ShipmentContextPanel({
 
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium text-slate-500">{t.containerCount}</span>
+              <span className="text-[11px] font-medium text-zinc-500">{t.containerCount}</span>
               <input
                 type="number"
                 min={1}
                 value={shipment.containerCount}
-                onChange={(e) => update('containerCount', Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
-                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+                onChange={(e) =>
+                  update('containerCount', Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                }
+                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium text-slate-500">{t.blCount}</span>
+              <span className="text-[11px] font-medium text-zinc-500">{t.blCount}</span>
               <input
                 type="number"
                 min={1}
                 value={shipment.blCount}
-                onChange={(e) => update('blCount', Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
-                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+                onChange={(e) =>
+                  update('blCount', Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                }
+                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
               />
             </label>
           </div>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.originPort}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.originPort}</span>
             <select
               value={shipment.originPortCode ?? ''}
               onChange={(e) => update('originPortCode', e.target.value || undefined)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               <option value="">{t.noPort}</option>
               {ports.map(([code, entry]) => (
@@ -265,7 +316,7 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">
+            <span className="text-[11px] font-medium text-zinc-500">
               {locale === 'zh' ? '目的港航线 (R12)' : 'Dest Trade Lane (R12)'}
             </span>
             <select
@@ -276,7 +327,7 @@ export function ShipmentContextPanel({
                   (e.target.value || undefined) as DestinationRegion | undefined,
                 )
               }
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               <option value="">{locale === 'zh' ? '不限航线' : 'Any Lane'}</option>
               {DESTINATION_REGIONS.map((r) => (
@@ -288,11 +339,11 @@ export function ShipmentContextPanel({
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.settlementCurrency}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.settlementCurrency}</span>
             <select
               value={shipment.settlementCurrency}
               onChange={(e) => update('settlementCurrency', e.target.value as CurrencyCode)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               {CURRENCIES.map((c) => (
                 <option key={c} value={c}>
@@ -304,7 +355,7 @@ export function ShipmentContextPanel({
 
           <div className="grid grid-cols-2 gap-1.5">
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium text-slate-500">USD FX</span>
+              <span className="text-[11px] font-medium text-zinc-500">USD FX</span>
               <input
                 type="number"
                 step="0.01"
@@ -312,12 +363,12 @@ export function ShipmentContextPanel({
                 value={shipment.benchmarkFxRates.USD ?? ''}
                 placeholder="7.15"
                 onChange={(e) => updateFx('USD', e.target.value)}
-                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
               />
             </label>
 
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium text-slate-500">EUR FX</span>
+              <span className="text-[11px] font-medium text-zinc-500">EUR FX</span>
               <input
                 type="number"
                 step="0.01"
@@ -325,13 +376,13 @@ export function ShipmentContextPanel({
                 value={shipment.benchmarkFxRates.EUR ?? ''}
                 placeholder="7.75"
                 onChange={(e) => updateFx('EUR', e.target.value)}
-                className="num-tabular rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
               />
             </label>
           </div>
 
           <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-slate-500">{t.fxThreshold}</span>
+            <span className="text-[11px] font-medium text-zinc-500">{t.fxThreshold}</span>
             <input
               type="number"
               step="0.1"
@@ -339,19 +390,22 @@ export function ShipmentContextPanel({
               value={((shipment.fxMarkupThresholdBps ?? 150) / 100).toFixed(1)}
               onChange={(e) => {
                 const pct = Number(e.target.value)
-                update('fxMarkupThresholdBps', Number.isFinite(pct) && pct >= 0 ? Math.round(pct * 100) : 150)
+                update(
+                  'fxMarkupThresholdBps',
+                  Number.isFinite(pct) && pct >= 0 ? Math.round(pct * 100) : 150,
+                )
               }}
-              className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="num-tabular rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             />
           </label>
 
           <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 self-end">
-            <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+            <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100/80">
               <input
                 type="checkbox"
                 checked={Boolean(shipment.isNominatedForwarder)}
                 onChange={(e) => update('isNominatedForwarder', e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900"
               />
               <span>{t.nominatedForwarder}</span>
             </label>
@@ -365,14 +419,14 @@ export function ShipmentContextPanel({
                   ? '可选：从免 Key 公开接口 api.frankfurter.dev 拉取 ECB 参考汇率（不上传任何业务数据）'
                   : 'Optional: fetch free ECB reference FX rates from api.frankfurter.dev (zero data uploaded)'
               }
-              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${fxLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-zinc-400 ${fxLoading ? 'animate-spin' : ''}`} />
               {locale === 'zh' ? '拉取 ECB 汇率' : 'Fetch ECB FX'}
             </button>
           </div>
           {fxNote && (
-            <p className="col-span-2 text-[11px] text-teal-700 sm:col-span-3 lg:col-span-6">
+            <p className="col-span-2 text-[11px] text-zinc-500 sm:col-span-3 lg:col-span-6">
               {locale === 'zh' ? '参考汇率状态：' : 'FX status: '}
               {fxNote}
             </p>
@@ -380,9 +434,9 @@ export function ShipmentContextPanel({
 
           {/* R7 LCL/AIR Actual Volume & Gross Weight Verification Strip */}
           {(shipment.transportMode === 'LCL' || shipment.transportMode === 'AIR') && (
-            <div className="col-span-2 grid grid-cols-1 gap-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 sm:col-span-3 sm:grid-cols-4 lg:col-span-6">
+            <div className="col-span-2 grid grid-cols-1 gap-3 rounded-md border border-zinc-200 bg-zinc-50/80 p-3 sm:col-span-3 sm:grid-cols-4 lg:col-span-6">
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-semibold text-indigo-900">
+                <span className="text-[11px] font-medium text-zinc-700">
                   {locale === 'zh' ? '实际体积 (CBM · R7 核查)' : 'Actual Volume (CBM)'}
                 </span>
                 <input
@@ -393,14 +447,17 @@ export function ShipmentContextPanel({
                   placeholder="4.20"
                   onChange={(e) => {
                     const v = Number(e.target.value)
-                    update('volumeCbm', e.target.value === '' || !Number.isFinite(v) ? undefined : Math.max(0, v))
+                    update(
+                      'volumeCbm',
+                      e.target.value === '' || !Number.isFinite(v) ? undefined : Math.max(0, v),
+                    )
                   }}
-                  className="num-tabular rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900"
+                  className="num-tabular rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
                 />
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-semibold text-indigo-900">
+                <span className="text-[11px] font-medium text-zinc-700">
                   {locale === 'zh' ? '实际毛重 (KG)' : 'Actual Gross Wt (KG)'}
                 </span>
                 <input
@@ -416,18 +473,21 @@ export function ShipmentContextPanel({
                       e.target.value === '' || !Number.isFinite(v) ? undefined : Math.max(0, v),
                     )
                   }}
-                  className="num-tabular rounded-md border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900"
+                  className="num-tabular rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
                 />
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-semibold text-indigo-900">
+                <span className="text-[11px] font-medium text-zinc-700">
                   {locale === 'zh' ? '计泡比 (KG / CBM)' : 'Vol. Ratio (KG/CBM)'}
                 </span>
                 <select
-                  value={shipment.volumetricRatioKgPerCbm ?? (shipment.transportMode === 'AIR' ? 167 : 1000)}
+                  value={
+                    shipment.volumetricRatioKgPerCbm ??
+                    (shipment.transportMode === 'AIR' ? 167 : 1000)
+                  }
                   onChange={(e) => update('volumetricRatioKgPerCbm', Number(e.target.value))}
-                  className="rounded-md border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-slate-900"
+                  className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
                 >
                   <option value={1000}>1:1000 ({locale === 'zh' ? '海运拼箱标准' : 'LCL Standard'})</option>
                   <option value={500}>1:500 ({locale === 'zh' ? '快船/欧美专线' : 'Fast-Boat'})</option>
@@ -437,11 +497,11 @@ export function ShipmentContextPanel({
                 </select>
               </label>
 
-              <div className="flex flex-col justify-center rounded-md bg-white/80 px-3 py-1.5 text-xs">
-                <span className="text-[11px] text-slate-500">
+              <div className="flex flex-col justify-center rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs">
+                <span className="text-[11px] text-zinc-500">
                   {locale === 'zh' ? 'R7 核算标准计费量' : 'R7 Expected Chargeable'}
                 </span>
-                <span className="num-tabular mt-0.5 text-sm font-bold text-indigo-900">
+                <span className="num-tabular mt-0.5 text-sm font-semibold text-zinc-950">
                   {cwMetrics
                     ? `${cwMetrics.expectedChargeableQty} ${cwMetrics.unitLabel}`
                     : locale === 'zh'
