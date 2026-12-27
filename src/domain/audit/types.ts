@@ -28,6 +28,9 @@ export type AuditCategory =
   | 'tax_vat'
   | 'custom_policy'
   | 'equipment'
+  | 'historical_drift'
+  | 'express_rail'
+  | 'billing_compliance'
 
 export type CustomPolicyAction =
   | 'BLOCK_CHARGE'
@@ -127,10 +130,20 @@ export interface PriorLedgerReference {
   savedAt: string
   shipmentRef: string
   forwarderName: string
+  originPortCode?: string
+  destinationRegion?: DestinationRegion
+  transportMode?: TransportMode
+  containerSize?: ContainerSizeMode
+  settlementCurrency?: CurrencyCode
   billedLineKeys: Array<{
     rawName: string
     canonicalId: string | null
     billedSettlementMinor: number
+    /** Optional unit price in original currency minor units for R16 historical rate-creep detection. */
+    unitPriceMinor?: number
+    currency?: CurrencyCode
+    unit?: BillingUnit
+    quantity?: number
   }>
 }
 

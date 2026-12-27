@@ -49,7 +49,11 @@ export function buildDisputeText(input: DisputeSheetInput): string {
           ? `LCL ${shipment.volumeCbm ?? 1} CBM`
           : shipment.transportMode === 'AIR'
             ? `AIR ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} 票空运单`
-            : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} 票提单`
+            : shipment.transportMode === 'EXPRESS'
+              ? `EXPRESS 国际快递 ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} 票运单`
+              : shipment.transportMode === 'RAIL'
+                ? `RAIL 中欧班列 ${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} 票 SMGS`
+                : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} 票提单`
       }`,
     )
     lines.push('')
@@ -131,7 +135,11 @@ export function buildDisputeText(input: DisputeSheetInput): string {
           ? `LCL ${shipment.volumeCbm ?? 1} CBM`
           : shipment.transportMode === 'AIR'
             ? `AIR ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} AWB`
-            : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
+            : shipment.transportMode === 'EXPRESS'
+              ? `EXPRESS ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} AWB`
+              : shipment.transportMode === 'RAIL'
+                ? `RAIL ${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} SMGS`
+                : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
       }`,
     )
     lines.push('')

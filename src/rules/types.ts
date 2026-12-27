@@ -40,7 +40,7 @@ export type IncotermCode =
 export type TradeParty = 'seller' | 'buyer'
 export type StageResponsibility = TradeParty | 'negotiable'
 export type ContainerSizeMode = '20GP' | '40GP' | '40HQ' | '40RF' | 'LCL'
-export type TransportMode = 'FCL' | 'LCL' | 'AIR'
+export type TransportMode = 'FCL' | 'LCL' | 'AIR' | 'EXPRESS' | 'RAIL'
 
 export interface ChargeTaxonomyEntry {
   id: string

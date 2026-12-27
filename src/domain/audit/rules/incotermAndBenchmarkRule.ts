@@ -104,7 +104,8 @@ export const incotermAndBenchmarkRule: AuditRule = {
         })
       }
 
-      // 6c. Origin or destination port market benchmark detector
+      // 6c. Origin or destination port market benchmark detector (maritime FCL / LCL only)
+      if (transportMode === 'EXPRESS' || transportMode === 'RAIL') continue
       const isDestCharge =
         entry.stage === 'destination_local' ||
         entry.stage === 'import_customs' ||

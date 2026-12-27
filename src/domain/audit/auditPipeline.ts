@@ -20,6 +20,9 @@ import { tradeLaneRule } from './rules/tradeLaneRule'
 import { freightVatTaxRule } from './rules/freightVatTaxRule'
 import { customPolicyRule } from './rules/customPolicyRule'
 import { equipmentCoherenceRule } from './rules/equipmentCoherenceRule'
+import { historicalPriceDriftRule } from './rules/historicalPriceDriftRule'
+import { expressAndRailRule } from './rules/expressAndRailRule'
+import { billingComplianceRule } from './rules/billingComplianceRule'
 import type {
   AuditContext,
   AuditFinding,
@@ -47,6 +50,9 @@ export const DEFAULT_AUDIT_RULES: readonly AuditRule[] = [
   freightVatTaxRule,
   customPolicyRule,
   equipmentCoherenceRule,
+  historicalPriceDriftRule,
+  expressAndRailRule,
+  billingComplianceRule,
 ]
 
 function resolveEffectiveFxRate(

@@ -16,7 +16,7 @@ export const unitMismatchRule: AuditRule = {
     const findings: AuditFinding[] = []
     const { transportMode, containerCount, blCount, settlementCurrency } = ctx.shipment
 
-    if (transportMode !== 'FCL' || containerCount <= blCount) {
+    if ((transportMode !== 'FCL' && transportMode !== 'RAIL') || containerCount <= blCount) {
       return findings
     }
 

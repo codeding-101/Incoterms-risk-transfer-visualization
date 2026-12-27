@@ -577,7 +577,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
 
 /**
  * Converts persisted IndexedDB LedgerRecords into lightweight PriorLedgerReference[]
- * consumed by R8 (Cross-Month Duplicate Billing Detector).
+ * consumed by R8 (Cross-Month Duplicate Billing) and R16 (Historical Price-Creep Firewall).
  */
 export function ledgerRecordsToPriorRefs(
   records: LedgerRecord[],
@@ -589,6 +589,11 @@ export function ledgerRecordsToPriorRefs(
     savedAt: rec.savedAt,
     shipmentRef: rec.shipmentRef,
     forwarderName: rec.forwarderName,
+    originPortCode: rec.originPortCode ?? rec.shipment.originPortCode,
+    destinationRegion: rec.shipment.destinationRegion,
+    transportMode: rec.shipment.transportMode,
+    containerSize: rec.shipment.containerSize,
+    settlementCurrency: rec.settlementCurrency,
     billedLineKeys: rec.billItems.map((item) => ({
       rawName: item.rawName,
       canonicalId: normalizer.normalize(item.rawName).canonicalId,
@@ -596,6 +601,10 @@ export function ledgerRecordsToPriorRefs(
         item.billedSettlementAmount ?? item.billedAmount,
         rec.settlementCurrency,
       ),
+      unitPriceMinor: toMinor(item.unitPrice, item.currency),
+      currency: item.currency,
+      unit: item.unit,
+      quantity: item.quantity,
     })),
   }))
 }

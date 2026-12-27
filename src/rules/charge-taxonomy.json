@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "updatedAt": "2026-12-27",
   "sourceNote": "Community-maintained international freight charge taxonomy, unit conventions, and duplicate conflict groups.",
   "charges": [
@@ -459,7 +459,7 @@
       "nameEn": "Import Duties & Taxes (VAT/GST)",
       "expectedUnitFcl": "per_shipment",
       "expectedUnitLcl": "per_shipment",
-      "aliases": ["DUTY", "IMPORT DUTY", "TARIFF", "VAT", "GST", "TAX", "关税", "进口关税", "进口增值税", "税费"]
+      "aliases": ["IMPORT CUSTOMS DUTY", "CUSTOMS DUTY", "IMPORT DUTIES", "DUTIES AND TAXES", "DUTY", "IMPORT DUTY", "TARIFF", "VAT", "GST", "TAX", "关税", "进口关税", "进口增值税", "税费"]
     },
     {
       "id": "dest_delivery",
@@ -568,6 +568,79 @@
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_shipment",
       "aliases": ["CHASSIS", "CHASSIS FEE", "CHASSIS USAGE", "CHASSIS SPLIT", "车架费", "底盘车架费", "目的港车架费"]
+    },
+    {
+      "id": "express_freight",
+      "stage": "main_carriage",
+      "nameZh": "国际快递基础运费 (DHL/FedEx/UPS)",
+      "nameEn": "International Express Courier Freight",
+      "expectedUnitFcl": "per_kg",
+      "expectedUnitLcl": "per_kg",
+      "aliases": ["EXPRESS FREIGHT", "COURIER FREIGHT", "DHL FREIGHT", "FEDEX FREIGHT", "UPS FREIGHT", "EXPRESS SHIPPING", "快递运费", "国际快递费", "国际快递运费", "DHL运费", "FEDEX运费", "UPS运费"]
+    },
+    {
+      "id": "express_oversize_ahs",
+      "stage": "main_surcharge",
+      "nameZh": "快递超长/超重/异形件附加费 (AHS)",
+      "nameEn": "Express Additional Handling / Oversize Surcharge (AHS)",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["ADDITIONAL HANDLING", "AHS", "OVERSIZE PIECE", "OVERWEIGHT PIECE", "NON-STACKABLE", "LARGE PACKAGE", "超长超重费", "超尺寸附加费", "异形件附加费", "不可叠放费", "超重附加费"]
+    },
+    {
+      "id": "express_disbursement_fee",
+      "stage": "import_customs",
+      "nameZh": "快递关税垫付/代缴手续费 (Disbursement)",
+      "nameEn": "Express Duty/Tax Disbursement / Advancement Fee",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["DISBURSEMENT FEE", "ADVANCEMENT FEE", "DUTY TAX ADVANCEMENT", "ROD FEE", "DDP HANDLING FEE", "关税垫付费", "税金代垫费", "关税代缴手续费", "垫付手续费"]
+    },
+    {
+      "id": "express_address_correction",
+      "stage": "destination_delivery",
+      "nameZh": "快递地址更正/住宅派送附加费",
+      "nameEn": "Express Address Correction / Residential Delivery Surcharge",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["ADDRESS CORRECTION", "RESIDENTIAL DELIVERY", "RESIDENTIAL SURCHARGE", "地址更正费", "改派地址费", "私人地址派送费", "住宅派送费"]
+    },
+    {
+      "id": "rail_freight",
+      "stage": "main_carriage",
+      "nameZh": "中欧班列铁路主运费 (CR Express)",
+      "nameEn": "China-Europe Railway Express Freight (CR Express)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["RAIL FREIGHT", "RAILWAY FREIGHT", "CR EXPRESS", "CHINA EUROPE RAIL", "BLOCK TRAIN FREIGHT", "铁路运费", "班列运费", "中欧班列运费", "铁运主运费", "铁运运费"]
+    },
+    {
+      "id": "rail_smgs_waybill",
+      "stage": "origin_local",
+      "nameZh": "国际铁路联运单费 (SMGS / CIM)",
+      "nameEn": "Rail Consignment Note / Waybill Fee (SMGS / CIM)",
+      "expectedUnitFcl": "per_bl",
+      "expectedUnitLcl": "per_bl",
+      "conflictGroup": "bl_document_fee",
+      "aliases": ["SMGS", "SMGS FEE", "CIM/SMGS", "CIM SMGS", "RAIL WAYBILL", "RAILWAY BILL", "铁路运单费", "国际联运单费", "中欧班列运单费"]
+    },
+    {
+      "id": "rail_border_transshipment",
+      "stage": "main_surcharge",
+      "nameZh": "铁路口岸换装/宽准轨转运费",
+      "nameEn": "Rail Border Gauge-Change / Transshipment Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["BORDER TRANSSHIPMENT", "RAIL TRANSSHIPMENT", "GAUGE CHANGE", "TRANSSHIPMENT FEE", "口岸换装费", "铁路换装费", "宽准轨换装费", "边境换装费", "换装费"]
+    },
+    {
+      "id": "late_payment_interest",
+      "stage": "exception_dd",
+      "nameZh": "逾期付款利息 / 滞纳金 (Late Interest)",
+      "nameEn": "Late Payment Interest / Finance Penalty",
+      "expectedUnitFcl": "per_shipment",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["LATE PAYMENT INTEREST", "LATE PAYMENT FEE", "LATE FEE", "FINANCE CHARGE", "OVERDUE INTEREST", "INTEREST CHARGE", "滞纳金", "逾期利息", "延期付款利息", "资金占用费"]
     }
   ]
 }

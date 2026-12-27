@@ -480,6 +480,92 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
       },
     ],
   },
+  {
+    id: 'demo-rail-crexpress',
+    badgeZh: '中欧班列 RAIL',
+    badgeEn: 'CR Express Rail',
+    titleZh: '西安→杜伊斯堡中欧班列（2×40HQ）错套海运附加费与 SMGS 重复收费',
+    titleEn: 'Xi’an → Duisburg CR Express Rail (2×40HQ): Sea Surcharge Spillover & SMGS Dup',
+    summaryZh:
+      '涵盖：中欧班列账单被沿用海运模板误收 LSS 低硫燃油费与 EU ETS 海运碳税 (R17)、SMGS 联运单费按 2 柜乘倍收费 (R3) 且与 DOC 文件费重复计费 (R2)，以及偏高口岸换装费。',
+    summaryEn:
+      'Demonstrates R17 blocking maritime LSS & EU ETS carbon fees copied onto a Rail bill, R3 per-SMGS multiplied by 2 containers, R2 SMGS + DOC overlap, and elevated border transshipment fee.',
+    quoteItems: [],
+    shipment: {
+      shipmentRef: 'XIY-DUI-20260718',
+      forwarderName: 'SilkRoad Intermodal Logistics',
+      incoterm: 'CPT',
+      userRole: 'seller',
+      transportMode: 'RAIL',
+      containerSize: '40HQ',
+      containerCount: 2,
+      blCount: 1,
+      destinationRegion: 'EUROPE',
+      settlementCurrency: 'CNY',
+      benchmarkFxRates: { USD: 7.15, EUR: 7.75 },
+      fxMarkupThresholdBps: 150,
+    },
+    billItems: [
+      {
+        id: 'rail-1',
+        rawName: 'CR Express Rail Freight 中欧班列主运费',
+        currency: 'USD',
+        unitPrice: 5200,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 10400,
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'rail-2',
+        rawName: 'LSS 低硫燃油附加费',
+        currency: 'USD',
+        unitPrice: 120,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 240, // Maritime-only surcharge on Rail -> R17 hard error!
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'rail-3',
+        rawName: 'EU ETS 欧盟海运碳排放附加费',
+        currency: 'EUR',
+        unitPrice: 75,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 150, // Maritime-only EU ETS on Rail -> R17 hard error!
+        billedFxRate: 7.75,
+      },
+      {
+        id: 'rail-4',
+        rawName: 'SMGS 国际铁路联运单费',
+        currency: 'CNY',
+        unitPrice: 450,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 900, // Per-waybill billed per container -> R3!
+      },
+      {
+        id: 'rail-5',
+        rawName: 'DOC 文件费',
+        currency: 'CNY',
+        unitPrice: 450,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 450, // Conflicts with SMGS in bl_document_fee -> R2!
+      },
+      {
+        id: 'rail-6',
+        rawName: '口岸换装费 (Alashankou Border Transshipment)',
+        currency: 'USD',
+        unitPrice: 580,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 1160, // > $450/cntr ceiling -> R17 warning!
+        billedFxRate: 7.15,
+      },
+    ],
+  },
 ]
 
 export const BLANK_SHIPMENT_CONTEXT: ShipmentContext = {

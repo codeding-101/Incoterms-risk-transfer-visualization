@@ -6,22 +6,22 @@ import {
 import type { AuditContext, AuditFinding, AuditRule, ShipmentContext } from '../types'
 
 export interface ChargeableMetrics {
-  mode: 'LCL' | 'AIR'
+  mode: 'LCL' | 'AIR' | 'EXPRESS'
   actualVolumeCbm: number
   actualGrossWeightKg: number
   ratioKgPerCbm: number
-  /** Expected billable quantity (CBM/RT for LCL, KG for AIR). */
+  /** Expected billable quantity (CBM/RT for LCL, KG for AIR/EXPRESS). */
   expectedChargeableQty: number
   unitLabel: 'CBM/RT' | 'KG'
 }
 
 /**
- * Computes standard chargeable quantity for LCL (W/M revenue tons, min 1 CBM)
- * and AIR (IATA volumetric weight rounded up to 0.5 kg).
+ * Computes standard chargeable quantity for LCL (W/M revenue tons, min 1 CBM),
+ * AIR (IATA 1:167 / ÷6000 rounded up to 0.5 kg), and EXPRESS (courier 1:200 / ÷5000 rounded up to 0.5 kg).
  */
 export function computeChargeableMetrics(shipment: ShipmentContext): ChargeableMetrics | null {
   const mode = shipment.transportMode
-  if (mode !== 'LCL' && mode !== 'AIR') return null
+  if (mode !== 'LCL' && mode !== 'AIR' && mode !== 'EXPRESS') return null
 
   const cbm = shipment.volumeCbm ?? 0
   const kg = shipment.actualGrossWeightKg ?? 0
@@ -42,13 +42,14 @@ export function computeChargeableMetrics(shipment: ShipmentContext): ChargeableM
     }
   }
 
-  // AIR: IATA standard 1 CBM = 167 KG (equivalent to cm³ / 6000), rounded up to 0.5 kg
-  const ratio = shipment.volumetricRatioKgPerCbm ?? 167
+  // AIR: IATA standard 1 CBM = 167 KG (÷6000); EXPRESS: DHL/FedEx/UPS 1 CBM = 200 KG (÷5000)
+  const defaultRatio = mode === 'EXPRESS' ? 200 : 167
+  const ratio = shipment.volumetricRatioKgPerCbm ?? defaultRatio
   const volumetricKg = cbm * ratio
   const rawKg = Math.max(kg, volumetricKg)
   const expectedChargeableQty = Math.ceil(rawKg * 2) / 2
   return {
-    mode: 'AIR',
+    mode,
     actualVolumeCbm: cbm,
     actualGrossWeightKg: kg,
     ratioKgPerCbm: ratio,
@@ -99,11 +100,15 @@ export const chargeableWeightRule: AuditRule = {
         titleZh:
           metrics.mode === 'LCL'
             ? `拼箱计费方 (CBM/RT) 疑似虚报 (+${excessPct}%)`
-            : `空运计费重 (CW) 疑似虚报 (+${excessPct}%)`,
+            : metrics.mode === 'EXPRESS'
+              ? `国际快递计费重 (CW) 疑似虚报 (+${excessPct}%)`
+              : `空运计费重 (CW) 疑似虚报 (+${excessPct}%)`,
         titleEn:
           metrics.mode === 'LCL'
             ? `Inflated LCL Chargeable Volume (+${excessPct}%)`
-            : `Inflated Air Chargeable Weight (+${excessPct}%)`,
+            : metrics.mode === 'EXPRESS'
+              ? `Inflated Express Chargeable Weight (+${excessPct}%)`
+              : `Inflated Air Chargeable Weight (+${excessPct}%)`,
         detailZh: `按实测 ${metrics.actualVolumeCbm} CBM / ${metrics.actualGrossWeightKg} KG（计泡比 1:${metrics.ratioKgPerCbm}）核算，标准计费量应为 ${metrics.expectedChargeableQty} ${metrics.unitLabel}，但「${item.rawName}」按 ${item.quantity} ${metrics.unitLabel} 收费，多计 ${excessQty} ${metrics.unitLabel}（多收 ${formatMoney(overchargeSettlementMinor, settlementCurrency)}）。`,
         detailEn: `Based on ${metrics.actualVolumeCbm} CBM / ${metrics.actualGrossWeightKg} KG (ratio 1:${metrics.ratioKgPerCbm}), expected chargeable quantity is ${metrics.expectedChargeableQty} ${metrics.unitLabel}, but "${item.rawName}" bills ${item.quantity} ${metrics.unitLabel} (+${excessQty} ${metrics.unitLabel}, overcharging ${formatMoney(overchargeSettlementMinor, settlementCurrency)}).`,
         disputedAmountMinor: Math.max(0, overchargeSettlementMinor),
