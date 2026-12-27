@@ -150,6 +150,33 @@ const RULE_REFERENCE_ITEMS: Array<{
     catchesZh: '普通干箱误收冷柜插电/PTI/发电费、箱号校验位错误、混装超柜计费与月结跨提单重复计费同一箱号',
     catchesEn: 'Reefer-only fees on dry cargo, invalid ISO 6346 check digits, mixed-container over-count & SOA cross-B/L duplicate containers',
   },
+  {
+    code: 'R16',
+    nameZh: '历史同航线单价暗涨预警',
+    nameEn: 'Historical Ledger Price-Creep Firewall',
+    basisZh: '本机 IndexedDB 历史归档台账（同货代/同港口/同柜型单价中位数）',
+    basisEn: 'Local IndexedDB historical ledger median unit price on same port & equipment',
+    catchesZh: '无正式协议价时，自动对比历史已审单价抓出本地杂费 ≥15% 或主运价 ≥35% 的暗涨回潮',
+    catchesEn: 'Flags ≥15% local charge creep or ≥35% main freight spikes against your own prior archived bills',
+  },
+  {
+    code: 'R17',
+    nameZh: '国际快递与中欧班列专审',
+    nameEn: 'Cross-Border Express & CR Rail Auditor',
+    basisZh: 'DHL/FedEx/UPS 附加费规范 + 中欧班列 SMGS 联运计费惯例',
+    basisEn: 'DHL/FedEx/UPS surcharge rules & China-Europe Railway SMGS conventions',
+    catchesZh: '快递无税款代垫却收垫付费、燃油 >30%、偏远/AHS 举证核验；中欧班列错套海运模板收取 LSS/EU ETS/THC/VGM 与超标口岸换装费',
+    catchesEn: 'Express zero-duty disbursement fees, FSC >30%, RAS/AHS proofs; Rail bills wrongly charging sea LSS/EU ETS/THC/VGM or inflated gauge-change fees',
+  },
+  {
+    code: 'R18',
+    nameZh: '账期罚息与拆分行规避限额防线',
+    nameEn: 'Billing Compliance & Split-Line Evasion Firewall',
+    basisZh: '商业信用账期规范 + 企业反拆分（Anti-Smurfing）内控规则',
+    basisEn: 'Commercial credit-term compliance & anti-smurfing policy controls',
+    catchesZh: '账单异议期内未经授权加收逾期利息/滞纳金、将单笔费用拆分为多行规避 R14 单行封顶、以及 >14 天未核验按日计费项',
+    catchesEn: 'Unauthorized late-payment interest/penalties, multi-line split-billing evading R14 line caps, and unverified >14d per-day charges',
+  },
 ]
 
 export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProps) {
@@ -172,8 +199,8 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
             <div>
               <h2 id="audit-ref-title" className="text-sm font-semibold tracking-tight text-zinc-950">
                 {isZh
-                  ? 'FreightLint 审计规则标准手册（R1–R15 依据 · 工作流 · 快捷键）'
-                  : 'FreightLint Audit Reference Manual (R1–R15 Basis & Quick Guide)'}
+                  ? 'FreightLint 审计规则标准手册（R1–R18 依据 · 工作流 · 快捷键）'
+                  : 'FreightLint Audit Reference Manual (R1–R18 Basis & Quick Guide)'}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
                 {isZh
@@ -205,13 +232,13 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
                 ? [
                     ['1. 导入或拖拽', '把货代 Excel / CSV / 文字型 PDF 直接拖进浏览器任意位置，或粘贴报价文本；系统自动识别单头与合并提单号。'],
                     ['2. 核对条款参数', '确认 Incoterms 2020、起运港/目的航线与基准汇率（可拉取免 Key ECB 汇率或使用装箱精算器复核 CBM/泡重）。'],
-                    ['3. 审定分级告警', '在右侧 R1–R15 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
+                    ['3. 审定分级告警', '在右侧 R1–R18 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
                     ['4. 导出确认函与归档', '生成带公司抬头的正式 A4《Credit Note 核减确认函》或审定 Excel，并存入本地台账开启次月 R8 跨月防重。'],
                   ]
                 : [
                     ['1. Drop or Paste', 'Drag any .xlsx/.csv/.pdf Debit Note anywhere onto the window or paste raw WeChat/email lines; headers & merged B/Ls auto-extract.'],
                     ['2. Verify Context', 'Confirm Incoterms 2020, POL/POD/Lane, ETD, and benchmark FX (1-click ECB mid-rate or carton CBM/chargeable weight calculator).'],
-                    ['3. Inspect R1–R15', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
+                    ['3. Inspect R1–R18', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
                     ['4. Export & Archive', 'Print formal A4 Credit Note Claim Letters or styled .xlsx sheets, then archive into IndexedDB for R8 cross-month protection.'],
                   ]
               ).map(([title, desc]) => (

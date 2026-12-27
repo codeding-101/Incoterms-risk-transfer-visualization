@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, ChevronDown, ChevronUp, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { Box, ChevronDown, ChevronUp, FileCheck2, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import {
   DEFAULT_RULES_PACK,
   type ContainerSizeMode,
@@ -9,10 +9,11 @@ import {
   type TradeParty,
   type TransportMode,
 } from '@/rules'
-import type { DestinationRegion, ShipmentContext } from '@/domain/audit/types'
+import type { BillLineItem, DestinationRegion, ShipmentContext } from '@/domain/audit/types'
 import { computeChargeableMetrics } from '@/domain/audit/rules/chargeableWeightRule'
 import { fetchPublicBenchmarkFxRates } from '@/importers/fxFetcher'
 import { CargoPackingDrawer } from './CargoPackingDrawer'
+import { ThreeWayReconcileDrawer } from './ThreeWayReconcileDrawer'
 import { UI_TEXT, type Locale } from '../i18n'
 
 const DESTINATION_REGIONS: Array<{ id: DestinationRegion; zh: string; en: string }> = [
@@ -36,6 +37,7 @@ const CURRENCIES: CurrencyCode[] = ['CNY', 'USD', 'EUR', 'GBP', 'HKD', 'JPY']
 interface ShipmentContextPanelProps {
   locale: Locale
   shipment: ShipmentContext
+  billItems?: BillLineItem[]
   rulesPack?: RulesPack
   onChange: (next: ShipmentContext) => void
 }
@@ -43,11 +45,13 @@ interface ShipmentContextPanelProps {
 export function ShipmentContextPanel({
   locale,
   shipment,
+  billItems = [],
   rulesPack = DEFAULT_RULES_PACK,
   onChange,
 }: ShipmentContextPanelProps) {
   const [expanded, setExpanded] = useState(true)
   const [showPackingCalc, setShowPackingCalc] = useState(false)
+  const [showThreeWay, setShowThreeWay] = useState(false)
   const [fxLoading, setFxLoading] = useState(false)
   const [fxNote, setFxNote] = useState<string | null>(null)
   const t = UI_TEXT[locale]
@@ -122,7 +126,11 @@ export function ShipmentContextPanel({
               ? `LCL ${shipment.volumeCbm ?? 1} CBM / ${shipment.blCount} B/L`
               : shipment.transportMode === 'AIR'
                 ? `AIR ${shipment.actualGrossWeightKg ?? 0} KG / ${shipment.blCount} AWB`
-                : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`}
+                : shipment.transportMode === 'EXPRESS'
+                  ? `EXPRESS ${shipment.actualGrossWeightKg ?? 0} KG / ${shipment.blCount} AWB`
+                  : shipment.transportMode === 'RAIL'
+                    ? `RAIL ${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} SMGS`
+                    : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`}
           </span>
           {shipment.isNominatedForwarder && (
             <span className="rounded border border-amber-200 bg-amber-50/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
@@ -130,7 +138,30 @@ export function ShipmentContextPanel({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation()
+              setShowThreeWay((prev) => !prev)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                setShowThreeWay((prev) => !prev)
+              }
+            }}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+              showThreeWay
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950'
+            }`}
+          >
+            <FileCheck2 className="h-3 w-3" />
+            {locale === 'zh' ? '三单对碰 (装箱单)' : '3-Way Match'}
+          </span>
           <span
             role="button"
             tabIndex={0}
@@ -161,6 +192,20 @@ export function ShipmentContextPanel({
           )}
         </div>
       </button>
+
+      {showThreeWay && (
+        <ThreeWayReconcileDrawer
+          locale={locale}
+          shipment={shipment}
+          billItems={billItems}
+          onApplyShipmentPatch={(patch) =>
+            onChange({
+              ...shipment,
+              ...patch,
+            })
+          }
+        />
+      )}
 
       {showPackingCalc && (
         <CargoPackingDrawer
@@ -250,13 +295,23 @@ export function ShipmentContextPanel({
                       : shipment.containerSize === 'LCL'
                         ? '40HQ'
                         : shipment.containerSize,
+                  volumetricRatioKgPerCbm:
+                    mode === 'EXPRESS'
+                      ? 200
+                      : mode === 'AIR'
+                        ? 167
+                        : mode === 'LCL'
+                          ? 1000
+                          : shipment.volumetricRatioKgPerCbm,
                 })
               }}
               className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
-              <option value="FCL">{locale === 'zh' ? 'FCL (整柜)' : 'FCL (Full Container)'}</option>
-              <option value="LCL">{locale === 'zh' ? 'LCL (拼箱)' : 'LCL (Consolidation)'}</option>
-              <option value="AIR">{locale === 'zh' ? 'AIR (空运)' : 'AIR (Air Freight)'}</option>
+              <option value="FCL">{locale === 'zh' ? 'FCL (海运整柜)' : 'FCL (Full Container)'}</option>
+              <option value="LCL">{locale === 'zh' ? 'LCL (海运拼箱)' : 'LCL (Consolidation)'}</option>
+              <option value="AIR">{locale === 'zh' ? 'AIR (国际空运)' : 'AIR (Air Freight)'}</option>
+              <option value="EXPRESS">{locale === 'zh' ? 'EXPRESS (国际快递)' : 'EXPRESS (DHL/FedEx/UPS)'}</option>
+              <option value="RAIL">{locale === 'zh' ? 'RAIL (中欧班列)' : 'RAIL (CR Express)'}</option>
             </select>
           </label>
 
@@ -264,7 +319,7 @@ export function ShipmentContextPanel({
             <span className="text-[11px] font-medium text-zinc-500">{t.containerSize}</span>
             <select
               value={shipment.containerSize ?? '40HQ'}
-              disabled={shipment.transportMode !== 'FCL'}
+              disabled={shipment.transportMode !== 'FCL' && shipment.transportMode !== 'RAIL'}
               onChange={(e) => update('containerSize', e.target.value as ContainerSizeMode)}
               className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 disabled:bg-zinc-50 disabled:text-zinc-400 focus:border-zinc-900 focus:outline-none"
             >
@@ -471,8 +526,10 @@ export function ShipmentContextPanel({
             </p>
           )}
 
-          {/* R7 LCL/AIR Actual Volume & Gross Weight Verification Strip */}
-          {(shipment.transportMode === 'LCL' || shipment.transportMode === 'AIR') && (
+          {/* R7 LCL/AIR/EXPRESS Actual Volume & Gross Weight Verification Strip */}
+          {(shipment.transportMode === 'LCL' ||
+            shipment.transportMode === 'AIR' ||
+            shipment.transportMode === 'EXPRESS') && (
             <div className="col-span-2 grid grid-cols-1 gap-3 rounded-md border border-zinc-200 bg-zinc-50/80 p-3 sm:col-span-3 sm:grid-cols-4 lg:col-span-6">
               <label className="flex flex-col gap-1 text-xs">
                 <span className="text-[11px] font-medium text-zinc-700">
@@ -523,7 +580,11 @@ export function ShipmentContextPanel({
                 <select
                   value={
                     shipment.volumetricRatioKgPerCbm ??
-                    (shipment.transportMode === 'AIR' ? 167 : 1000)
+                    (shipment.transportMode === 'EXPRESS'
+                      ? 200
+                      : shipment.transportMode === 'AIR'
+                        ? 167
+                        : 1000)
                   }
                   onChange={(e) => update('volumetricRatioKgPerCbm', Number(e.target.value))}
                   className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"

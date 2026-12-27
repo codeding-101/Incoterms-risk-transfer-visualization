@@ -44,6 +44,9 @@ const RULE_MATRIX = [
   { code: 'R13', id: 'R13_FREIGHT_VAT_TAX_AUDIT', zh: '税点', en: 'VAT' },
   { code: 'R14', id: 'R14_CUSTOM_POLICY', zh: '红线', en: 'Policy' },
   { code: 'R15', id: 'R15_EQUIPMENT_AND_CONTAINER_AUDIT', zh: '设备', en: 'Equip' },
+  { code: 'R16', id: 'R16_HISTORICAL_PRICE_DRIFT', zh: '暗涨', en: 'Drift' },
+  { code: 'R17', id: 'R17_EXPRESS_AND_RAIL_AUDIT', zh: '快铁', en: 'Exp/Rail' },
+  { code: 'R18', id: 'R18_BILLING_COMPLIANCE_AUDIT', zh: '合规', en: 'Split' },
 ] as const
 
 interface FindingsInspectorProps {
@@ -160,8 +163,8 @@ export function FindingsInspector({
               >
                 <ShieldCheck className="h-3 w-3 text-zinc-500" />
                 {locale === 'zh'
-                  ? `R1–R15 (${ruleHitMap.size} 命中)`
-                  : `R1–R15 (${ruleHitMap.size} hit)`}
+                  ? `R1–R18 (${ruleHitMap.size} 命中)`
+                  : `R1–R18 (${ruleHitMap.size} hit)`}
               </button>
               {onOpenPolicies && (
                 <button
@@ -198,7 +201,7 @@ export function FindingsInspector({
             </div>
           </div>
 
-          {/* Deterministic Live R1-R15 Rule Coverage Matrix */}
+          {/* Deterministic Live R1-R18 Rule Coverage Matrix */}
           {showMatrix && (
             <div className="mt-2.5 flex flex-wrap gap-1">
               {RULE_MATRIX.map((r) => {

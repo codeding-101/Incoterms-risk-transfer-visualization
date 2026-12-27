@@ -6,6 +6,7 @@ import {
   Download,
   Layers,
   Printer,
+  Scale,
   Upload,
 } from 'lucide-react'
 import type { CurrencyCode, DDTariffTemplate, RulesPack } from '@/rules/types'
@@ -37,6 +38,7 @@ import { DDTimelineGrid } from './DDTimelineGrid'
 import { DDBatchPanel } from './DDBatchPanel'
 import { DDFmcCompliancePanel } from './DDFmcCompliancePanel'
 import { DDClaimPrintModal } from './DDClaimPrintModal'
+import { DDNegotiationSimulatorPanel } from './DDNegotiationSimulatorPanel'
 import type { Locale } from '../../i18n'
 
 export interface DDSingleBillSyncPayload {
@@ -68,7 +70,7 @@ export function DDWorkbench({
 }: DDWorkbenchProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null)
   const [importError, setImportError] = useState<string | null>(null)
-  const [workMode, setWorkMode] = useState<'single' | 'batch'>('single')
+  const [workMode, setWorkMode] = useState<'single' | 'batch' | 'negotiate'>('single')
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [fmcInput, setFmcInput] = useState<FmcComplianceInput>(() => buildDefaultFmcInput(input))
   const [batchRows, setBatchRows] = useState<DDContainerRowInput[]>(() =>
@@ -267,6 +269,18 @@ export function DDWorkbench({
                 {batchRows.length}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => setWorkMode('negotiate')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
+                workMode === 'negotiate'
+                  ? 'bg-white text-zinc-950 shadow-2xs'
+                  : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5 text-zinc-400" />
+              {locale === 'zh' ? '免箱期谈判 (RFP)' : 'RFP Simulator'}
+            </button>
           </div>
 
           <input
@@ -341,71 +355,82 @@ export function DDWorkbench({
         onChange={(next) => onChange(next, activeTemplateId)}
       />
 
-      <DDTierEditor
-        locale={locale}
-        mode={input.mode}
-        currency={input.currency}
-        combinedSchedule={safeCombined}
-        demurrageSchedule={safeDemurrage}
-        detentionSchedule={safeDetention}
-        onChangeCombined={(sched) => onChange({ ...input, combinedSchedule: sched }, null)}
-        onChangeDemurrage={(sched) => onChange({ ...input, demurrageSchedule: sched }, null)}
-        onChangeDetention={(sched) => onChange({ ...input, detentionSchedule: sched }, null)}
-      />
-
-      <DDFmcCompliancePanel
-        locale={locale}
-        currency={input.currency}
-        input={fmcInput}
-        report={fmcReport}
-        onChange={setFmcInput}
-        onLoadOverdueSample={() => setFmcInput(buildOverdueSampleFmcInput(input, calcOutcome.result))}
-      />
-
-      {workMode === 'batch' ? (
-        <DDBatchPanel
+      {workMode === 'negotiate' ? (
+        <DDNegotiationSimulatorPanel
           locale={locale}
           baseInput={input}
           activeTemplateName={activeTemplateName}
-          rows={batchRows}
-          selectedRowId={selectedBatchRowId}
-          onChangeRows={setBatchRows}
-          onSelectRow={setSelectedBatchRowId}
-          onLoadDemo={() => {
-            const fresh = DD_BATCH_DEMO_ROWS.map((r) => ({
-              ...r,
-              disputedDays: r.disputedDays ? [...r.disputedDays] : [],
-            }))
-            setBatchRows(fresh)
-            setSelectedBatchRowId(fresh[0]?.id ?? null)
-          }}
+          rulesPack={rulesPack}
         />
-      ) : calcOutcome.error ? (
-        <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-xs font-medium text-rose-800">
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
-          <span>
-            {locale === 'zh'
-              ? `日期参数存在倒挂或无效（需满足：卸船日 ≤ 提重柜日 ≤ 还空箱日）：${calcOutcome.error}`
-              : `Invalid date sequence (requires Discharge ≤ Gate-Out ≤ Empty Return): ${calcOutcome.error}`}
-          </span>
-        </div>
       ) : (
-        calcOutcome.result && (
-          <DDTimelineGrid
+        <>
+          <DDTierEditor
             locale={locale}
-            result={calcOutcome.result}
-            disputedDays={input.disputedDays ?? []}
-            onToggleDisputedDay={handleToggleDisputedDay}
-            onUpdateDisputedDay={handleUpdateDisputedDay}
-            onClearDisputes={() => onChange({ ...input, disputedDays: [] }, activeTemplateId)}
+            mode={input.mode}
+            currency={input.currency}
+            combinedSchedule={safeCombined}
+            demurrageSchedule={safeDemurrage}
+            detentionSchedule={safeDetention}
+            onChangeCombined={(sched) => onChange({ ...input, combinedSchedule: sched }, null)}
+            onChangeDemurrage={(sched) => onChange({ ...input, demurrageSchedule: sched }, null)}
+            onChangeDetention={(sched) => onChange({ ...input, detentionSchedule: sched }, null)}
           />
-        )
+
+          <DDFmcCompliancePanel
+            locale={locale}
+            currency={input.currency}
+            input={fmcInput}
+            report={fmcReport}
+            onChange={setFmcInput}
+            onLoadOverdueSample={() => setFmcInput(buildOverdueSampleFmcInput(input, calcOutcome.result))}
+          />
+
+          {workMode === 'batch' ? (
+            <DDBatchPanel
+              locale={locale}
+              baseInput={input}
+              activeTemplateName={activeTemplateName}
+              rows={batchRows}
+              selectedRowId={selectedBatchRowId}
+              onChangeRows={setBatchRows}
+              onSelectRow={setSelectedBatchRowId}
+              onLoadDemo={() => {
+                const fresh = DD_BATCH_DEMO_ROWS.map((r) => ({
+                  ...r,
+                  disputedDays: r.disputedDays ? [...r.disputedDays] : [],
+                }))
+                setBatchRows(fresh)
+                setSelectedBatchRowId(fresh[0]?.id ?? null)
+              }}
+            />
+          ) : calcOutcome.error ? (
+            <div className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-xs font-medium text-rose-800">
+              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+              <span>
+                {locale === 'zh'
+                  ? `日期参数存在倒挂或无效（需满足：卸船日 ≤ 提重柜日 ≤ 还空箱日）：${calcOutcome.error}`
+                  : `Invalid date sequence (requires Discharge ≤ Gate-Out ≤ Empty Return): ${calcOutcome.error}`}
+              </span>
+            </div>
+          ) : (
+            calcOutcome.result && (
+              <DDTimelineGrid
+                locale={locale}
+                result={calcOutcome.result}
+                disputedDays={input.disputedDays ?? []}
+                onToggleDisputedDay={handleToggleDisputedDay}
+                onUpdateDisputedDay={handleUpdateDisputedDay}
+                onClearDisputes={() => onChange({ ...input, disputedDays: [] }, activeTemplateId)}
+              />
+            )
+          )}
+        </>
       )}
 
       {printModalOpen && (
         <DDClaimPrintModal
           locale={locale}
-          workMode={workMode}
+          workMode={workMode === 'batch' ? 'batch' : 'single'}
           input={input}
           singleResult={calcOutcome.result}
           batchSummary={batchSummary}

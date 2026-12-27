@@ -13,6 +13,11 @@ import {
 import type { AuditFinding, AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
 import type { FindingDecision } from '@/domain/audit/resolution'
 import { filterAuditReportByFindingIds } from '@/domain/audit/landedCost'
+import {
+  buildSingleBillGlVoucher,
+  type AccountingStandardId,
+} from '@/domain/accounting/glVoucherExporter'
+import { buildSingleBillPaymentInstruction } from '@/domain/audit/paymentInstruction'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import {
   buildDisputeText,
@@ -22,6 +27,7 @@ import {
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { formatMoney } from '@/domain/primitives/money'
 import { FormalClaimLetterView } from './FormalClaimLetterView'
+import { PaymentInstructionView } from './PaymentInstructionView'
 import { CATEGORY_LABELS, type Locale } from '../i18n'
 
 const LETTERHEAD_KEY = 'freightlint.letterhead.v1'
@@ -64,7 +70,13 @@ export function DisputeExportModal({
   onClose,
 }: DisputeExportModalProps) {
   const [exportLang, setExportLang] = useState<ExportLanguage>(locale === 'en' ? 'en' : 'zh')
-  const [previewMode, setPreviewMode] = useState<'letter' | 'text'>('letter')
+  const [previewMode, setPreviewMode] = useState<'letter' | 'payment' | 'text'>('letter')
+  const [glStandard, setGlStandard] = useState<AccountingStandardId>(
+    locale === 'zh' ? 'CAS_CN' : 'IFRS_GAAP',
+  )
+  const [wireFeeInput, setWireFeeInput] = useState<string>(
+    report.settlementCurrency === 'CNY' ? '180' : report.settlementCurrency === 'JPY' ? '3500' : '25',
+  )
   const [letterhead, setLetterhead] = useState<{ companyName: string; contactName: string }>(() =>
     loadLetterhead(),
   )
@@ -92,6 +104,28 @@ export function DisputeExportModal({
   const filteredReport = useMemo(
     () => filterAuditReportByFindingIds(report, selectedFindingIds),
     [report, selectedFindingIds],
+  )
+
+  const paymentInstruction = useMemo(
+    () =>
+      buildSingleBillPaymentInstruction({
+        shipment,
+        billItems,
+        report: filteredReport,
+        foreignWireFeeInSettlementMajor: Math.max(0, Number(wireFeeInput) || 0),
+      }),
+    [shipment, billItems, filteredReport, wireFeeInput],
+  )
+
+  const glVoucher = useMemo(
+    () =>
+      buildSingleBillGlVoucher({
+        shipment,
+        billItems,
+        report: filteredReport,
+        standard: glStandard,
+      }),
+    [shipment, billItems, filteredReport, glStandard],
   )
 
   const toggleFinding = (id: string) => {
@@ -208,6 +242,7 @@ export function DisputeExportModal({
               {(
                 [
                   { id: 'letter', zh: '正式 A4 核减函', en: 'Formal A4 Letter' },
+                  { id: 'payment', zh: '财务付汇核准单', en: 'Treasury Wire Slip' },
                   { id: 'text', zh: '邮件 / 文本格式', en: 'Chat / Email Text' },
                 ] as const
               ).map((mode) => (
@@ -395,7 +430,18 @@ export function DisputeExportModal({
             </div>
           )}
 
-          {previewMode === 'letter' ? (
+          {previewMode === 'payment' ? (
+            <PaymentInstructionView
+              locale={locale}
+              summary={paymentInstruction}
+              glVoucher={glVoucher}
+              glStandard={glStandard}
+              onChangeGlStandard={setGlStandard}
+              payerCompany={letterhead.companyName}
+              wireFeeInput={wireFeeInput}
+              onChangeWireFeeInput={setWireFeeInput}
+            />
+          ) : previewMode === 'letter' ? (
             <FormalClaimLetterView
               shipment={shipment}
               billItems={billItems}

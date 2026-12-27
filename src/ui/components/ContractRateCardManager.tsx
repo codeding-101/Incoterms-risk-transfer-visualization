@@ -359,13 +359,15 @@ export function ContractRateCardManager({
                   <option value="FCL">FCL</option>
                   <option value="LCL">LCL</option>
                   <option value="AIR">AIR</option>
+                  <option value="EXPRESS">EXPRESS</option>
+                  <option value="RAIL">RAIL</option>
                 </select>
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-slate-500">{locale === 'zh' ? '柜型' : 'Size'}</span>
                 <select
                   value={editing.containerSize}
-                  disabled={editing.transportMode !== 'FCL'}
+                  disabled={editing.transportMode !== 'FCL' && editing.transportMode !== 'RAIL'}
                   onChange={(e) =>
                     setEditing({ ...editing, containerSize: e.target.value as ContainerSizeMode })
                   }

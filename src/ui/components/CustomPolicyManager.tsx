@@ -457,6 +457,8 @@ export function CustomPolicyManager({
                   <option value="FCL">FCL</option>
                   <option value="LCL">LCL</option>
                   <option value="AIR">AIR</option>
+                  <option value="EXPRESS">EXPRESS</option>
+                  <option value="RAIL">RAIL</option>
                 </select>
               </label>
             </div>

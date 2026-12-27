@@ -1042,6 +1042,7 @@ export function App() {
             <ShipmentContextPanel
               locale={locale}
               shipment={shipment}
+              billItems={billItems}
               rulesPack={activeRulesPack}
               onChange={setShipment}
             />

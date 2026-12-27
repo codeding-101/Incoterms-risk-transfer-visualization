@@ -9,7 +9,9 @@ import {
   Download,
   Edit3,
   FileSpreadsheet,
+  FileText,
   FolderOpen,
+  Printer,
   Search,
   ShieldCheck,
   Trash2,
@@ -28,9 +30,11 @@ import {
   type LedgerRecord,
 } from '@/storage/auditLedger'
 import { formatMoney, fromMinor, toMinor } from '@/domain/primitives/money'
+import { computeSpendIntelligence } from '@/domain/analytics/spendIntelligence'
 import { buildLedgerManagementWorkbook } from '@/exporters/ledgerAnalyticsExport'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
+import { ExecutiveAuditReportModal } from './ExecutiveAuditReportModal'
 
 function getGradeBadgeClass(grade: ForwarderGrade): string {
   if (grade === 'A+' || grade === 'A') return 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -103,6 +107,7 @@ export function LedgerView({
   const [editingRecId, setEditingRecId] = useState<string | null>(null)
   const [editRecoveredMajor, setEditRecoveredMajor] = useState('')
   const [editCnRef, setEditCnRef] = useState('')
+  const [cfoReportOpen, setCfoReportOpen] = useState(false)
 
   const startEditSettlement = (rec: LedgerRecord) => {
     const curMinor = getEffectiveRealizedMinor(rec)
@@ -137,6 +142,10 @@ export function LedgerView({
   }
 
   const analytics = useMemo(() => computeLedgerAnalytics(records), [records])
+  const spendIntel = useMemo(
+    () => computeSpendIntelligence(records, analytics.forwarderStats),
+    [records, analytics.forwarderStats],
+  )
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return records.filter((rec) => {
@@ -266,6 +275,15 @@ export function LedgerView({
           >
             <Download className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh' ? '导出全量备份 JSON' : 'Backup JSON'}
+          </button>
+          <button
+            type="button"
+            disabled={records.length === 0}
+            onClick={() => setCfoReportOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Printer className="h-3.5 w-3.5 text-zinc-500" />
+            {locale === 'zh' ? 'CFO 季度报告 (A4)' : 'CFO Report (A4)'}
           </button>
           <button
             type="button"
@@ -563,6 +581,88 @@ export function LedgerView({
             </div>
           </section>
 
+          {/* Historical Lane Rate-Creep Intelligence (R16) */}
+          {spendIntel.chargeCreepTrends.length > 0 && (
+            <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-3.5 w-3.5 text-zinc-500" />
+                  <h2 className="text-xs font-semibold text-zinc-900">
+                    {locale === 'zh'
+                      ? '同航线历史单价漂移追踪 (R16 Rate Creep)'
+                      : 'Historical Lane Unit-Price Drift (R16 Rate Creep)'}
+                  </h2>
+                  {spendIntel.spikingChargeCount > 0 && (
+                    <span className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-700">
+                      {locale === 'zh'
+                        ? `${spendIntel.spikingChargeCount} 项涨幅 ≥15%`
+                        : `${spendIntel.spikingChargeCount} spiking ≥15%`}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] text-zinc-400">
+                  {locale === 'zh'
+                    ? '基于本机已归档多票同港口/同柜型单价自动追踪'
+                    : 'Auto-tracked across multi-shipment local ledger history'}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-100 bg-zinc-50/70 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <th className="px-4 py-2">{locale === 'zh' ? '费用科目' : 'Charge'}</th>
+                      <th className="px-3 py-2">{locale === 'zh' ? '港口 / 形态' : 'Port / Equip'}</th>
+                      <th className="px-3 py-2 text-right">{locale === 'zh' ? '样本票数' : 'Shipments'}</th>
+                      <th className="px-3 py-2 text-right">{locale === 'zh' ? '早期单价' : 'First Rate'}</th>
+                      <th className="px-3 py-2 text-right">{locale === 'zh' ? '中位数' : 'Median'}</th>
+                      <th className="px-3 py-2 text-right">{locale === 'zh' ? '最新单价' : 'Latest Rate'}</th>
+                      <th className="px-4 py-2 text-right">{locale === 'zh' ? '漂移幅度' : 'Drift'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {spendIntel.chargeCreepTrends.slice(0, 8).map((t) => (
+                      <tr key={t.key} className="hover:bg-zinc-50/60">
+                        <td className="px-4 py-2 font-medium text-zinc-900">
+                          {locale === 'zh' ? t.labelZh : t.labelEn}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-zinc-600">
+                          {t.originPortCode} · {t.equipmentLabel}
+                        </td>
+                        <td className="num-tabular whitespace-nowrap px-3 py-2 text-right text-zinc-600">
+                          {t.shipmentCount}
+                        </td>
+                        <td className="num-tabular whitespace-nowrap px-3 py-2 text-right text-zinc-600">
+                          {formatMoney(t.firstUnitPriceMinor, t.currency)}
+                        </td>
+                        <td className="num-tabular whitespace-nowrap px-3 py-2 text-right text-zinc-600">
+                          {formatMoney(t.medianUnitPriceMinor, t.currency)}
+                        </td>
+                        <td className="num-tabular whitespace-nowrap px-3 py-2 text-right font-semibold text-zinc-900">
+                          {formatMoney(t.latestUnitPriceMinor, t.currency)}
+                        </td>
+                        <td className="num-tabular whitespace-nowrap px-4 py-2 text-right">
+                          <span
+                            className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              t.status === 'spiking'
+                                ? 'border-red-200 bg-red-50 text-red-700'
+                                : t.status === 'rising'
+                                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                  : t.status === 'declining'
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-zinc-200 bg-zinc-50 text-zinc-600'
+                            }`}
+                          >
+                            {t.driftPct > 0 ? `+${t.driftPct}%` : `${t.driftPct}%`}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {/* Saved Audits List */}
           <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 px-4 py-2.5">
@@ -791,6 +891,15 @@ export function LedgerView({
             </div>
           </section>
         </>
+      )}
+
+      {cfoReportOpen && (
+        <ExecutiveAuditReportModal
+          locale={locale}
+          analytics={analytics}
+          intelligence={spendIntel}
+          onClose={() => setCfoReportOpen(false)}
+        />
       )}
     </div>
   )

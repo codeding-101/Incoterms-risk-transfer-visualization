@@ -4,12 +4,15 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
+  Landmark,
 } from 'lucide-react'
 import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
 import { computeCurrencyBreakdown } from '@/domain/audit/currencyBreakdown'
 import { computeLandedCostAllocation } from '@/domain/audit/landedCost'
 import { formatMoney } from '@/domain/primitives/money'
 import { UI_TEXT, type Locale } from '../i18n'
+import { CustomsValuationPanel } from './CustomsValuationPanel'
+import { SkuAllocationPanel } from './SkuAllocationPanel'
 
 interface KpiSummaryStripProps {
   locale: Locale
@@ -31,7 +34,9 @@ export function KpiSummaryStrip({
   const t = UI_TEXT[locale]
   const ccy = report.settlementCurrency
   const [showAllocator, setShowAllocator] = useState(false)
+  const [allocTab, setAllocTab] = useState<'multi_sku' | 'single_sku'>('multi_sku')
   const [showCurrencySplit, setShowCurrencySplit] = useState(false)
+  const [showCustomsPanel, setShowCustomsPanel] = useState(false)
   const [cargoValue, setCargoValue] = useState<string>('500000')
   const [unitCount, setUnitCount] = useState<string>('1000')
 
@@ -138,21 +143,42 @@ export function KpiSummaryStrip({
 
         {/* 3. Audited Payable */}
         <div className="p-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <p className="text-[11px] font-medium text-zinc-500">{t.kpiAuditedPayable}</p>
-            <button
-              type="button"
-              onClick={() => setShowAllocator((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
-                showAllocator
-                  ? 'border-zinc-900 bg-zinc-900 text-white'
-                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
-              }`}
-            >
-              <Calculator className="h-3 w-3" />
-              {locale === 'zh' ? '单件/毛利分摊' : 'Unit Cost'}
-              {showAllocator ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </button>
+            <div className="flex items-center gap-1">
+              {shipment && billItems && (
+                <button
+                  type="button"
+                  onClick={() => setShowCustomsPanel((v) => !v)}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                    showCustomsPanel
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                  }`}
+                >
+                  <Landmark className="h-3 w-3" />
+                  {locale === 'zh' ? '关务完税' : 'Customs'}
+                  {showCustomsPanel ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowAllocator((v) => !v)}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                  showAllocator
+                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                }`}
+              >
+                <Calculator className="h-3 w-3" />
+                {locale === 'zh' ? '成本/SKU分摊' : 'Cost / SKU'}
+                {showAllocator ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              </button>
+            </div>
           </div>
           <p className="num-tabular mt-1.5 text-[24px] font-semibold leading-tight tracking-tight text-zinc-950">
             {formatMoney(report.auditedPayableMinor, ccy)}
@@ -192,7 +218,7 @@ export function KpiSummaryStrip({
             </div>
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-400">
-            {locale === 'zh' ? '15 项确定性规则实时校验' : '15 deterministic rules evaluated'}
+            {locale === 'zh' ? '18 项确定性规则实时校验' : '18 deterministic rules evaluated'}
           </p>
         </div>
       </section>
@@ -265,98 +291,143 @@ export function KpiSummaryStrip({
         </section>
       )}
 
-      {/* Collapsible Landed Freight Cost Per-Unit & Gross Margin Drawer */}
+      {/* Collapsible Customs Valuation & Duty-Base Reconciler Drawer */}
+      {showCustomsPanel && shipment && billItems && (
+        <CustomsValuationPanel
+          locale={locale}
+          shipment={shipment}
+          billItems={billItems}
+          report={report}
+        />
+      )}
+
+      {/* Collapsible Landed Freight Cost & Multi-SKU Zero-Drift Allocation Drawer */}
       {showAllocator && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white px-4 py-3 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
+        <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
               <Calculator className="h-3.5 w-3.5 text-zinc-500" />
-              {locale === 'zh' ? '单位落地运费与毛利分摊' : 'Landed Cost & Margin Guard'}
+              {locale === 'zh'
+                ? '落地运费成本核算与多 SKU 分摊工作台'
+                : 'Landed Freight Costing & Multi-SKU Allocation'}
             </span>
-            <label className="inline-flex items-center gap-1.5 text-zinc-600">
-              <span>{locale === 'zh' ? `货值 (${ccy})` : `Cargo Value (${ccy})`}</span>
-              <input
-                type="number"
-                min={0}
-                step="1000"
-                value={cargoValue}
-                onChange={(e) => setCargoValue(e.target.value)}
-                className="num-tabular w-28 rounded-md border border-zinc-200 px-2 py-1 font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none"
-              />
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-zinc-600">
-              <span>{locale === 'zh' ? '件数 / 箱数' : 'Units / Ctns'}</span>
-              <input
-                type="number"
-                min={1}
-                step="1"
-                value={unitCount}
-                onChange={(e) => setUnitCount(e.target.value)}
-                className="num-tabular w-20 rounded-md border border-zinc-200 px-2 py-1 font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none"
-              />
-            </label>
+            <div className="inline-flex rounded-md border border-zinc-200 bg-zinc-50 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setAllocTab('multi_sku')}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition ${
+                  allocTab === 'multi_sku'
+                    ? 'bg-zinc-950 text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                {locale === 'zh' ? '多 SKU 精准分摊 (零尾差)' : 'Multi-SKU Allocation'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllocTab('single_sku')}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition ${
+                  allocTab === 'single_sku'
+                    ? 'bg-zinc-950 text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                {locale === 'zh' ? '整票单件均摊' : 'Single-SKU Quick Guard'}
+              </button>
+            </div>
           </div>
 
-          <div className="num-tabular flex flex-wrap items-center gap-5">
-            {allocation.costPerUnitAfterMinor !== null && (
-              <div>
-                <span className="text-[10px] text-zinc-500">
-                  {locale === 'zh' ? '单件审定运费' : 'Audited / Unit'}
-                </span>
-                <p className="font-semibold text-zinc-900">
-                  {formatMoney(allocation.costPerUnitAfterMinor, ccy)}
-                  {allocation.savingPerUnitMinor !== null && allocation.savingPerUnitMinor > 0 && (
-                    <span className="ml-1 text-[11px] font-medium text-emerald-700">
-                      (−{formatMoney(allocation.savingPerUnitMinor, ccy)})
+          {allocTab === 'multi_sku' ? (
+            <SkuAllocationPanel locale={locale} report={report} shipment={shipment} />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-zinc-600">
+                  <span>{locale === 'zh' ? `货值 (${ccy})` : `Cargo Value (${ccy})`}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1000"
+                    value={cargoValue}
+                    onChange={(e) => setCargoValue(e.target.value)}
+                    className="num-tabular w-28 rounded-md border border-zinc-200 px-2 py-1 font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-zinc-600">
+                  <span>{locale === 'zh' ? '件数 / 箱数' : 'Units / Ctns'}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step="1"
+                    value={unitCount}
+                    onChange={(e) => setUnitCount(e.target.value)}
+                    className="num-tabular w-20 rounded-md border border-zinc-200 px-2 py-1 font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="num-tabular flex flex-wrap items-center gap-5">
+                {allocation.costPerUnitAfterMinor !== null && (
+                  <div>
+                    <span className="text-[10px] text-zinc-500">
+                      {locale === 'zh' ? '单件审定运费' : 'Audited / Unit'}
+                    </span>
+                    <p className="font-semibold text-zinc-900">
+                      {formatMoney(allocation.costPerUnitAfterMinor, ccy)}
+                      {allocation.savingPerUnitMinor !== null && allocation.savingPerUnitMinor > 0 && (
+                        <span className="ml-1 text-[11px] font-medium text-emerald-700">
+                          (−{formatMoney(allocation.savingPerUnitMinor, ccy)})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {allocation.costPerCbmAfterMinor !== null && (
+                  <div>
+                    <span className="text-[10px] text-zinc-500">
+                      {locale === 'zh' ? '单方运费 (/CBM)' : 'Per CBM'}
+                    </span>
+                    <p className="font-semibold text-zinc-900">
+                      {formatMoney(allocation.costPerCbmAfterMinor, ccy)}
+                    </p>
+                  </div>
+                )}
+
+                {allocation.costPerKgAfterMinor !== null && (
+                  <div>
+                    <span className="text-[10px] text-zinc-500">
+                      {locale === 'zh' ? '单公斤运费 (/KG)' : 'Per KG'}
+                    </span>
+                    <p className="font-semibold text-zinc-900">
+                      {formatMoney(allocation.costPerKgAfterMinor, ccy)}
+                    </p>
+                  </div>
+                )}
+
+                {allocation.freightToValueBeforePct !== null &&
+                  allocation.freightToValueAfterPct !== null && (
+                    <div>
+                      <span className="text-[10px] text-zinc-500">
+                        {locale === 'zh' ? '运费占货值比' : 'Freight / Value'}
+                      </span>
+                      <p className="font-semibold text-zinc-900">
+                        {allocation.freightToValueBeforePct}% →{' '}
+                        <span className="text-emerald-700">{allocation.freightToValueAfterPct}%</span>
+                      </p>
+                    </div>
+                  )}
+
+                {allocation.grossMarginProtectedPct !== null &&
+                  allocation.grossMarginProtectedPct > 0 && (
+                    <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">
+                      {locale === 'zh' ? '保护毛利率 +' : 'Margin Protected +'}
+                      {allocation.grossMarginProtectedPct}%
                     </span>
                   )}
-                </p>
               </div>
-            )}
-
-            {allocation.costPerCbmAfterMinor !== null && (
-              <div>
-                <span className="text-[10px] text-zinc-500">
-                  {locale === 'zh' ? '单方运费 (/CBM)' : 'Per CBM'}
-                </span>
-                <p className="font-semibold text-zinc-900">
-                  {formatMoney(allocation.costPerCbmAfterMinor, ccy)}
-                </p>
-              </div>
-            )}
-
-            {allocation.costPerKgAfterMinor !== null && (
-              <div>
-                <span className="text-[10px] text-zinc-500">
-                  {locale === 'zh' ? '单公斤运费 (/KG)' : 'Per KG'}
-                </span>
-                <p className="font-semibold text-zinc-900">
-                  {formatMoney(allocation.costPerKgAfterMinor, ccy)}
-                </p>
-              </div>
-            )}
-
-            {allocation.freightToValueBeforePct !== null &&
-              allocation.freightToValueAfterPct !== null && (
-                <div>
-                  <span className="text-[10px] text-zinc-500">
-                    {locale === 'zh' ? '运费占货值比' : 'Freight / Value'}
-                  </span>
-                  <p className="font-semibold text-zinc-900">
-                    {allocation.freightToValueBeforePct}% →{' '}
-                    <span className="text-emerald-700">{allocation.freightToValueAfterPct}%</span>
-                  </p>
-                </div>
-              )}
-
-            {allocation.grossMarginProtectedPct !== null &&
-              allocation.grossMarginProtectedPct > 0 && (
-                <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">
-                  {locale === 'zh' ? '保护毛利率 +' : 'Margin Protected +'}
-                  {allocation.grossMarginProtectedPct}%
-                </span>
-              )}
-          </div>
+            </div>
+          )}
         </section>
       )}
     </div>

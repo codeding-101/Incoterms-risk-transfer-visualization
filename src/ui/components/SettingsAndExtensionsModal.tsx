@@ -7,10 +7,13 @@ import {
   Download,
   HardDriveDownload,
   ImagePlus,
+  KeyRound,
   Layers,
   Link2,
+  Lock,
   RotateCcw,
   ScrollText,
+  SearchCheck,
   ShieldAlert,
   ShieldCheck,
   Upload,
@@ -37,9 +40,17 @@ import {
   type AiProviderPreset,
 } from '@/storage/aiSettings'
 import { encodeRuleShareHash } from '@/storage/shareLink'
+import { computeSpendIntelligence } from '@/domain/analytics/spendIntelligence'
+import { isEncryptedVaultJson } from '@/domain/primitives/encryptedVault'
+import {
+  verifyEvidenceCodeOffline,
+  type EvidenceVerificationResult,
+} from '@/domain/primitives/evidenceVerifier'
+import { computeLedgerAnalytics, listLedgerRecords } from '@/storage/auditLedger'
 import {
   buildWorkspaceBackup,
-  restoreWorkspaceBackup,
+  exportEncryptedWorkspaceVault,
+  restoreWorkspaceBackupOrVault,
   type WorkspaceRestoreSummary,
 } from '@/storage/workspaceBackup'
 import { extractChargesWithAi } from '@/importers/aiExtractor'
@@ -151,6 +162,9 @@ export function SettingsAndExtensionsModal({
   const [generatedShareUrl, setGeneratedShareUrl] = useState<string | null>(null)
   const [shareCopied, setShareCopied] = useState(false)
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
+  const [vaultPassphrase, setVaultPassphrase] = useState('')
+  const [verifyCodeInput, setVerifyCodeInput] = useState('')
+  const [verifyResult, setVerifyResult] = useState<EvidenceVerificationResult | null>(null)
 
   // AI Extractor state
   const [aiSettings, setAiSettings] = useState<AiExtractorSettings>(() => loadAiSettings())
@@ -308,39 +322,94 @@ export function SettingsAndExtensionsModal({
   }
 
   const handleExportFullBackup = async () => {
-    const snapshot = await buildWorkspaceBackup(customOverrides)
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    })
-    triggerLocalDownload(
-      blob,
-      `freightlint-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`,
-    )
-    setBackupStatus(
-      locale === 'zh'
-        ? `已导出全量备份（${snapshot.ledgerRecords.length} 条台账 + ${snapshot.mappingPresets.length} 套映射模板 + ${snapshot.contractRateCards?.length ?? 0} 套协议价目表 + ${snapshot.customPolicies?.length ?? 0} 条企业红线 + ${Object.keys(snapshot.customRuleOverrides).length} 项自定义规则）。`
-        : `Exported backup (${snapshot.ledgerRecords.length} ledger items, ${snapshot.mappingPresets.length} presets, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${snapshot.customPolicies?.length ?? 0} policies, ${Object.keys(snapshot.customRuleOverrides).length} rule overrides).`,
-    )
+    setBackupStatus(null)
+    try {
+      const pass = vaultPassphrase.trim()
+      if (pass.length > 0) {
+        if (pass.length < 6) {
+          setBackupStatus(
+            locale === 'zh'
+              ? '加密口令至少需要 6 位字符（留空则导出普通明文 JSON）。'
+              : 'Passphrase must be at least 6 characters (leave blank for plaintext JSON).',
+          )
+          return
+        }
+        const { snapshot, envelope } = await exportEncryptedWorkspaceVault(customOverrides, pass)
+        const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+          type: 'application/json;charset=utf-8',
+        })
+        triggerLocalDownload(
+          blob,
+          `freightlint-vault-${new Date().toISOString().slice(0, 10)}.flvault`,
+        )
+        setBackupStatus(
+          locale === 'zh'
+            ? `已导出 AES-256-GCM 加密保险箱 .flvault（含 ${snapshot.ledgerRecords.length} 条台账 + ${snapshot.contractRateCards?.length ?? 0} 套协议价 + ${snapshot.customPolicies?.length ?? 0} 条红线 · 指纹 ${envelope.plaintextDigestShort}）。`
+            : `Exported AES-256-GCM encrypted .flvault (${snapshot.ledgerRecords.length} ledger records, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${snapshot.customPolicies?.length ?? 0} policies · SHA-256 ${envelope.plaintextDigestShort}).`,
+        )
+        return
+      }
+
+      const snapshot = await buildWorkspaceBackup(customOverrides)
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      })
+      triggerLocalDownload(
+        blob,
+        `freightlint-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      )
+      setBackupStatus(
+        locale === 'zh'
+          ? `已导出明文全量备份（${snapshot.ledgerRecords.length} 条台账 + ${snapshot.mappingPresets.length} 套映射模板 + ${snapshot.contractRateCards?.length ?? 0} 套协议价目表 + ${snapshot.customPolicies?.length ?? 0} 条企业红线 + ${Object.keys(snapshot.customRuleOverrides).length} 项自定义规则）。`
+          : `Exported backup (${snapshot.ledgerRecords.length} ledger items, ${snapshot.mappingPresets.length} presets, ${snapshot.contractRateCards?.length ?? 0} rate cards, ${snapshot.customPolicies?.length ?? 0} policies, ${Object.keys(snapshot.customRuleOverrides).length} rule overrides).`,
+      )
+    } catch (err) {
+      setBackupStatus(
+        locale === 'zh'
+          ? `备份导出失败：${err instanceof Error ? err.message : '未知错误'}`
+          : `Backup export failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      )
+    }
   }
 
   const handleRestoreFullBackup = async (file: File) => {
     setBackupStatus(null)
     try {
       const text = await file.text()
-      const restored = await restoreWorkspaceBackup(text)
+      if (isEncryptedVaultJson(text) && !vaultPassphrase.trim()) {
+        setBackupStatus(
+          locale === 'zh'
+            ? '检测到 AES-256-GCM 加密保险箱 (.flvault)：请先在上方输入解密口令，再重新选择文件恢复。'
+            : 'Encrypted .flvault detected: enter your decryption passphrase above, then select the file again.',
+        )
+        return
+      }
+      const restored = await restoreWorkspaceBackupOrVault(text, vaultPassphrase.trim())
       onRestoreWorkspace?.(restored)
       setBackupStatus(
         locale === 'zh'
-          ? `恢复成功：已加载 ${restored.ledgerCount} 条台账、${restored.presetCount} 套列映射模板、${restored.rateCardCount} 套协议价目表、${restored.policyCount} 条企业红线与 ${restored.ruleOverrideKinds.length} 项规则包。`
-          : `Restored ${restored.ledgerCount} ledger records, ${restored.presetCount} presets, ${restored.rateCardCount} rate cards, ${restored.policyCount} policies, and ${restored.ruleOverrideKinds.length} rule pack(s).`,
+          ? `${restored.wasEncrypted ? '保险箱解密并恢复成功' : '恢复成功'}：已加载 ${restored.ledgerCount} 条台账、${restored.presetCount} 套列映射模板、${restored.rateCardCount} 套协议价目表、${restored.policyCount} 条企业红线与 ${restored.ruleOverrideKinds.length} 项规则包。`
+          : `${restored.wasEncrypted ? 'Decrypted & restored .flvault' : 'Restored'}: ${restored.ledgerCount} ledger records, ${restored.presetCount} presets, ${restored.rateCardCount} rate cards, ${restored.policyCount} policies, and ${restored.ruleOverrideKinds.length} rule pack(s).`,
       )
     } catch (err) {
       setBackupStatus(
         locale === 'zh'
-          ? `备份恢复失败：${err instanceof Error ? err.message : '无效备份文件'}`
-          : `Backup restore failed: ${err instanceof Error ? err.message : 'Invalid snapshot'}`,
+          ? `备份恢复失败：${err instanceof Error ? err.message : '无效备份文件或口令错误'}`
+          : `Backup restore failed: ${err instanceof Error ? err.message : 'Invalid snapshot or wrong passphrase'}`,
       )
     }
+  }
+
+  const handleVerifyEvidenceStamp = async () => {
+    const records = await listLedgerRecords().catch(() => [])
+    const analytics = computeLedgerAnalytics(records)
+    const spendIntel = computeSpendIntelligence(records, analytics.forwarderStats, activeRulesPack)
+    const result = verifyEvidenceCodeOffline(verifyCodeInput, records, {
+      rulesPack: activeRulesPack,
+      customPolicies,
+      cfoReportShortCode: spendIntel.evidenceStamp.shortCode,
+    })
+    setVerifyResult(result)
   }
 
   return (
@@ -695,20 +764,40 @@ export function SettingsAndExtensionsModal({
                   </div>
                 </div>
 
-                {/* Full Local Workspace Snapshot Backup & Restore */}
+                {/* Full Local Workspace Snapshot Backup & AES-256-GCM Encrypted Vault */}
                 <div className="flex flex-col justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 p-4">
                   <div>
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
-                      <HardDriveDownload className="h-4 w-4 text-zinc-500" />
-                      {locale === 'zh'
-                        ? '本地全量工作区备份 / 换机迁移'
-                        : 'Full Local Workspace Backup / Migration'}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+                        <HardDriveDownload className="h-4 w-4 text-zinc-500" />
+                        {locale === 'zh'
+                          ? '全量备份 / AES-256 加密保险箱'
+                          : 'Workspace Backup & Encrypted .flvault'}
+                      </h3>
+                      <span className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
+                        <Lock className="h-2.5 w-2.5" />
+                        AES-256-GCM
+                      </span>
+                    </div>
                     <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
                       {locale === 'zh'
-                        ? '将 IndexedDB 历史审计台账、货代列映射模板、协议价目表、企业红线与自定义规则打包为单个 JSON 快照，换机时无损还原。'
-                        : 'Export all IndexedDB audit ledger records, saved column mapping presets, and custom rule overrides into one portable JSON file.'}
+                        ? '留空口令导出明文 JSON；填写 ≥6 位口令即可使用浏览器原生 Web Crypto PBKDF2+AES-256-GCM 导出加密 .flvault 文件，安全外发或网盘归档。'
+                        : 'Leave passphrase empty for plaintext JSON, or enter ≥6 chars to export/decrypt an authenticated AES-256-GCM .flvault archive locally.'}
                     </p>
+                    <label className="mt-2 flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5">
+                      <KeyRound className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                      <input
+                        type="password"
+                        value={vaultPassphrase}
+                        onChange={(e) => setVaultPassphrase(e.target.value)}
+                        placeholder={
+                          locale === 'zh'
+                            ? '可选加密/解密口令（≥6位，导出 .flvault）'
+                            : 'Optional passphrase (≥6 chars for .flvault)'
+                        }
+                        className="w-full bg-transparent text-xs text-zinc-900 outline-none placeholder:text-zinc-400"
+                      />
+                    </label>
                     {backupStatus && (
                       <p className="mt-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-800">
                         {backupStatus}
@@ -720,7 +809,7 @@ export function SettingsAndExtensionsModal({
                     <input
                       ref={backupFileRef}
                       type="file"
-                      accept=".json"
+                      accept=".json,.flvault"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0]
@@ -733,8 +822,18 @@ export function SettingsAndExtensionsModal({
                       onClick={() => void handleExportFullBackup()}
                       className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
                     >
-                      <Download className="h-3.5 w-3.5 text-zinc-500" />
-                      {locale === 'zh' ? '导出全量备份' : 'Export Full Backup'}
+                      {vaultPassphrase.trim() ? (
+                        <Lock className="h-3.5 w-3.5 text-zinc-700" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5 text-zinc-500" />
+                      )}
+                      {vaultPassphrase.trim()
+                        ? locale === 'zh'
+                          ? '导出加密 .flvault'
+                          : 'Export .flvault'
+                        : locale === 'zh'
+                          ? '导出明文 JSON'
+                          : 'Export JSON'}
                     </button>
                     <button
                       type="button"
@@ -742,10 +841,93 @@ export function SettingsAndExtensionsModal({
                       className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      {locale === 'zh' ? '从备份恢复' : 'Restore Backup'}
+                      {locale === 'zh' ? '恢复 JSON / .flvault' : 'Restore JSON / .flvault'}
                     </button>
                   </div>
                 </div>
+              </div>
+
+              {/* Offline SHA-256 Audit Evidence Verifier */}
+              <div className="rounded-lg border border-zinc-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+                    <SearchCheck className="h-4 w-4 text-zinc-500" />
+                    {locale === 'zh'
+                      ? '离线 SHA-256 存证核验器（验真打印版 A4 核减函 / CFO 报告）'
+                      : 'Offline SHA-256 Evidence Verifier (Verify Printed A4 Claim & CFO Letters)'}
+                  </h3>
+                  <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600">
+                    FIPS 180-4 · 100% Local
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  {locale === 'zh'
+                    ? '输入纸质或 PDF 版 FreightLint A4 函件页脚印制的 16 位 SHA-256 存证码（如 2F59-E369-36DD-5975），即刻与本机 IndexedDB 台账比对验真，防止二次篡改。'
+                    : 'Paste the 16-char SHA-256 footer code from any printed FreightLint A4 letter to verify integrity against local IndexedDB ledger records offline.'}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={verifyCodeInput}
+                    onChange={(e) => setVerifyCodeInput(e.target.value)}
+                    placeholder="SHA-256: XXXX-XXXX-XXXX-XXXX"
+                    className="min-w-[240px] flex-1 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-xs uppercase text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleVerifyEvidenceStamp()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {locale === 'zh' ? '离线验真存证' : 'Verify Stamp'}
+                  </button>
+                </div>
+
+                {verifyResult && (
+                  <div
+                    className={`mt-2.5 rounded-md border px-3 py-2 text-xs ${
+                      !verifyResult.validFormat
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : verifyResult.matched
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                          : 'border-red-200 bg-red-50 text-red-900'
+                    }`}
+                  >
+                    {!verifyResult.validFormat ? (
+                      <span>
+                        {locale === 'zh'
+                          ? '请输入有效的 16 位十六进制 SHA-256 存证码（格式如 2F59-E369-36DD-5975）。'
+                          : 'Enter a valid 16-hex-character SHA-256 evidence code (e.g. 2F59-E369-36DD-5975).'}
+                      </span>
+                    ) : verifyResult.matched && verifyResult.match ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">
+                          {locale === 'zh'
+                            ? `✓ 存证验真通过 [${verifyResult.normalizedCode}] — 匹配单号：${verifyResult.match.shipmentRef} (${verifyResult.match.forwarderName})`
+                            : `✓ VERIFIED [${verifyResult.normalizedCode}] — Matched: ${verifyResult.match.shipmentRef} (${verifyResult.match.forwarderName})`}
+                        </span>
+                        <span className="num-tabular font-mono text-[11px]">
+                          {locale === 'zh' ? '总额 ' : 'Billed '}
+                          {formatMoney(
+                            verifyResult.match.totalBilledMinor,
+                            verifyResult.match.settlementCurrency,
+                          )}{' '}
+                          / {locale === 'zh' ? '核减 ' : 'Disputed '}
+                          {formatMoney(
+                            verifyResult.match.totalHardDisputedMinor,
+                            verifyResult.match.settlementCurrency,
+                          )}
+                        </span>
+                      </div>
+                    ) : (
+                      <span>
+                        {locale === 'zh'
+                          ? `未在本机 ${verifyResult.checkedRecordCount} 条归档台账中匹配到存证码 [${verifyResult.normalizedCode}]：请确认对应单据已归档且明细未经篡改。`
+                          : `No match for [${verifyResult.normalizedCode}] across ${verifyResult.checkedRecordCount} local archived record(s). Confirm the record is archived and unmodified.`}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )}

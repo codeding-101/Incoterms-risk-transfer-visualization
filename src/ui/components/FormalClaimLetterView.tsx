@@ -58,7 +58,11 @@ export function FormalClaimLetterView({
       ? `LCL ${shipment.volumeCbm ?? 1} CBM / ${shipment.blCount} B/L`
       : shipment.transportMode === 'AIR'
         ? `AIR ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} AWB`
-        : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
+        : shipment.transportMode === 'EXPRESS'
+          ? `EXPRESS ${shipment.actualGrossWeightKg ?? '?'} KG / ${shipment.blCount} AWB`
+          : shipment.transportMode === 'RAIL'
+            ? `RAIL ${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} SMGS`
+            : `${shipment.containerCount}×${shipment.containerSize ?? '40HQ'} / ${shipment.blCount} B/L`
 
   const uniqueExcused = ddResult
     ? Array.from(

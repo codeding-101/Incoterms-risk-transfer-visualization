@@ -44,6 +44,9 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     tax_vat: '免税/税点异常',
     custom_policy: '企业红线',
     equipment: '设备/箱号一致性',
+    historical_drift: '历史暗涨预警',
+    express_rail: '快递/班列专审',
+    billing_compliance: '账期/拆行合规',
   },
   en: {
     arithmetic: 'Arithmetic',
@@ -62,6 +65,9 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     tax_vat: 'Freight VAT / Tax',
     custom_policy: 'Company Policy',
     equipment: 'Equipment / Cntr',
+    historical_drift: 'Rate Creep (R16)',
+    express_rail: 'Express & Rail',
+    billing_compliance: 'Billing & Split',
   },
 }
 

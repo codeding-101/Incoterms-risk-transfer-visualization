@@ -3,6 +3,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   Archive,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,7 +20,12 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 import type { RulesPack } from '@/rules/types'
+import {
+  buildSoaBatchGlVoucher,
+  type AccountingStandardId,
+} from '@/domain/accounting/glVoucherExporter'
 import { runBatchSoaAudit, type BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
+import { buildSoaBatchPaymentInstruction } from '@/domain/audit/paymentInstruction'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type {
   BillLineItem,
@@ -35,6 +41,7 @@ import {
 import { downloadSampleSoaXlsx, triggerLocalDownload } from '@/importers/sampleFiles'
 import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
+import { SoaPaymentInstructionModal } from '../PaymentInstructionView'
 import { SoaClaimPrintModal } from './SoaClaimPrintModal'
 
 interface SoaBatchViewProps {
@@ -79,6 +86,17 @@ export function SoaBatchView({
   const [blQuery, setBlQuery] = useState('')
   const [blFilter, setBlFilter] = useState<'all' | 'flagged' | 'contract' | 'r8'>('all')
   const [printModalOpen, setPrintModalOpen] = useState(false)
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false)
+  const [glStandard, setGlStandard] = useState<AccountingStandardId>(
+    locale === 'zh' ? 'CAS_CN' : 'IFRS_GAAP',
+  )
+  const [wireFeeInput, setWireFeeInput] = useState<string>(
+    defaultShipment.settlementCurrency === 'CNY'
+      ? '180'
+      : defaultShipment.settlementCurrency === 'JPY'
+        ? '3500'
+        : '25',
+  )
   const activePolicyCount = customPolicies.filter((p) => p.enabled).length
 
   const batchReport = useMemo(
@@ -149,6 +167,27 @@ export function SoaBatchView({
     0,
   )
 
+  const soaPaymentSummary = useMemo(
+    () =>
+      buildSoaBatchPaymentInstruction({
+        batch: batchReport,
+        forwarderName,
+        foreignWireFeeInSettlementMajor: Math.max(0, Number(wireFeeInput) || 0),
+      }),
+    [batchReport, forwarderName, wireFeeInput],
+  )
+
+  const soaGlVoucher = useMemo(
+    () =>
+      buildSoaBatchGlVoucher({
+        batch: batchReport,
+        forwarderName,
+        standard: glStandard,
+        rulesPack,
+      }),
+    [batchReport, forwarderName, glStandard, rulesPack],
+  )
+
   const filteredShipments = useMemo(() => {
     const q = blQuery.trim().toLowerCase()
     return batchReport.shipments.filter((s) => {
@@ -198,7 +237,7 @@ export function SoaBatchView({
                   : 'Monthly Statement of Account (SOA) Batch Auditor'}
               </h1>
               <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
-                R1–R15
+                R1–R18
               </span>
               {activePolicyCount > 0 && (
                 <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800">
@@ -210,8 +249,8 @@ export function SoaBatchView({
             </div>
             <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R15 确定性审计规则（含 R4 协议价、R8 跨月防重、航线/税点、企业红线与 R15 柜型箱号核查）。'
-                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 15 deterministic audit rules (R1–R15 including R4 contracts, R8 prior-ledger, R12/R13 lane/VAT, R14 company policies & R15 equipment/container checks).'}
+                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R18 确定性审计规则（含 R4 协议价、R8 跨月防重、R14 红线、R15 柜型箱号、R16 暗涨、R17 快铁与 R18 账期/拆行防规避）。'
+                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 18 deterministic audit rules (R1–R18 including R4 contracts, R8 prior-ledger, R14 policies, R15–R18 equipment, drift, Express/Rail & split evasion).'}
             </p>
           </div>
         </div>
@@ -282,6 +321,16 @@ export function SoaBatchView({
                   : `Archive All (${batchReport.totalShipments})`}
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={batchReport.totalShipments === 0}
+            onClick={() => setPaymentModalOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+          >
+            <Building2 className="h-3.5 w-3.5 text-zinc-400" />
+            {locale === 'zh' ? '付汇指令 (A4)' : 'Wire Slip (A4)'}
+          </button>
 
           <button
             type="button"
@@ -631,8 +680,8 @@ export function SoaBatchView({
                     {s.report.findings.length === 0 ? (
                       <p className="text-xs text-emerald-700">
                         {locale === 'zh'
-                          ? '该提单所有费用均通过 R1–R15 校验，未发现多收或重复计费。'
-                          : 'All charges on this B/L passed R1–R15 deterministic audit checks.'}
+                          ? '该提单所有费用均通过 R1–R18 校验，未发现多收或重复计费。'
+                          : 'All charges on this B/L passed R1–R18 deterministic audit checks.'}
                       </p>
                     ) : (
                       <ul className="space-y-2">
@@ -677,6 +726,19 @@ export function SoaBatchView({
           forwarderName={forwarderName}
           batchReport={batchReport}
           onClose={() => setPrintModalOpen(false)}
+        />
+      )}
+
+      {paymentModalOpen && (
+        <SoaPaymentInstructionModal
+          locale={locale}
+          summary={soaPaymentSummary}
+          glVoucher={soaGlVoucher}
+          glStandard={glStandard}
+          onChangeGlStandard={setGlStandard}
+          wireFeeInput={wireFeeInput}
+          onChangeWireFeeInput={setWireFeeInput}
+          onClose={() => setPaymentModalOpen(false)}
         />
       )}
     </div>
