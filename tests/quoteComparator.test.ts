@@ -107,14 +107,16 @@ describe('Phase 8: Forwarder Quote Comparator PK & Expanded Global Rule Packs', 
     expect(res.winnerOfferId).toBe('vn-1')
   })
 
-  it('verifies expanded rule packs now contain 13 APAC ports and 10 global D&D templates', () => {
-    const portCodes = Object.keys(DEFAULT_RULES_PACK.portBenchmarks.ports)
-    expect(portCodes).toHaveLength(13)
-    expect(portCodes).toEqual(
+  it('verifies expanded rule packs contain all 13 APAC origin ports and at least 10 global D&D templates', () => {
+    const originPortCodes = Object.entries(DEFAULT_RULES_PACK.portBenchmarks.ports)
+      .filter(([, p]) => p.role !== 'destination')
+      .map(([code]) => code)
+    expect(originPortCodes).toHaveLength(13)
+    expect(originPortCodes).toEqual(
       expect.arrayContaining(['VNSGN', 'VNHPH', 'MYPKG', 'THLCH', 'HKHKG', 'TWKHH']),
     )
 
-    expect(DEFAULT_RULES_PACK.ddTariffs.templates).toHaveLength(10)
+    expect(DEFAULT_RULES_PACK.ddTariffs.templates.length).toBeGreaterThanOrEqual(10)
     const ddPorts = DEFAULT_RULES_PACK.ddTariffs.templates.map((t) => t.portCode)
     expect(ddPorts).toEqual(
       expect.arrayContaining(['USSAV', 'GBFXT', 'BEANR', 'SGSIN', 'AUMEL']),

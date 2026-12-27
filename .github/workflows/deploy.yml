@@ -3,8 +3,6 @@ name: Deploy FreightLint to GitHub Pages
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -35,11 +33,17 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Run unit tests
+      - name: Run unit, UI & CLI tests
         run: npm run test
+
+      - name: Bundle CLI & validate built-in rule packs
+        run: npm run validate:rules
 
       - name: Build static bundle
         run: npm run build
+
+      - name: Run release smoke verification
+        run: npm run smoke:release
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -47,7 +51,6 @@ jobs:
           path: ./dist
 
   deploy:
-    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

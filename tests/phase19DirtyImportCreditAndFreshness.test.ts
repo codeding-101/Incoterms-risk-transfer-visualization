@@ -190,7 +190,7 @@ describe('Phase 19: Dual-Currency Split Columns, 2-Row ERP Headers, Credit Rever
   })
 
   it('evaluates rule-pack benchmark freshness across fresh, aging, stale, and custom-override states', () => {
-    const fresh = evaluateRulesPackFreshness(DEFAULT_RULES_PACK, {}, '2026-12-26')
+    const fresh = evaluateRulesPackFreshness(DEFAULT_RULES_PACK, {}, '2027-01-21')
     expect(fresh.overallStatus).toBe('fresh')
     expect(fresh.staleCount).toBe(0)
     expect(fresh.packs.ddTariffs.status).toBe('fresh')

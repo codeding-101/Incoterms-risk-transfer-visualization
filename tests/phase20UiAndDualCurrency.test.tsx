@@ -97,13 +97,14 @@ describe('Phase 20: Built-In Dual-Currency Sample Round-Trip & Full React UI Reg
   it('renders full <App /> cleanly with institutional ledger UI, exact Demo 2 metrics & zero banned slang', () => {
     const html = renderToStaticMarkup(<App />)
     expect(html).toContain('FreightLint')
-    expect(html).toContain('v2.5')
+    expect(html).toContain('v3.0')
     expect(html).toContain('CNY 68,181.75')
     expect(html).toContain('CNY 12,151.00')
     expect(html).toContain('CNY 56,030.75')
     expect(html).toContain('样本场景')
     expect(html).toContain('CIF 宁波整柜')
     expect(html).toContain('R14·红线')
+    expect(html).toContain('R15·设备')
     expect(html).not.toMatch(BANNED_SLANG_RE)
   })
 
@@ -203,7 +204,7 @@ describe('Phase 20: Built-In Dual-Currency Sample Round-Trip & Full React UI Reg
         />,
       )
       expect(ddHtml).toContain('USD 2,200.00')
-      expect(ddHtml).toContain('2026-12-01')
+      expect(ddHtml).toContain(DEFAULT_RULES_PACK.ddTariffs.updatedAt)
       expect(ddHtml).not.toMatch(BANNED_SLANG_RE)
 
       const ledgerPopulatedHtml = renderToStaticMarkup(

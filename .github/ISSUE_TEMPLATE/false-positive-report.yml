@@ -1,0 +1,50 @@
+name: Audit Rule False-Positive or Missed Overcharge
+description: Report a false positive or missed overcharge across Rules R1–R15 or the D&D / US FMC 46 CFR Part 541 engine.
+title: "[Rule Feedback] <Rule ID R1–R15 or D&D>: <Short summary>"
+labels: ["audit-rules", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy reminder:** Please **redact** real company names, B/L numbers, and confidential rates before submitting.
+  - type: dropdown
+    id: rule_id
+    attributes:
+      label: Affected Rule / Engine
+      options:
+        - R1 · Arithmetic Check
+        - R2 · Duplicate / Alias / All-In Overlap
+        - R3 · Per-B/L Unit Mismatch
+        - R4 · Quote / Contract Rate Card Variance
+        - R5 · Hidden FX Markup
+        - R6 · Incoterms Boundary & Port Benchmarks
+        - R7 · LCL / AIR Chargeable Weight
+        - R8 · Cross-Month Prior-Ledger Duplicate
+        - R9 · LCL Zero/Negative Freight & Destination Rip-Off
+        - R10 · Stealth Junk Fee / Catch-All
+        - R11 · Air Freight / FSC / Weight-Break
+        - R12 · Trade-Lane / EU ETS / ORC Coherence
+        - R13 · Freight VAT / Tax-Point Firewall
+        - R14 · Enterprise Custom Policy
+        - R15 · Equipment / 40RF Reefer / ISO 6346 Coherence
+        - D&D / US FMC 46 CFR Part 541 Engine
+        - Local Importer (.xlsx / .csv / .pdf)
+    validations:
+      required: true
+  - type: textarea
+    id: anonymized_input
+    attributes:
+      label: Anonymized Shipment Context & Line Item(s)
+      description: Share Incoterm, role (seller/buyer), mode (FCL/LCL/AIR), container count/type, port, and the exact anonymized charge name/unit/amount.
+      placeholder: |
+        Context: CIF · Seller · FCL 2x40HQ · 1 B/L · CNNGB -> USLAX
+        Line: "AMS Security Filing" | USD 35 × 2 (per_container) = USD 70
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      placeholder: Describe what FreightLint reported and why it should (or should not) trigger.
+    validations:
+      required: true

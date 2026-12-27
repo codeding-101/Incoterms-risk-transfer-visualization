@@ -1,0 +1,51 @@
+name: Port Local Benchmark Update / New Port
+description: Suggest a new UN/LOCODE port (origin or destination) or update market local-charge benchmark ranges in port-benchmarks.json.
+title: "[Rules] Port Benchmark: <UNLOCODE> (<Port Name>)"
+labels: ["rules", "port-benchmarks"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help expand FreightLint's open-source port local charge benchmarks (`src/rules/port-benchmarks.json`).
+        **Privacy reminder:** Please share public/market benchmark ranges only — do not attach confidential client invoices.
+  - type: input
+    id: unlocode
+    attributes:
+      label: UN/LOCODE & Port Name
+      placeholder: e.g. USSEA (Seattle) / THLCH (Laem Chabang) / CNXMN (Xiamen)
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Port Role
+      options:
+        - origin (Export POL — seller local charges)
+        - destination (Import POD — buyer destination charges)
+    validations:
+      required: true
+  - type: input
+    id: currency
+    attributes:
+      label: Local Settlement Currency
+      placeholder: e.g. CNY, USD, EUR, GBP, AUD, THB
+    validations:
+      required: true
+  - type: textarea
+    id: rates
+    attributes:
+      label: Market Ranges (min / typical / max by 20GP / 40HQ / 40RF / LCL)
+      description: List charge name (e.g. THC, DTHC, DOC, SEAL, PierPass) and typical market min-typical-max range.
+      placeholder: |
+        20GP:
+        - thc_origin: min 650 / typical 750 / max 880
+        - doc_fee: min 400 / typical 450 / max 550
+        40HQ:
+        - thc_origin: min 1050 / typical 1150 / max 1300
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Effective Period / Reference Source
+      placeholder: e.g. Q1 2027 carrier published local tariff / terminal notice

@@ -1,0 +1,46 @@
+name: Carrier D&D Tariff Template / Port Holiday Preset
+description: Request a new carrier/port Demurrage & Detention reference template or annual port holiday preset (2027+).
+title: "[Rules] D&D Template / Holiday Preset: <Port / Carrier>"
+labels: ["rules", "dd-tariffs"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Contribution Type
+      options:
+        - Carrier / Port D&D Tariff Template (Dry or 40RF Reefer)
+        - Annual Port Holiday Calendar Preset (2027+)
+    validations:
+      required: true
+  - type: input
+    id: port_carrier
+    attributes:
+      label: Port (UN/LOCODE) & Carrier / Equipment Type
+      placeholder: e.g. USNYC · Maersk Import · 40HQ / 40RF
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Free Time Mode (for D&D templates)
+      options:
+        - Separate (Demurrage + Detention counted separately)
+        - Combined (Merged D&D pool)
+        - N/A (Holiday Preset only)
+  - type: textarea
+    id: tiers_or_holidays
+    attributes:
+      label: Free Days, Tier Schedule, or Official Holiday Dates (YYYY-MM-DD)
+      placeholder: |
+        Free time: 4 working days (Demurrage), 4 working days (Detention)
+        Tier 1 (Days 1–4): USD 245/day
+        Tier 2 (Days 5–9): USD 320/day
+        Tier 3 (Day 10+): USD 410/day
+        (Or list official port terminal closure dates YYYY-MM-DD)
+    validations:
+      required: true
+  - type: input
+    id: reference_url
+    attributes:
+      label: Public Carrier / Port Authority Tariff Reference (Optional)
+      placeholder: https://...

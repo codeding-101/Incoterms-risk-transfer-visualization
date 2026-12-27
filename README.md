@@ -18,9 +18,9 @@
 
 ## Key Features / 核心能力
 
-### 1. Deterministic Freight Bill Linter (14 Pluggable Rules · Single & Monthly SOA Batch)
+### 1. Deterministic Freight Bill Linter (15 Pluggable Rules · Single & Monthly SOA Batch)
 - **R1 · Arithmetic Check**：核验 `单价 × 数量 = 原币金额` 与 `原币 × 汇率 = 折合本币`，抓出表格公式猫腻。
-- **R2 · Duplicate & Alias Detector**：内置 54+ 标准国际物流费用科目与中英文暗语词典，揪出换马甲重复收费（如 `THC` + `起运港码头操作费`、`DOC` + `提单费`、`AWB` + `DOC`）、华南 `THC + ORC` 互斥混收，以及 `All-In` 全包价下另收 `LSS/BAF/PSS` 附加费。
+- **R2 · Duplicate & Alias Detector**：内置 60+ 标准国际物流费用科目与中英文暗语词典，揪出换马甲重复收费（如 `THC` + `起运港码头操作费`、`DOC` + `提单费`、`AWB` + `DOC`）、华南 `THC + ORC` 互斥混收，以及 `All-In` 全包价下另收 `LSS/BAF/PSS` 附加费。
 - **R3 · Per-B/L Unit Mismatch**：专抓多柜单票（如 `3×40HQ / 1 B/L`）下将按票收取的 `DOC / AMS / ENS / EDI / 报关费` 偷偷按柜数乘倍收取。
 - **R4 · Pre-Booking Quote & Contract Rate Card Variance**：支持单票粘贴事前报价，也支持沉淀**长期协议价目表（Contract Rate Cards）**在单票与月结 SOA 中自动按「货代 + 港口 + 柜型」匹配，批量抓出未报新增杂费与涨价项。
 - **R5 · Hidden FX Markup Auditor**：对比基准汇率量化每一笔外币折算的隐性汇差（基点 bps）与多收金额。
@@ -33,11 +33,13 @@
 - **R12 · Trade-Lane Geographic, Carbon & Regulatory Coherence Auditor**：校验跨航线错收安全申报费（如欧线错收美线 `AMS`、美线错收欧线 `ENS`、非日/加航线错收 `AFR/ACI`）、跨太平洋/近洋/澳新航线虚收红海/战争风险附加费（`WRS/ERS`）、**非欧线违规加收 2026 欧盟碳排放税（`EU ETS` / `FuelEU Maritime`）**，以及华东/华北 THC 港口违规收取华南专属 `ORC`。
 - **R13 · International Freight VAT & Tax-Point Firewall**：依据《财税〔2016〕36号》与欧美出口零税率惯例，拦截在免征增值税的国际海/空运账单中违规加收 6% 发票税点/开票费，或将 >9%（如 13%）货物税率错用于物流服务。
 - **R14 · Enterprise Custom Policy Rules Engine（可视化企业审计红线）**：无需手改 JSON，即可在「规则/插件 → 自定义红线 (R14)」可视化配置 4 类企业专属规则（**禁止收费**、**单价封顶**、**单行限额**、**大额审批提醒**），支持按货代/起运港/运输形态精准限定范围，实时作用于单票与月结 SOA，并支持通过零服务器 `#fl-rules=gz...` 链接一键共享给财务/采购团队。
-- **ESLint-Style `R1–R14` Rule Matrix, Quick-Fix & Monthly SOA Batch Audit**：检查器顶部实时展示 14 条规则绿灯通过/命中状态并支持按规则过滤；针对 R1 算术差错、R2 重复项、R3 按票错按柜、R5 汇率暗扣提供 **一键试算修正 (`Quick-Fix`) 与撤回 (`Undo`)**，并在账单明细每行支持一键「拉黑设为 R14 禁收红线」；月结 SOA 支持一键下载 `.xlsx` 样本模板、提单检索/状态筛选、自动匹配协议价跑完 R1–R14，并支持**一键批量归档全月提单至本地台账**（供次月 R8 跨月防重与货代评分卡自动比对）。
+- **R15 · Equipment, Reefer (`40RF`) & Container Coherence Auditor**：拦截普通干箱误收冷柜专属费用（`Reefer Plug-in` / `PTI` / `Genset`）、实时校验账单明细内箱号的 **ISO 6346 校验位**、核验混装柜型（如 `1×20GP + 2×40HQ`）按柜计费数量越界，并在月结 SOA 中自动抓出**跨提单重复计费同一集装箱号**的异常请款。
+- **ESLint-Style `R1–R15` Rule Matrix, Quick-Fix & Monthly SOA Batch Audit**：检查器顶部实时展示 15 条规则绿灯通过/命中状态并支持按规则过滤；针对 R1 算术差错、R2 重复项、R3 按票错按柜、R5 汇率暗扣提供 **一键试算修正 (`Quick-Fix`) 与撤回 (`Undo`)**，并在账单明细每行支持一键「拉黑设为 R14 禁收红线」；月结 SOA 支持一键下载 `.xlsx` 样本模板、提单检索/状态筛选、按 **开船日 ETD 效期 + 目的航线** 精准匹配协议价（过期协议主动警示不静默套用），并支持**一键批量归档全月提单至本地台账**。
 - **Carton Packing, CBM, IATA/Express Chargeable Weight & Container Fit Calculator**：发运参数栏内置可展开的「装箱/计费重精算器」，录入多规格外箱长宽高与毛重即实时输出总 CBM、海运拼箱 W/M、空运 IATA (`÷6000`) 与快递 (`÷5000`) 泡重差额及 14 CBM 整拼切换/装柜建议，一键回填参数即时触发 R7/R11 审计。
 
 ### 2. Local Multi-Format File Importer & Auto-Header Extractor (Zero Upload)
 - **Global Anywhere Drag-and-Drop**：将任意 `.xlsx` / `.csv` / `.tsv` / 文字型 `.pdf` 货代账单直接拖进浏览器窗口即可触发全本地解析，**自动识别单头参数**（提单号、货代抬头、柜型柜量、起运港、目的航线、贸易术语、体积毛重）并一键回填。
+- **Header-Fingerprint Auto-Preset Recall, Multi-Sheet & Multi-File Batch Merge (`v2.9`)**：保存货代列映射预设时自动提取表头指纹，同货代后续账单导入即自动识别命中（即使抬头增减行仍可稳健匹配）；支持单份 `.xlsx` 多工作表勾选合并，以及在月结 SOA 中一次拖入多份独立账单自动提取单头提单号并归并批审。
 - **Dirty Excel, Dual-Currency Columns & Merged-Cell SOA Ready**：基于 MIT `ExcelJS` 纯浏览器读取公式值，原生支持中国货代常见的**双币种并列金额列**（`USD金额` + `RMB金额` + `EUR金额`）、**双层合并 ERP 表头**自动融合、**纵向合并提单号单元格**向下填充，以及财务括号负数 `(250.00)` 与冲红/折扣行防误报（禁用含 CVE 的旧版 `.xls`）。
 - **CSV (`.csv` / `.tsv`)**：自动兼容 UTF-8 BOM 与国内 Windows Excel 导出的 **GB18030 / GBK** 中文编码。
 - **Digital PDF (`.pdf`)**：基于 `pdfjs-dist/legacy` 本地打包 Web Worker 按 `(x, y)` 坐标聚类还原表格。
@@ -47,7 +49,7 @@
 - **Interactive Calendar Timeline**：绿色（免箱期）、青色（周末/假日顺延）、虚线（FMC 未放行不计钟）、标记日（抗辩免责日）、琥珀→橙→红（T1/T2/T3+ 阶梯计费日）。
 - **US FMC 46 CFR Part 541 Statutory Compliance Engine (OSRA 2022)**：基于纯 UTC 日历精确核查 VOCC / NVOCC **30 个自然日法定开票时限（`§ 541.7`）**、**适格受票主体（`§ 541.4`）**、**最低 30 日异议窗口（`§ 541.8`）**、**6 项法定账单必备要件（`§ 541.6`）** 与 **激励原则（`§ 545.5`）**，自动判定是否触发 `46 CFR § 541.5` 法定免除付款义务。
 - **Printable A4 D&D Waiver Letter & Single-Bill Sync**：支持单柜与多柜批量模式一键生成正式 A4《D&D 逐日核算与豁免抗辩函》（中/英/双语，可一键复制附带 CFR 法律条款的抗辩邮件正文），并可将经日历核定的滞港滞箱金额一键同步至「单票审计」工作台锁定整票核减。
-- **Open-Source Carrier Templates & Custom Editor**：内置 10 大全球枢纽港参考模板，支持 `Separate` / `Combined`、工作日/自然日、自定义假日与阶梯费率及 JSON 配置导入导出。
+- **Open-Source Carrier Templates & Custom Editor**：内置 12 套全球枢纽港干箱与冷柜 (`40RF`) 参考模板及 2026–2027 跨年港口假日表，支持 `Separate` / `Combined`、工作日/自然日、自定义假日与阶梯费率及 JSON 配置导入导出。
 
 ### 4. Actionable Dispute Exports & Local IndexedDB Ledger
 - **Bilingual Dispute Sheet & Printable A4 Claim Letters (`中文` / `English` / `中英双语`)**：单票与月结 SOA 均支持一键复制交涉话术、正式 A4《Credit Note / 月结核减确认函》打印 PDF（带本机记忆公司抬头与双方签章栏）及带审计高亮的 `.xlsx` 对账反馈表。
@@ -61,18 +63,19 @@
 
 ### 6. Pre-Booking Forwarder Quote Comparator & Expanded Global Rules (v1.2–v1.7)
 - **Forwarder Quote Comparator (`报价对比`)**：支持 **FCL / LCL / AIR** 三形态同时录入 2–4 家货代报价，按标准科目与同一币种拉齐，自动补估漏报的必备起运港杂费并量化隐性汇率溢价，识别「低主运价漏项报价」；支持一键**复制定标审批摘要**、**导出双 Sheet 比价表 (`.xlsx`)**、沉淀进长期协议库，或锁定为单票事前报价基准。
-- **13 Major APAC Export Ports**：除中国 7 大出口港外，新增胡志明 (`VNSGN`)、海防 (`VNHPH`)、巴生港 (`MYPKG`)、林查班 (`THLCH`)、香港 (`HKHKG`)、高雄 (`TWKHH`) 港杂市场基准。
-- **10 Global Port D&D Reference Templates**：新增萨凡纳 (`USSAV`)、菲力斯托 (`GBFXT`)、安特卫普 (`BEANR`)、新加坡 (`SGSIN`)、墨尔本 (`AUMEL`) 阶梯模板与 2026 年英/比/新/澳法定假日表。
+- **13 APAC Origin Ports + 6 Western/APAC Destination Import Ports**：除中国及东南亚 13 大出口港外，新增洛杉矶 (`USLAX`)、纽约 (`USNYC`)、鹿特丹 (`NLRTM`)、汉堡 (`DEHAM`)、菲力斯托 (`GBFXT`)、墨尔本 (`AUMEL`) 进口目的港基准（DTHC / PierPass / Chassis / ISF / Import Customs），全面支持买方端 R6 审计。
+- **12 Global Port D&D Reference Templates & 2026–2027 Holiday Presets**：含干箱与 `40RF` 冷柜参考阶梯模板，自动合并 2026–2027 跨年欧美亚澳中 8 国港口法定假日表。
 
 ### 7. Multi-Container D&D Batch & Zero-Server Team Collaboration (v1.3)
-- **Multi-Container D&D Invoice Importer & Verifier**：支持直接导入船东/货代 Excel (`.xlsx`)、CSV 或粘贴文本中的多箱号 D&D 账单（内置一键下载 `.xlsx` 模板），逐箱套用免箱期/假日顺延/FMC 未放行重算，并实时执行 **ISO 6346 国际集装箱校验位数学验真 & 全球前 15 大船东前缀识别**，防输错箱号串单；支持点击任意箱号下钻逐日交互日历实时增减抗辩日并导出双语多柜抗辩函与 `.xlsx` 核减单。
+- **Multi-Container D&D Invoice Importer, Batch FMC `46 CFR § 541.7` Scan & Verifier**：支持直接导入船东/货代 Excel (`.xlsx`)、CSV 或粘贴文本中的多箱号 D&D 账单（内置一键下载 `.xlsx` 模板），逐箱套用免箱期/假日顺延/FMC 未放行重算，实时执行 **ISO 6346 校验位数学验真** 与 **逐箱 US FMC 30 日法定开票期扫描（超期即标注 `§ 541.5` 免付）**，并支持下钻逐日日历及导出双语多柜 A4 抗辩函与 `.xlsx` 核减单。
 - **Zero-Server Team Rule Share Links (`#fl-rules=`)**：利用浏览器原生 `CompressionStream('gzip')` 将公司自定义协议价/港口基准压缩进 URL `#hash`（永不经 HTTP 上传至任何服务器），同事打开链接经严格 Schema 校验后一键同步。
 - **Full Local Workspace Backup / Restore**：一键导出或恢复包含 `IndexedDB` 历史台账、货代列映射预设、长期协议价目表与自定义规则包的单文件 JSON 快照，换机无忧。
 
 ### 8. Contract Rate Cards, Forwarder Scorecard & Landed Cost Guard (v1.4–v1.5)
 - **Contract Rate Card Manager & Team Share**：在「规则/插件 → 协议价目表库」可视化新建、编辑、删除与微信粘贴长期协议价目表（含有效期到期警示），支持通过零服务器 `#fl-rules=gz...` 链接一键同步给同事，并在单票与月结 SOA 中自动匹配触发 R4 审计。
 - **Formal Printable A4 Credit Note Letter, Split-Currency FX Exposure & Landed-Cost Guard**：导出核减单支持在**「正式 A4 核减与 Credit Note 确认函」**（支持本机自动记忆公司抬头/经办人、逐项核减表、分币种直付拆解与双签章打印区）与**「微信/邮件纯文本」**间自由切换，同时支持逐条勾选/剔除异常项与 `.xlsx` 导出；KPI 汇总条内置可展开的「分币种/汇损拆解」与「单位落地运费与毛利保护测算器」。
-- **Forwarder Integrity Scorecard (`0–100 / A+–D`), Search & Recovery Closure Tracking**：基于本地 `IndexedDB` 历史台账自动计算每家货代的综合诚信分、零异常率、平均多收率与高频踩坑类型，支持按单号/货代关键词搜索、按「待发异议 / 交涉核减中 / 已追回核减 / 已对账结清」流转追踪实际已落袋追回金额，附月度趋势柱状图与管理层 `.xlsx` 一键导出。
+- **Invoice Revision Diff (`版本复核 v1 → v2`) & Local FIPS `SHA-256` Audit Digest (`v2.8`)**：锁定初版账单（或直接从本地台账选取 v1）后，逐项比对货代发回的更正版 v2 账单，自动标出**已删除 / 已降价 / 未修正争议项**，并重点拦截**“改 A 暗涨 B”**的隐蔽汇率上调与新增杂费（支持一键复制三语《二轮复核催改函》）；全部三类正式 A4 核减函页脚均附带纯本地确定性计算的 **`SHA-256` 防篡改存证摘要**，满足企业财务内控留痕需求。
+- **Per-Finding Auditor Resolution & Realized Credit Note Recovery Ledger (`v2.7`)**：在异常检查器中支持对单条发现标记**「认可放行 (Waive)」**或**「待补凭证 (Hold)」**并附批注，实时重算 KPI 应付总额并在正式 A4 核减函底部自动附注「经核准放行备忘」；归档至本地 `IndexedDB` 台账后支持登记**实际追回金额（支持部分折中核减）与 Credit Note / 更正单号**，在货代评分卡与管理层 `.xlsx` 报表中量化各家货代的真实追回率（%）。
 
 ---
 
@@ -86,7 +89,28 @@ npm run typecheck    # Strict TypeScript check
 npm run test         # Run full Vitest unit & fixture suite
 npm run test:coverage
 npm run build        # Build static zero-server bundle into dist/
-npm run preview      # Preview production static bundle locally
+npm run build:cli      # Bundle headless local CLI into dist-cli/freightlint.mjs
+npm run validate:rules # Validate all 4 built-in open-source JSON rule packs
+npm run smoke:release  # Verify static SPA bundle, zero trackers, HTTP serve & compiled CLI
+npm run preview        # Preview production static bundle locally
+```
+
+### Headless Local CLI (v3.0 · ERP & Script Integration)
+
+```bash
+npm run build:cli
+
+# Audit a single Excel/CSV Debit Note (table / json / md; --fail-on-error exits 1 on hard errors)
+node dist-cli/freightlint.mjs audit ./debit-note.xlsx --port CNNGB --fx USD=7.15 --format md --fail-on-error
+
+# Batch-audit an entire folder of invoices as a unified Monthly SOA
+node dist-cli/freightlint.mjs audit ./may-2026-invoices/ --soa --format json
+
+# Verify a D&D JSON config or multi-container carrier .xlsx/.csv invoice (with US FMC 46 CFR §541.7 check)
+node dist-cli/freightlint.mjs dd ./carrier-dd.xlsx --template USLAX_IMPORT_40HQ_SEPARATE --fail-on-error
+
+# Validate all built-in or custom JSON rule packs
+node dist-cli/freightlint.mjs validate-rules
 ```
 
 ---
@@ -96,27 +120,32 @@ npm run preview      # Preview production static bundle locally
 ```text
 src/
 ├── domain/                  # 100% pure TypeScript core engine (zero DOM dependency)
-│   ├── primitives/          # Fixed-point BigInt Money + DST-immune UTC IsoDate
+│   ├── primitives/          # Fixed-point BigInt Money, UTC IsoDate, ISO 6346 & FIPS SHA-256
 │   ├── normalizer/          # Bilingual freight jargon normalizer
-│   ├── audit/               # Pluggable 14-rule audit pipeline (R1–R14)
+│   ├── audit/               # Pluggable 15-rule audit pipeline (R1–R15), Resolution & v1→v2 Diff
 │   └── dd/                  # Day-by-day tiered D&D calculator, batch & FMC 46 CFR Part 541 engine
+├── cli/                     # Zero-dep headless local CLI (`freightlint audit / dd / validate-rules`)
 ├── rules/                   # Community-editable open-source JSON rule packs
 │   ├── charge-taxonomy.json
 │   ├── incoterms-matrix.json
 │   ├── port-benchmarks.json
 │   └── dd-tariffs.json
-├── importers/               # Lazy-loaded local XLSX, UTF-8/GBK CSV, PDF & text parsers
-├── exporters/               # Bilingual Dispute Sheet generator (Text, A4 Print, XLSX)
-├── storage/                 # Browser IndexedDB audit ledger & mapping presets
-├── demos/                   # 3 realistic built-in disputed scenarios
-└── ui/                      # React 19 + Tailwind CSS v4 bilingual workbench UI
+├── importers/               # Lazy-loaded local XLSX, UTF-8/GBK CSV, PDF, auto-preset & multi-sheet merger
+├── exporters/               # Bilingual Dispute Sheet generator (Text, A4 Print w/ SHA-256, XLSX)
+├── storage/                 # Browser IndexedDB audit ledger, Credit Note tracking & mapping presets
+├── demos/                   # 5 realistic built-in disputed scenarios (FCL, LCL, AIR, D&D)
+└── ui/                      # React 19 + Tailwind CSS v4 bilingual Swiss-ledger workbench UI
+scripts/
+└── smoke-release.mjs        # Zero-dependency release bundle, privacy & CLI smoke gate
 ```
 
 ---
 
-## Contributing Rules / 参与开源规则共建
+## Contributing, Security & Releases / 开源共建、安全承诺与版本记录
 
-Even without writing TypeScript, you can open a 1-file PR to contribute new port benchmarks, carrier D&D tariff templates, or regional charge aliases! See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Even without writing TypeScript, you can open a 1-file JSON PR to contribute new port benchmarks, 2027+ holiday calendars, carrier D&D templates, or charge aliases — GitHub Actions automatically validates every PR via `freightlint validate-rules`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Zero-server privacy guarantees and vulnerability disclosure policy: [SECURITY.md](SECURITY.md).
+- Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer & License
 

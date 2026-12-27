@@ -1,0 +1,48 @@
+name: FreightLint PR Quality & Rule-Pack Gate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-rules-gate:
+    name: Typecheck, Tests, CLI & Rule-Pack Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: Full unit, UI SSR & CLI test suite with coverage
+        run: npm run test:coverage
+
+      - name: Bundle headless freightlint CLI
+        run: npm run build:cli
+
+      - name: Validate all 4 open-source JSON rule packs & freshness
+        run: node dist-cli/freightlint.mjs validate-rules
+
+      - name: Build production static SPA bundle
+        run: npm run build
+
+      - name: Run zero-server bundle, privacy & compiled CLI smoke check
+        run: npm run smoke:release

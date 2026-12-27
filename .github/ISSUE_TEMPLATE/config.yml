@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing Open-Source Rules (1-File JSON Guide)
+    url: https://github.com/codeding-101/Incoterms-risk-transfer-visualization/blob/main/CONTRIBUTING.md
+    about: How to submit new port benchmarks, 2027+ holiday presets, D&D templates, or charge aliases.
+  - name: Security & Privacy Policy
+    url: https://github.com/codeding-101/Incoterms-risk-transfer-visualization/blob/main/SECURITY.md
+    about: FreightLint local-first privacy guarantees and private vulnerability reporting.
