@@ -1,15 +1,32 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { basename, extname, join, resolve } from 'node:path'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import {
   DEFAULT_RULES_PACK,
   type CurrencyCode,
   type IncotermCode,
   type TradeParty,
+  type TransportMode,
 } from '@/rules'
 import { validateRulePackJson, type RulePackKind } from '@/rules/rulePackValidator'
+import {
+  buildSingleBillGlVoucher,
+  buildSoaBatchGlVoucher,
+  serializeGlVoucherToCsv,
+  type AccountingStandardId,
+} from '@/domain/accounting/glVoucherExporter'
 import { runFreightAudit } from '@/domain/audit/auditPipeline'
 import { runBatchSoaAudit } from '@/domain/audit/batchAudit'
-import type { DestinationRegion, ShipmentContext } from '@/domain/audit/types'
+import {
+  buildPaymentInstructionText,
+  buildSingleBillPaymentInstruction,
+  buildSoaBatchPaymentInstruction,
+} from '@/domain/audit/paymentInstruction'
+import { buildBatchSoaSarif, buildSingleBillSarif } from '@/domain/audit/sarifFormatter'
+import type {
+  CustomPolicyRule,
+  DestinationRegion,
+  ShipmentContext,
+} from '@/domain/audit/types'
 import {
   evaluateContractRateCardMatch,
   type ContractRateCard,
@@ -18,15 +35,23 @@ import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { calculateDDBatch } from '@/domain/dd/ddBatchCalculator'
 import { buildDDInputFromTemplate, getDefaultDDInput } from '@/domain/dd/ddTemplates'
 import { computeAuditEvidenceStamp } from '@/domain/primitives/auditFingerprint'
+import { decryptVaultPayload, isEncryptedVaultJson } from '@/domain/primitives/encryptedVault'
+import {
+  verifyEvidenceCodeOffline,
+  type VerifiableLedgerRecord,
+} from '@/domain/primitives/evidenceVerifier'
 import { formatMoney } from '@/domain/primitives/money'
 import { evaluateRulesPackFreshness } from '@/domain/rules/benchmarkFreshness'
+import { buildBatchSoaXlsxBuffer } from '@/exporters/batchDisputeExport'
+import { buildDDBatchDisputeWorkbook } from '@/exporters/ddBatchExport'
+import { buildDisputeXlsxBuffer, type ExportLanguage } from '@/exporters/disputeSheet'
 import { mergeMappedSheets } from '@/importers/batchSheetMerger'
 import { parseCsvBuffer } from '@/importers/csvImporter'
 import { parseDDBatchRowsFromTable } from '@/importers/ddBatchParser'
 import { parseXlsxBuffer } from '@/importers/excelImporter'
 import type { ParsedSheet } from '@/importers/tabularTypes'
 
-export const CLI_VERSION = '3.0.0'
+export const CLI_VERSION = '4.0.0'
 
 export interface CliRunResult {
   exitCode: number
@@ -34,7 +59,7 @@ export interface CliRunResult {
   stderr: string
 }
 
-type OutputFormat = 'table' | 'json' | 'md'
+type OutputFormat = 'table' | 'json' | 'md' | 'sarif'
 
 interface ParsedArgs {
   command: string
@@ -127,12 +152,15 @@ function getHelpText(): string {
     `FreightLint CLI v${CLI_VERSION} — Local-First Freight Bill & D&D Auditor (100% Zero-Server)`,
     '',
     'Usage:',
-    '  freightlint audit <file-or-dir> [options]     Audit .xlsx/.csv Debit Notes or Monthly SOAs (R1–R15)',
+    '  freightlint audit <file-or-dir> [options]     Audit .xlsx/.csv Debit Notes or Monthly SOAs (R1–R18)',
     '  freightlint dd <file> [options]               Audit D&D JSON config or multi-container .xlsx/.csv',
+    '  freightlint verify <backup.json|vault.flvault> --code <XXXX-XXXX-XXXX-XXXX> [--passphrase P]',
+    '                                                Offline cryptographic SHA-256 stamp verification',
     '  freightlint validate-rules [file] [--kind K]  Validate built-in or custom JSON rule packs',
     '',
     'Audit Options:',
     '  --incoterm <code>       Override Incoterm (CIF, FOB, EXW, DDP, ...)',
+    '  --mode <FCL|LCL|AIR|EXPRESS|RAIL>  Override transport mode',
     '  --role <seller|buyer>   Party role (default: seller)',
     '  --port <UNLOCODE>       Origin port code (e.g. CNNGB, CNSHA, CNSZX)',
     '  --dest-port <UNLOCODE>  Destination import port code (e.g. USLAX, NLRTM)',
@@ -141,15 +169,45 @@ function getHelpText(): string {
     '  --etd <YYYY-MM-DD>      Shipment ETD for contract rate-card validity matching',
     '  --fx <USD=7.15,...>     Benchmark FX rates',
     '  --rate-cards <file>     Optional Contract Rate Cards JSON file',
+    '  --policies <file>       Optional Enterprise Custom Policy Rules (R14) JSON file',
     '  --soa                   Run unified Monthly SOA batch audit across all B/Ls',
-    '  --format <table|json|md>Output format (default: table)',
+    '  --lang <zh|en|bilingual>Dispute workbook language for --out .xlsx (default: bilingual)',
+    '  --format <table|json|md|sarif>  Output format (default: table)',
+    '  --out <file>            Write styled dispute .xlsx or .sarif/.json/.md report to disk',
+    '  --gl-out <file.csv>     Write balanced ERP GL Journal Voucher CSV (IAS 2 / CAS 1)',
+    '  --gl-standard <CAS_CN|IFRS_GAAP>  ERP GL chart of accounts (default: CAS_CN)',
+    '  --payment-out <file.md|json>      Write Treasury Multi-Currency Wire Authorization',
+    '  --wire-fee <amount>     Foreign SWIFT bank wire fee in settlement currency (default: 180)',
     '  --fail-on-error         Exit with code 1 if hard errors or overcharges are detected',
     '',
     'D&D Options:',
     '  --template <id-or-key>  Carrier/port D&D template (e.g. USLAX_IMPORT_40HQ_SEPARATE, 40rf)',
     '  --format <table|json|md>Output format (default: table)',
+    '  --out <file>            Write multi-container D&D dispute .xlsx or .json/.md report to disk',
     '  --fail-on-error         Exit with code 1 if overbilled or FMC § 541.7 late containers found',
   ].join('\n')
+}
+
+async function writeOutputArtifact(outPath: string, data: string | Uint8Array): Promise<string> {
+  const abs = resolve(outPath)
+  await mkdir(dirname(abs), { recursive: true })
+  await writeFile(abs, data)
+  return abs
+}
+
+async function loadCustomPoliciesJson(filePath: string): Promise<CustomPolicyRule[]> {
+  const raw = await readFile(resolve(filePath), 'utf8')
+  const json = JSON.parse(raw) as unknown
+  if (Array.isArray(json)) return json as CustomPolicyRule[]
+  if (
+    json &&
+    typeof json === 'object' &&
+    'customPolicies' in json &&
+    Array.isArray((json as { customPolicies: unknown }).customPolicies)
+  ) {
+    return (json as { customPolicies: CustomPolicyRule[] }).customPolicies
+  }
+  return []
 }
 
 async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
@@ -162,9 +220,33 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
     }
   }
 
-  const format = (String(parsed.flags.format || 'table').toLowerCase() as OutputFormat)
+  const outFile = typeof parsed.flags.out === 'string' ? parsed.flags.out : undefined
+  const outExt = outFile ? extname(outFile).toLowerCase() : ''
+  const glOutFile = typeof parsed.flags['gl-out'] === 'string' ? parsed.flags['gl-out'] : undefined
+  const glStandard: AccountingStandardId =
+    String(parsed.flags['gl-standard'] || 'CAS_CN').toUpperCase() === 'IFRS_GAAP'
+      ? 'IFRS_GAAP'
+      : 'CAS_CN'
+  const paymentOutFile =
+    typeof parsed.flags['payment-out'] === 'string' ? parsed.flags['payment-out'] : undefined
+  const wireFeeNum =
+    typeof parsed.flags['wire-fee'] === 'string' && Number.isFinite(Number(parsed.flags['wire-fee']))
+      ? Math.max(0, Number(parsed.flags['wire-fee']))
+      : undefined
+  const inferredFormat: OutputFormat =
+    parsed.flags.format !== undefined
+      ? (String(parsed.flags.format).toLowerCase() as OutputFormat)
+      : outExt === '.sarif'
+        ? 'sarif'
+        : outExt === '.json'
+          ? 'json'
+          : outExt === '.md'
+            ? 'md'
+            : 'table'
+  const format = inferredFormat
   const failOnError = Boolean(parsed.flags['fail-on-error'])
   const soaMode = Boolean(parsed.flags.soa)
+  const lang = (String(parsed.flags.lang || 'bilingual').toLowerCase() as ExportLanguage)
   const settlementCurrency = String(parsed.flags.currency || 'CNY').toUpperCase() as CurrencyCode
   const benchmarkFxRates = parseFxRates(
     typeof parsed.flags.fx === 'string' ? parsed.flags.fx : undefined,
@@ -175,6 +257,11 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
     const raw = await readFile(resolve(parsed.flags['rate-cards']), 'utf8')
     const json = JSON.parse(raw)
     if (Array.isArray(json)) contractRateCards = json as ContractRateCard[]
+  }
+
+  let customPolicies: CustomPolicyRule[] = []
+  if (typeof parsed.flags.policies === 'string') {
+    customPolicies = await loadCustomPoliciesJson(parsed.flags.policies)
   }
 
   const files = await resolveInputFiles(target)
@@ -203,7 +290,9 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
     userRole: (typeof parsed.flags.role === 'string'
       ? parsed.flags.role.toLowerCase()
       : 'seller') as TradeParty,
-    transportMode: 'FCL',
+    transportMode: (typeof parsed.flags.mode === 'string'
+      ? parsed.flags.mode.toUpperCase()
+      : 'FCL') as TransportMode,
     containerSize: '40HQ',
     containerCount: 1,
     blCount: 1,
@@ -239,7 +328,10 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
       typeof parsed.flags.incoterm === 'string'
         ? baseShipment.incoterm
         : (meta?.incoterm ?? baseShipment.incoterm),
-    transportMode: meta?.transportMode ?? baseShipment.transportMode,
+    transportMode:
+      typeof parsed.flags.mode === 'string'
+        ? baseShipment.transportMode
+        : (meta?.transportMode ?? baseShipment.transportMode),
     containerSize: meta?.containerSize ?? baseShipment.containerSize,
     containerCount: meta?.containerCount ?? baseShipment.containerCount,
     originPortCode: baseShipment.originPortCode ?? meta?.originPortCode,
@@ -255,6 +347,7 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
       defaultShipment: shipment,
       billItems,
       contractRateCards,
+      customPolicies,
       rulesPack: DEFAULT_RULES_PACK,
     })
     const stamp = computeAuditEvidenceStamp({
@@ -266,12 +359,78 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
     })
     const exitCode = failOnError && batch.counts.error > 0 ? 1 : 0
 
-    if (format === 'json') {
-      return {
-        exitCode,
-        stdout: JSON.stringify({ mode: 'soa', digest: stamp, report: batch }, null, 2),
-        stderr: '',
+    let writtenPath: string | null = null
+    if (outFile && outExt === '.xlsx') {
+      const buf = await buildBatchSoaXlsxBuffer(
+        batch,
+        shipment.forwarderName || 'Monthly SOA Forwarder',
+        lang,
+      )
+      writtenPath = await writeOutputArtifact(outFile, new Uint8Array(buf))
+    }
+
+    let glWrittenPath: string | null = null
+    if (glOutFile) {
+      const glVoucher = buildSoaBatchGlVoucher({
+        batch,
+        forwarderName: shipment.forwarderName || 'Monthly SOA Forwarder',
+        standard: glStandard,
+      })
+      const glLocale: 'zh' | 'en' = lang === 'zh' ? 'zh' : 'en'
+      glWrittenPath = await writeOutputArtifact(
+        glOutFile,
+        serializeGlVoucherToCsv(glVoucher, glLocale),
+      )
+    }
+
+    let paymentWrittenPath: string | null = null
+    if (paymentOutFile) {
+      const paySummary = buildSoaBatchPaymentInstruction({
+        batch,
+        forwarderName: shipment.forwarderName || 'Monthly SOA Forwarder',
+        foreignWireFeeInSettlementMajor: wireFeeNum,
+      })
+      const payBody =
+        extname(paymentOutFile).toLowerCase() === '.json'
+          ? JSON.stringify(paySummary, null, 2)
+          : buildPaymentInstructionText(paySummary, { locale: lang === 'zh' ? 'zh' : 'en' })
+      paymentWrittenPath = await writeOutputArtifact(paymentOutFile, payBody)
+    }
+
+    if (format === 'sarif') {
+      const sarifJson = JSON.stringify(
+        buildBatchSoaSarif({
+          batch,
+          artifactUri: basename(resolve(target)),
+          toolVersion: CLI_VERSION,
+          stamp,
+        }),
+        null,
+        2,
+      )
+      if (outFile && outExt !== '.xlsx') {
+        writtenPath = await writeOutputArtifact(outFile, sarifJson)
       }
+      return { exitCode, stdout: sarifJson, stderr: '' }
+    }
+
+    if (format === 'json') {
+      const jsonOut = JSON.stringify(
+        {
+          mode: 'soa',
+          digest: stamp,
+          ...(writtenPath ? { outputFile: writtenPath } : {}),
+          ...(glWrittenPath ? { glVoucherFile: glWrittenPath } : {}),
+          ...(paymentWrittenPath ? { paymentInstructionFile: paymentWrittenPath } : {}),
+          report: batch,
+        },
+        null,
+        2,
+      )
+      if (outFile && outExt !== '.xlsx') {
+        await writeOutputArtifact(outFile, jsonOut)
+      }
+      return { exitCode, stdout: jsonOut, stderr: '' }
     }
 
     const lines: string[] = []
@@ -308,7 +467,20 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
         )
       }
     }
-    return { exitCode, stdout: lines.join('\n'), stderr: '' }
+    if (writtenPath) {
+      lines.push(`Wrote dispute workbook: ${writtenPath}`)
+    }
+    if (glWrittenPath) {
+      lines.push(`Wrote ERP GL voucher (${glStandard}): ${glWrittenPath}`)
+    }
+    if (paymentWrittenPath) {
+      lines.push(`Wrote treasury payment instruction: ${paymentWrittenPath}`)
+    }
+    const textOut = lines.join('\n')
+    if (outFile && outExt !== '.xlsx') {
+      await writeOutputArtifact(outFile, textOut)
+    }
+    return { exitCode, stdout: textOut, stderr: '' }
   }
 
   const rateCardMatch = evaluateContractRateCardMatch(shipment, contractRateCards)
@@ -318,6 +490,7 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
       shipment,
       billItems,
       quoteItems: rateCardMatch.matchedCard?.items,
+      customPolicies,
     },
     { rulesPack: DEFAULT_RULES_PACK },
   )
@@ -330,12 +503,83 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
   })
   const exitCode = failOnError && report.counts.error > 0 ? 1 : 0
 
-  if (format === 'json') {
-    return {
-      exitCode,
-      stdout: JSON.stringify({ mode: 'single', shipment, digest: stamp, report }, null, 2),
-      stderr: '',
+  let writtenPath: string | null = null
+  if (outFile && outExt === '.xlsx') {
+    const buf = await buildDisputeXlsxBuffer({
+      shipment,
+      billItems,
+      report,
+      language: lang,
+    })
+    writtenPath = await writeOutputArtifact(outFile, new Uint8Array(buf))
+  }
+
+  let glWrittenPath: string | null = null
+  if (glOutFile) {
+    const glVoucher = buildSingleBillGlVoucher({
+      shipment,
+      billItems,
+      report,
+      standard: glStandard,
+    })
+    const glLocale: 'zh' | 'en' = lang === 'zh' ? 'zh' : 'en'
+    glWrittenPath = await writeOutputArtifact(
+      glOutFile,
+      serializeGlVoucherToCsv(glVoucher, glLocale),
+    )
+  }
+
+  let paymentWrittenPath: string | null = null
+  if (paymentOutFile) {
+    const paySummary = buildSingleBillPaymentInstruction({
+      shipment,
+      billItems,
+      report,
+      foreignWireFeeInSettlementMajor: wireFeeNum,
+    })
+    const payBody =
+      extname(paymentOutFile).toLowerCase() === '.json'
+        ? JSON.stringify(paySummary, null, 2)
+        : buildPaymentInstructionText(paySummary, { locale: lang === 'zh' ? 'zh' : 'en' })
+    paymentWrittenPath = await writeOutputArtifact(paymentOutFile, payBody)
+  }
+
+  if (format === 'sarif') {
+    const sarifJson = JSON.stringify(
+      buildSingleBillSarif({
+        report,
+        artifactUri: basename(files[0]!),
+        toolVersion: CLI_VERSION,
+        shipmentRef: shipment.shipmentRef,
+        stamp,
+      }),
+      null,
+      2,
+    )
+    if (outFile && outExt !== '.xlsx') {
+      await writeOutputArtifact(outFile, sarifJson)
     }
+    return { exitCode, stdout: sarifJson, stderr: '' }
+  }
+
+  if (format === 'json') {
+    const jsonOut = JSON.stringify(
+      {
+        mode: 'single',
+        shipment,
+        digest: stamp,
+        ...(writtenPath ? { outputFile: writtenPath } : {}),
+        ...(glWrittenPath ? { glVoucherFile: glWrittenPath } : {}),
+        ...(paymentWrittenPath ? { paymentInstructionFile: paymentWrittenPath } : {}),
+        report,
+      },
+      null,
+      2,
+    )
+    if (outFile && outExt !== '.xlsx') {
+      await writeOutputArtifact(outFile, jsonOut)
+    }
+    return { exitCode, stdout: jsonOut, stderr: '' }
   }
 
   const lines: string[] = []
@@ -379,8 +623,21 @@ async function runAuditCommand(parsed: ParsedArgs): Promise<CliRunResult> {
       )
     }
   }
+  if (writtenPath) {
+    lines.push(`Wrote dispute workbook: ${writtenPath}`)
+  }
+  if (glWrittenPath) {
+    lines.push(`Wrote ERP GL voucher (${glStandard}): ${glWrittenPath}`)
+  }
+  if (paymentWrittenPath) {
+    lines.push(`Wrote treasury payment instruction: ${paymentWrittenPath}`)
+  }
 
-  return { exitCode, stdout: lines.join('\n'), stderr: '' }
+  const textOut = lines.join('\n')
+  if (outFile && outExt !== '.xlsx') {
+    await writeOutputArtifact(outFile, textOut)
+  }
+  return { exitCode, stdout: textOut, stderr: '' }
 }
 
 async function runDDCommand(parsed: ParsedArgs): Promise<CliRunResult> {
@@ -449,14 +706,34 @@ async function runDDCommand(parsed: ParsedArgs): Promise<CliRunResult> {
     baseInput = buildDDInputFromTemplate(tpl, {}, DEFAULT_RULES_PACK)
   }
 
+  const outFile = typeof parsed.flags.out === 'string' ? parsed.flags.out : undefined
+  const outExt = outFile ? extname(outFile).toLowerCase() : ''
+
   const summary = calculateDDBatch(baseInput, rows)
   const exitCode =
     failOnError && (summary.overbilledContainerCount > 0 || summary.fmcLateContainerCount > 0)
       ? 1
       : 0
 
+  let writtenPath: string | null = null
+  if (outFile && outExt === '.xlsx') {
+    const blob = await buildDDBatchDisputeWorkbook(summary, {
+      templateName: typeof parsed.flags.template === 'string' ? parsed.flags.template : undefined,
+      blNo: basename(abs).replace(/\.[^.]+$/, ''),
+    })
+    writtenPath = await writeOutputArtifact(outFile, new Uint8Array(await blob.arrayBuffer()))
+  }
+
   if (format === 'json') {
-    return { exitCode, stdout: JSON.stringify({ mode: 'batch_dd', summary }, null, 2), stderr: '' }
+    const jsonOut = JSON.stringify(
+      { mode: 'batch_dd', ...(writtenPath ? { outputFile: writtenPath } : {}), summary },
+      null,
+      2,
+    )
+    if (outFile && outExt !== '.xlsx') {
+      await writeOutputArtifact(outFile, jsonOut)
+    }
+    return { exitCode, stdout: jsonOut, stderr: '' }
   }
 
   const ccy = summary.currency
@@ -480,7 +757,11 @@ async function runDDCommand(parsed: ParsedArgs): Promise<CliRunResult> {
           `| ${c.row.containerNo} | ${formatMoney(c.billedMinor, ccy)} | ${formatMoney(c.auditedMinor, ccy)} | -${formatMoney(c.recoverableMinor, ccy)} | ${c.fmcObligationEliminated ? `LATE (+${c.fmcDaysOverdue}d)` : 'OK'} |`,
       ),
     ]
-    return { exitCode, stdout: mdLines.join('\n'), stderr: '' }
+    const mdOut = mdLines.join('\n')
+    if (outFile && outExt !== '.xlsx') {
+      await writeOutputArtifact(outFile, mdOut)
+    }
+    return { exitCode, stdout: mdOut, stderr: '' }
   }
 
   const lines = [
@@ -495,8 +776,13 @@ async function runDDCommand(parsed: ParsedArgs): Promise<CliRunResult> {
       (c) =>
         `  - ${c.row.containerNo}: billed ${formatMoney(c.billedMinor, ccy)} | audited ${formatMoney(c.auditedMinor, ccy)} | recoverable -${formatMoney(c.recoverableMinor, ccy)}${c.fmcObligationEliminated ? ` [§541.5 LATE +${c.fmcDaysOverdue}d]` : ''}`,
     ),
+    ...(writtenPath ? [`Wrote D&D dispute workbook: ${writtenPath}`] : []),
   ]
-  return { exitCode, stdout: lines.join('\n'), stderr: '' }
+  const textOut = lines.join('\n')
+  if (outFile && outExt !== '.xlsx') {
+    await writeOutputArtifact(outFile, textOut)
+  }
+  return { exitCode, stdout: textOut, stderr: '' }
 }
 
 function inferRulePackKind(filePath: string): RulePackKind | null {
@@ -575,6 +861,96 @@ async function runValidateRulesCommand(parsed: ParsedArgs): Promise<CliRunResult
   return { exitCode, stdout: lines.join('\n'), stderr: '' }
 }
 
+async function runVerifyCommand(parsed: ParsedArgs): Promise<CliRunResult> {
+  const target = parsed.positionals[0]
+  const code = typeof parsed.flags.code === 'string' ? parsed.flags.code : ''
+  const format = String(parsed.flags.format || 'table').toLowerCase()
+  const passphrase =
+    typeof parsed.flags.passphrase === 'string' ? parsed.flags.passphrase : undefined
+
+  if (!target || !code) {
+    return {
+      exitCode: 2,
+      stdout: '',
+      stderr:
+        'Error: usage `freightlint verify <workspace-backup.json|vault.flvault> --code <XXXX-XXXX-XXXX-XXXX> [--passphrase <secret>]`.',
+    }
+  }
+
+  const rawText = await readFile(resolve(target), 'utf8')
+  let sourceKind: 'encrypted_vault' | 'plaintext_backup' = 'plaintext_backup'
+  let snapshotObj: unknown
+
+  if (isEncryptedVaultJson(rawText)) {
+    sourceKind = 'encrypted_vault'
+    if (!passphrase) {
+      return {
+        exitCode: 2,
+        stdout: '',
+        stderr:
+          'Error: input file is an AES-256-GCM encrypted .flvault; supply --passphrase <secret>.',
+      }
+    }
+    try {
+      const decrypted = await decryptVaultPayload(rawText, passphrase)
+      snapshotObj = JSON.parse(decrypted)
+    } catch (err) {
+      return {
+        exitCode: 1,
+        stdout: '',
+        stderr: `Vault decryption failed: ${err instanceof Error ? err.message : String(err)}`,
+      }
+    }
+  } else {
+    snapshotObj = JSON.parse(rawText) as unknown
+  }
+
+  const snapshot = (snapshotObj && typeof snapshotObj === 'object' ? snapshotObj : {}) as {
+    ledgerRecords?: VerifiableLedgerRecord[]
+    customPolicies?: CustomPolicyRule[]
+  }
+  const records = Array.isArray(snapshot.ledgerRecords)
+    ? snapshot.ledgerRecords
+    : Array.isArray(snapshotObj)
+      ? (snapshotObj as VerifiableLedgerRecord[])
+      : []
+  const policies = Array.isArray(snapshot.customPolicies) ? snapshot.customPolicies : []
+
+  const result = verifyEvidenceCodeOffline(code, records, {
+    rulesPack: DEFAULT_RULES_PACK,
+    customPolicies: policies,
+  })
+  const exitCode = result.matched ? 0 : 1
+
+  if (format === 'json') {
+    return {
+      exitCode,
+      stdout: JSON.stringify({ mode: 'verify', sourceKind, result }, null, 2),
+      stderr: '',
+    }
+  }
+
+  if (result.matched && result.match) {
+    const m = result.match
+    const out = [
+      `[VERIFIED] SHA-256 ${result.normalizedCode} (${m.matchKind}) via ${sourceKind}`,
+      `  Shipment Ref : ${m.shipmentRef}`,
+      `  Forwarder    : ${m.forwarderName}`,
+      `  Invoiced     : ${formatMoney(m.totalBilledMinor, m.settlementCurrency)}`,
+      `  Disputed     : -${formatMoney(m.totalHardDisputedMinor, m.settlementCurrency)}`,
+      `  Payable      : ${formatMoney(m.auditedPayableMinor, m.settlementCurrency)}`,
+      `  Checked      : ${result.checkedRecordCount} archived record(s)`,
+    ].join('\n')
+    return { exitCode: 0, stdout: out, stderr: '' }
+  }
+
+  return {
+    exitCode: 1,
+    stdout: `[NOT MATCHED] SHA-256 ${result.normalizedCode || code} did not match any of ${result.checkedRecordCount} archived record(s) in ${basename(target)} (${sourceKind}).`,
+    stderr: '',
+  }
+}
+
 /**
  * Pure entry point for the headless FreightLint CLI engine.
  * Exit codes follow ESLint conventions: 0 = pass, 1 = findings/validation error, 2 = CLI usage/input error.
@@ -592,6 +968,7 @@ export async function runCli(argv: string[]): Promise<CliRunResult> {
   try {
     if (parsed.command === 'audit') return await runAuditCommand(parsed)
     if (parsed.command === 'dd') return await runDDCommand(parsed)
+    if (parsed.command === 'verify') return await runVerifyCommand(parsed)
     if (parsed.command === 'validate-rules') return await runValidateRulesCommand(parsed)
     return {
       exitCode: 2,
