@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileText, Printer, ShieldCheck, X } from 'lucide-react'
 import type { BatchSoaAuditReport } from '@/domain/audit/batchAudit'
+import { computeAuditEvidenceStamp } from '@/domain/primitives/auditFingerprint'
 import { formatMoney } from '@/domain/primitives/money'
 import type { ExportLanguage } from '@/exporters/disputeSheet'
 import type { Locale } from '../../i18n'
@@ -68,6 +69,20 @@ export function SoaClaimPrintModal({
   const visibleShipments = onlyFlaggedBls
     ? batchReport.shipments.filter((s) => s.hasIssues)
     : batchReport.shipments
+  const evidenceStamp = computeAuditEvidenceStamp({
+    kind: 'monthly_soa_claim',
+    forwarderName,
+    settlementCurrency: ccy,
+    totalShipments: batchReport.totalShipments,
+    totalBilledMinor: batchReport.totalBilledMinor,
+    totalHardDisputedMinor: batchReport.totalHardDisputedMinor,
+    auditedPayableMinor: batchReport.auditedPayableMinor,
+    shipments: visibleShipments.map((s) => ({
+      blNo: s.blNo,
+      billed: s.report.totalBilledMinor,
+      disputed: s.report.totalHardDisputedMinor,
+    })),
+  })
 
   const modalContent = (
     <div
@@ -349,6 +364,16 @@ export function SoaClaimPrintModal({
                 </p>
               </div>
             </footer>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-[10px] text-zinc-400">
+              <span>
+                {isEn
+                  ? 'Generated 100% locally by FreightLint (Zero-Server Deterministic SOA Engine).'
+                  : '本确认函由 FreightLint 纯本地确定性月结引擎生成（数据不出本机）。'}
+              </span>
+              <span className="font-mono text-zinc-500" title={`SHA-256: ${evidenceStamp.sha256}`}>
+                SHA-256: {evidenceStamp.shortCode}
+              </span>
+            </div>
           </article>
         </div>
 

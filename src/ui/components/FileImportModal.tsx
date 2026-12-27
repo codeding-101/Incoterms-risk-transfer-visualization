@@ -18,6 +18,7 @@ import {
   applyColumnMapping,
   detectColumnMapping,
 } from '@/importers/columnMapper'
+import { mergeMappedSheets } from '@/importers/batchSheetMerger'
 import {
   extractDebitNoteMetadata,
   type ExtractedDebitNoteMetadata,
@@ -39,6 +40,7 @@ import type {
 } from '@/importers/tabularTypes'
 import {
   deleteMappingPreset,
+  findMatchingPreset,
   loadMappingPresets,
   saveMappingPreset,
 } from '@/storage/mappingPresets'
@@ -126,27 +128,46 @@ export function FileImportModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [sheets, setSheets] = useState<ParsedSheet[]>([])
+  const [sheetFallbackBlLabels, setSheetFallbackBlLabels] = useState<string[]>([])
   const [activeSheetIdx, setActiveSheetIdx] = useState(0)
+  const [selectedSheetIndices, setSelectedSheetIndices] = useState<Set<number>>(() => new Set([0]))
   const [mapping, setMapping] = useState<ColumnMapping>({ headerRowIndex: 0, columns: {} })
   const [applyDetectedMeta, setApplyDetectedMeta] = useState(true)
 
   const [presets, setPresets] = useState<SavedMappingPreset[]>(() => loadMappingPresets())
   const [presetName, setPresetName] = useState('')
   const [selectedPresetId, setSelectedPresetId] = useState('')
+  const [autoMatchedPresetNote, setAutoMatchedPresetNote] = useState<string | null>(null)
 
   const activeSheet = sheets[activeSheetIdx]
 
   useEffect(() => {
     if (activeSheet) {
-      setMapping(detectColumnMapping(activeSheet))
-      setSelectedPresetId('')
+      const autoHit = findMatchingPreset(activeSheet, presets)
+      if (autoHit) {
+        setMapping({
+          headerRowIndex: autoHit.matchedHeaderRowIndex,
+          columns: { ...autoHit.preset.mapping.columns },
+        })
+        setSelectedPresetId(autoHit.preset.id)
+        setAutoMatchedPresetNote(
+          `${autoHit.preset.name} (${Math.round(autoHit.score * 100)}%)`,
+        )
+      } else {
+        setMapping(detectColumnMapping(activeSheet))
+        setSelectedPresetId('')
+        setAutoMatchedPresetNote(null)
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSheet])
 
   const maxColCount = useMemo(() => {
     if (!activeSheet) return 0
     return activeSheet.rows.reduce((max, row) => Math.max(max, row.length), 0)
   }, [activeSheet])
+
+  const isMultiSheetMerge = sheets.length > 1 && selectedSheetIndices.size > 1
 
   const mappedResult = useMemo(() => {
     if (!activeSheet) return null
@@ -156,25 +177,74 @@ export function FileImportModal({
     })
   }, [activeSheet, mapping, shipment, rulesPack])
 
+  const mergedBatchResult = useMemo(() => {
+    if (!isMultiSheetMerge) return null
+    const chosenIndices = Array.from(selectedSheetIndices)
+      .filter((i) => i >= 0 && i < sheets.length)
+      .sort((a, b) => a - b)
+    const chosenSheets = chosenIndices.map((i) => sheets[i]!)
+    const chosenLabels = chosenIndices.map((i) => sheetFallbackBlLabels[i] ?? sheets[i]!.name)
+    const activePosition = chosenIndices.indexOf(activeSheetIdx)
+    return mergeMappedSheets(chosenSheets, {
+      shipment,
+      rulesPack,
+      presets,
+      target,
+      mappingOverrides: activePosition >= 0 ? { [activePosition]: mapping } : undefined,
+      fallbackBlLabels: chosenLabels,
+    })
+  }, [
+    isMultiSheetMerge,
+    selectedSheetIndices,
+    sheets,
+    sheetFallbackBlLabels,
+    activeSheetIdx,
+    shipment,
+    rulesPack,
+    presets,
+    target,
+    mapping,
+  ])
+
   const detectedMeta = useMemo(() => {
+    if (mergedBatchResult?.mergedMetadata) return mergedBatchResult.mergedMetadata
     if (!activeSheet) return null
     const meta = extractDebitNoteMetadata(activeSheet, mapping.headerRowIndex)
     return meta.detectedCount > 0 ? meta : null
-  }, [activeSheet, mapping.headerRowIndex])
+  }, [mergedBatchResult, activeSheet, mapping.headerRowIndex])
 
   const taxonomyById = useMemo(
     () => new Map(rulesPack.taxonomy.charges.map((c) => [c.id, c])),
     [rulesPack.taxonomy.charges],
   )
 
-  const handleFile = async (file: File) => {
+  const handleFiles = async (fileList: File[]) => {
+    if (fileList.length === 0) return
     setLoading(true)
     setErrorMsg(null)
     try {
-      const parsed = await parseFreightFile(file)
-      setFileName(file.name)
-      setSheets(parsed)
+      const collectedSheets: ParsedSheet[] = []
+      const collectedLabels: string[] = []
+      for (const f of fileList) {
+        const parsed = await parseFreightFile(f)
+        for (const s of parsed) {
+          collectedSheets.push(
+            fileList.length > 1 ? { ...s, name: `${f.name.replace(/\.[^.]+$/, '')} · ${s.name}` } : s,
+          )
+          collectedLabels.push(f.name)
+        }
+      }
+      setFileName(
+        fileList.length === 1
+          ? fileList[0]!.name
+          : locale === 'zh'
+            ? `${fileList[0]!.name} 等 ${fileList.length} 个文件`
+            : `${fileList[0]!.name} + ${fileList.length - 1} more file(s)`,
+      )
+      setSheets(collectedSheets)
+      setSheetFallbackBlLabels(collectedLabels)
       setActiveSheetIdx(0)
+      setSelectedSheetIndices(new Set(collectedSheets.map((_, idx) => idx)))
     } catch (err) {
       if (err instanceof FileImportError) {
         if (err.code === 'UNSUPPORTED_LEGACY_XLS') {
@@ -204,7 +274,7 @@ export function FileImportModal({
 
   useEffect(() => {
     if (initialFile) {
-      void handleFile(initialFile)
+      void handleFiles([initialFile])
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFile])
@@ -219,7 +289,9 @@ export function FileImportModal({
         sourceType: 'xlsx',
       },
     ])
+    setSheetFallbackBlLabels(['sample-debit-note.xlsx'])
     setActiveSheetIdx(0)
+    setSelectedSheetIndices(new Set([0]))
   }
 
   const handleLoadDualCurrencySheet = () => {
@@ -232,7 +304,9 @@ export function FileImportModal({
         sourceType: 'xlsx',
       },
     ])
+    setSheetFallbackBlLabels(['sample-dual-currency-debit-note.xlsx'])
     setActiveSheetIdx(0)
+    setSelectedSheetIndices(new Set([0]))
   }
 
   const handleDownloadSampleXlsx = async () => {
@@ -270,13 +344,18 @@ export function FileImportModal({
 
   const handleSavePreset = () => {
     if (!presetName.trim()) return
-    const updated = saveMappingPreset(presetName, mapping)
+    const headerRow =
+      activeSheet && mapping.headerRowIndex >= 0
+        ? activeSheet.rows[mapping.headerRowIndex]
+        : undefined
+    const updated = saveMappingPreset(presetName, mapping, headerRow)
     setPresets(updated)
     setPresetName('')
   }
 
   const handleApplyPreset = (presetId: string) => {
     setSelectedPresetId(presetId)
+    setAutoMatchedPresetNote(null)
     const found = presets.find((p) => p.id === presetId)
     if (found) {
       setMapping({
@@ -289,17 +368,35 @@ export function FileImportModal({
   const handleDeletePreset = (id: string) => {
     const updated = deleteMappingPreset(id)
     setPresets(updated)
-    if (selectedPresetId === id) setSelectedPresetId('')
+    if (selectedPresetId === id) {
+      setSelectedPresetId('')
+      setAutoMatchedPresetNote(null)
+    }
   }
 
+  const toggleMergeSheet = (idx: number) => {
+    setSelectedSheetIndices((prev) => {
+      const next = new Set(prev)
+      if (next.has(idx)) {
+        if (next.size > 1) next.delete(idx)
+      } else {
+        next.add(idx)
+      }
+      return next
+    })
+  }
+
+  const effectivePreviewRows = mergedBatchResult?.rows ?? mappedResult?.rows ?? []
+  const effectiveSkippedCount = mergedBatchResult?.skippedCount ?? mappedResult?.skippedRows.length ?? 0
+
   const handleConfirmImport = (mode: 'replace' | 'append') => {
-    if (!mappedResult || mappedResult.rows.length === 0) return
+    if (effectivePreviewRows.length === 0) return
     const ts = Date.now()
-    const billItems = mappedResult.rows.map((r, i) => ({
+    const billItems = effectivePreviewRows.map((r, i) => ({
       ...r.item,
       id: `file-bill-${ts}-${i + 1}`,
     }))
-    const quoteItems = mappedResult.rows.map((r, i) => ({
+    const quoteItems = effectivePreviewRows.map((r, i) => ({
       ...r.quoteItem,
       id: `file-quote-${ts}-${i + 1}`,
     }))
@@ -311,7 +408,7 @@ export function FileImportModal({
     )
   }
 
-  const mappedRowCount = mappedResult?.rows.length ?? 0
+  const mappedRowCount = effectivePreviewRows.length
 
   return (
     <div
@@ -370,8 +467,8 @@ export function FileImportModal({
                 onDrop={(e) => {
                   e.preventDefault()
                   setIsDragging(false)
-                  const file = e.dataTransfer.files[0]
-                  if (file) void handleFile(file)
+                  const dropped = Array.from(e.dataTransfer.files)
+                  if (dropped.length > 0) void handleFiles(dropped)
                 }}
                 onClick={() => fileInputRef.current?.click()}
                 className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${
@@ -383,11 +480,12 @@ export function FileImportModal({
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   accept=".xlsx,.csv,.tsv,.pdf"
                   className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) void handleFile(file)
+                    const picked = Array.from(e.target.files ?? [])
+                    if (picked.length > 0) void handleFiles(picked)
                     e.target.value = ''
                   }}
                 />
@@ -400,13 +498,13 @@ export function FileImportModal({
                       ? '正在本地解析文件...'
                       : 'Parsing file locally...'
                     : locale === 'zh'
-                      ? '拖拽货代对账单到这里，或点击选择本地文件'
-                      : 'Drag & drop Debit Note here, or click to browse'}
+                      ? '拖拽单份或多份货代对账单到这里，或点击选择本地文件'
+                      : 'Drag & drop one or multiple Debit Notes here, or click to browse'}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
                   {locale === 'zh'
-                    ? '支持 .xlsx（Excel）、.csv（自动兼容 UTF-8 与 Windows GBK）、.pdf（电子版文字型 Debit Note）'
-                    : 'Supports .xlsx (Excel), .csv (UTF-8 & GBK auto-detect), and digital text-based .pdf'}
+                    ? '支持多文件批量归并（月结 SOA 自动打标提单号）、多 Sheet 合并、UTF-8/GBK CSV 与电子版文字型 PDF'
+                    : 'Supports multi-file batch merge (auto-tags B/Ls for SOA), multi-sheet XLSX merge, UTF-8/GBK CSV & digital PDF'}
                 </p>
               </div>
 
@@ -489,21 +587,40 @@ export function FileImportModal({
                 </div>
 
                 {sheets.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    {sheets.map((s, idx) => (
-                      <button
-                        key={s.name + idx}
-                        type="button"
-                        onClick={() => setActiveSheetIdx(idx)}
-                        className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold ${
-                          idx === activeSheetIdx
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {s.name}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-zinc-500">
+                      {locale === 'zh'
+                        ? `多表勾选合并 (${selectedSheetIndices.size}/${sheets.length})：`
+                        : `Merge Sheets (${selectedSheetIndices.size}/${sheets.length}):`}
+                    </span>
+                    {sheets.map((s, idx) => {
+                      const checked = selectedSheetIndices.has(idx)
+                      return (
+                        <div
+                          key={s.name + idx}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold ${
+                            idx === activeSheetIdx
+                              ? 'border-zinc-900 bg-zinc-900 text-white'
+                              : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleMergeSheet(idx)}
+                            aria-label={`Include ${s.name}`}
+                            className="h-3 w-3 cursor-pointer rounded accent-zinc-700"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setActiveSheetIdx(idx)}
+                            className="cursor-pointer"
+                          >
+                            {s.name}
+                          </button>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -597,6 +714,13 @@ export function FileImportModal({
                       </option>
                     ))}
                   </select>
+                  {autoMatchedPresetNote && (
+                    <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      {locale === 'zh'
+                        ? `表头指纹自动命中：${autoMatchedPresetNote}`
+                        : `Auto-Matched Preset: ${autoMatchedPresetNote}`}
+                    </span>
+                  )}
                   {selectedPresetId && (
                     <button
                       type="button"
@@ -743,19 +867,19 @@ export function FileImportModal({
               </div>
 
               {/* Mapped Preview Summary */}
-              {mappedResult && (
+              {(mappedResult || mergedBatchResult) && (
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="flex items-center gap-1.5 font-semibold text-zinc-900">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                       {locale === 'zh'
-                        ? `步骤 2：已成功提取 ${mappedRowCount} 条费用明细（自动略过 ${mappedResult.skippedRows.length} 行抬头/合计行）`
-                        : `Step 2: Ready to import ${mappedRowCount} line items (${mappedResult.skippedRows.length} header/footer rows skipped)`}
+                        ? `步骤 2：已成功提取 ${mappedRowCount} 条费用明细${isMultiSheetMerge ? `（已合并 ${selectedSheetIndices.size} 张工作表）` : ''}（自动略过 ${effectiveSkippedCount} 行抬头/合计行）`
+                        : `Step 2: Ready to import ${mappedRowCount} line items${isMultiSheetMerge ? ` (merged ${selectedSheetIndices.size} sheets)` : ''} (${effectiveSkippedCount} header/footer rows skipped)`}
                     </span>
                   </div>
                   {mappedRowCount > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {mappedResult.rows.slice(0, 8).map((r) => {
+                      {effectivePreviewRows.slice(0, 8).map((r) => {
                         const entry = r.canonicalId ? taxonomyById.get(r.canonicalId) : undefined
                         return (
                           <span

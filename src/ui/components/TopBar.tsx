@@ -64,7 +64,7 @@ export function TopBar({
             <span className="text-[14px] font-semibold tracking-tight text-zinc-950">
               {t.appName}
             </span>
-            <span className="font-mono text-[11px] text-zinc-400">v2.5</span>
+            <span className="font-mono text-[11px] text-zinc-400">v3.0</span>
           </div>
         </div>
 

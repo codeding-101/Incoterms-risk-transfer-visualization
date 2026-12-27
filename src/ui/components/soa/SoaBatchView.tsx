@@ -198,7 +198,7 @@ export function SoaBatchView({
                   : 'Monthly Statement of Account (SOA) Batch Auditor'}
               </h1>
               <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
-                R1–R14
+                R1–R15
               </span>
               {activePolicyCount > 0 && (
                 <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800">
@@ -210,8 +210,8 @@ export function SoaBatchView({
             </div>
             <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R14 确定性审计规则（含 R4 协议价、R8 跨月防重、航线/税点与企业红线）。'
-                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 14 deterministic audit rules (R1–R14 including R4 contracts, R8 prior-ledger, R12/R13 lane/VAT & R14 company policies).'}
+                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R15 确定性审计规则（含 R4 协议价、R8 跨月防重、航线/税点、企业红线与 R15 柜型箱号核查）。'
+                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 15 deterministic audit rules (R1–R15 including R4 contracts, R8 prior-ledger, R12/R13 lane/VAT, R14 company policies & R15 equipment/container checks).'}
             </p>
           </div>
         </div>
@@ -536,9 +536,15 @@ export function SoaBatchView({
                           {s.billItems.length} {locale === 'zh' ? '行' : 'lines'}
                         </span>
                         {s.matchedRateCardName && (
-                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                          <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700">
                             {locale === 'zh' ? '协议：' : 'Card: '}
                             {s.matchedRateCardName}
+                          </span>
+                        )}
+                        {!s.matchedRateCardName && s.expiredRateCardName && (
+                          <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            {locale === 'zh' ? '协议已过期未套用：' : 'Expired Card Skipped: '}
+                            {s.expiredRateCardName}
                           </span>
                         )}
                       </div>
@@ -625,8 +631,8 @@ export function SoaBatchView({
                     {s.report.findings.length === 0 ? (
                       <p className="text-xs text-emerald-700">
                         {locale === 'zh'
-                          ? '该提单所有费用均通过 R1–R14 校验，未发现多收或重复计费。'
-                          : 'All charges on this B/L passed R1–R14 deterministic audit checks.'}
+                          ? '该提单所有费用均通过 R1–R15 校验，未发现多收或重复计费。'
+                          : 'All charges on this B/L passed R1–R15 deterministic audit checks.'}
                       </p>
                     ) : (
                       <ul className="space-y-2">

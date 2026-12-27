@@ -10,7 +10,8 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import type { AuditFinding, AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import type { FindingDecision } from '@/domain/audit/resolution'
 import { filterAuditReportByFindingIds } from '@/domain/audit/landedCost'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import {
@@ -44,6 +45,7 @@ interface DisputeExportModalProps {
   shipment: ShipmentContext
   billItems: BillLineItem[]
   report: AuditReport
+  waivedFindings?: Array<{ finding: AuditFinding; decision: FindingDecision }>
   ddInput?: DDCalculationInput
   ddResult?: DDCalculationResult | null
   defaultIncludeDD: boolean
@@ -55,6 +57,7 @@ export function DisputeExportModal({
   shipment,
   billItems,
   report,
+  waivedFindings = [],
   ddInput,
   ddResult,
   defaultIncludeDD,
@@ -397,6 +400,7 @@ export function DisputeExportModal({
               shipment={shipment}
               billItems={billItems}
               report={filteredReport}
+              waivedFindings={waivedFindings}
               ddResult={ddResult}
               includeDD={includeDD}
               language={exportLang}

@@ -43,6 +43,7 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     trade_lane: '航线合规错配',
     tax_vat: '免税/税点异常',
     custom_policy: '企业红线',
+    equipment: '设备/箱号一致性',
   },
   en: {
     arithmetic: 'Arithmetic',
@@ -60,6 +61,7 @@ export const CATEGORY_LABELS: Record<Locale, Record<AuditCategory, string>> = {
     trade_lane: 'Trade-Lane Audit',
     tax_vat: 'Freight VAT / Tax',
     custom_policy: 'Company Policy',
+    equipment: 'Equipment / Cntr',
   },
 }
 

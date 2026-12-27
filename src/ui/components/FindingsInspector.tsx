@@ -19,6 +19,11 @@ import type {
   ShipmentContext,
 } from '@/domain/audit/types'
 import { getFixableFindings, getQuickFixSuggestion } from '@/domain/audit/quickFix'
+import {
+  getEffectiveDecision,
+  type FindingDecision,
+  type FindingDecisionMap,
+} from '@/domain/audit/resolution'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { formatMoney } from '@/domain/primitives/money'
 import { CATEGORY_LABELS, SEVERITY_LABELS, UI_TEXT, type Locale } from '../i18n'
@@ -38,6 +43,7 @@ const RULE_MATRIX = [
   { code: 'R12', id: 'R12_TRADE_LANE_GEO_AUDIT', zh: '航线', en: 'Lane' },
   { code: 'R13', id: 'R13_FREIGHT_VAT_TAX_AUDIT', zh: '税点', en: 'VAT' },
   { code: 'R14', id: 'R14_CUSTOM_POLICY', zh: '红线', en: 'Policy' },
+  { code: 'R15', id: 'R15_EQUIPMENT_AND_CONTAINER_AUDIT', zh: '设备', en: 'Equip' },
 ] as const
 
 interface FindingsInspectorProps {
@@ -46,6 +52,12 @@ interface FindingsInspectorProps {
   shipment?: ShipmentContext
   billItems?: BillLineItem[]
   selectedLineId: string | null
+  findingDecisions?: FindingDecisionMap
+  waivedCount?: number
+  pendingEvidenceCount?: number
+  waivedAmountMinor?: number
+  onUpdateDecision?: (findingId: string, decision: FindingDecision) => void
+  onResetDecisions?: () => void
   onLocateLine: (lineItemId: string) => void
   onApplyQuickFix?: (finding: AuditFinding) => void
   onApplyAllQuickFixes?: () => void
@@ -66,6 +78,12 @@ export function FindingsInspector({
   shipment,
   billItems,
   selectedLineId,
+  findingDecisions,
+  waivedCount = 0,
+  pendingEvidenceCount = 0,
+  waivedAmountMinor = 0,
+  onUpdateDecision,
+  onResetDecisions,
   onLocateLine,
   onApplyQuickFix,
   onApplyAllQuickFixes,
@@ -142,8 +160,8 @@ export function FindingsInspector({
               >
                 <ShieldCheck className="h-3 w-3 text-zinc-500" />
                 {locale === 'zh'
-                  ? `R1–R14 (${ruleHitMap.size} 命中)`
-                  : `R1–R14 (${ruleHitMap.size} hit)`}
+                  ? `R1–R15 (${ruleHitMap.size} 命中)`
+                  : `R1–R15 (${ruleHitMap.size} hit)`}
               </button>
               {onOpenPolicies && (
                 <button
@@ -180,7 +198,7 @@ export function FindingsInspector({
             </div>
           </div>
 
-          {/* Deterministic Live R1-R14 Rule Coverage Matrix */}
+          {/* Deterministic Live R1-R15 Rule Coverage Matrix */}
           {showMatrix && (
             <div className="mt-2.5 flex flex-wrap gap-1">
               {RULE_MATRIX.map((r) => {
@@ -264,6 +282,26 @@ export function FindingsInspector({
             )}
           </div>
 
+          {/* Auditor Waiver / Pending-Evidence Summary Strip */}
+          {(waivedCount > 0 || pendingEvidenceCount > 0) && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] text-zinc-700">
+              <span className="num-tabular font-medium">
+                {locale === 'zh'
+                  ? `已核准放行 ${waivedCount} 项${pendingEvidenceCount > 0 ? ` · 待补证 ${pendingEvidenceCount} 项` : ''}${waivedAmountMinor > 0 ? `（调减核减额 ${formatMoney(waivedAmountMinor, report.settlementCurrency)}）` : ''}`
+                  : `${waivedCount} waived${pendingEvidenceCount > 0 ? ` · ${pendingEvidenceCount} pending` : ''}${waivedAmountMinor > 0 ? ` (${formatMoney(waivedAmountMinor, report.settlementCurrency)} adjusted)` : ''}`}
+              </span>
+              {onResetDecisions && (
+                <button
+                  type="button"
+                  onClick={onResetDecisions}
+                  className="cursor-pointer whitespace-nowrap font-semibold text-zinc-900 underline underline-offset-2"
+                >
+                  {locale === 'zh' ? '全部恢复核减' : 'Reset All'}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Contextual R8 Prior-Ledger Self-Match Control Banner */}
           {onToggleR8Bypass && (r8HasHistoricalMatch || r8HitCount > 0) && (
             <div
@@ -309,6 +347,9 @@ export function FindingsInspector({
           ) : (
             filteredFindings.map((finding) => {
               const isFocused = selectedLineId === finding.lineItemId
+              const decision = getEffectiveDecision(findingDecisions, finding.id)
+              const isWaived = decision.status === 'waive'
+              const isPendingEvidence = decision.status === 'pending_evidence'
               const styles =
                 finding.severity === 'error'
                   ? {
@@ -333,9 +374,13 @@ export function FindingsInspector({
                   key={finding.id}
                   onClick={() => onLocateLine(finding.lineItemId)}
                   className={`cursor-pointer border-l-2 p-3.5 transition ${
-                    isFocused
-                      ? 'border-l-zinc-900 bg-zinc-50'
-                      : 'border-l-transparent bg-white hover:bg-zinc-50/70'
+                    isWaived
+                      ? 'border-l-zinc-300 bg-zinc-50/50 opacity-80'
+                      : isPendingEvidence
+                        ? 'border-l-amber-400 bg-amber-50/20'
+                        : isFocused
+                          ? 'border-l-zinc-900 bg-zinc-50'
+                          : 'border-l-transparent bg-white hover:bg-zinc-50/70'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -349,28 +394,67 @@ export function FindingsInspector({
                       <span className="font-mono text-[10px] text-zinc-400">
                         {finding.ruleId}
                       </span>
+                      {isWaived && (
+                        <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+                          {locale === 'zh' ? '已核准放行' : 'Waived'}
+                        </span>
+                      )}
+                      {isPendingEvidence && (
+                        <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          {locale === 'zh' ? '待补凭证' : 'Pending Info'}
+                        </span>
+                      )}
                     </div>
 
                     {finding.disputedAmountMinor > 0 && (
-                      <span className={`num-tabular shrink-0 text-xs font-semibold ${styles.amount}`}>
+                      <span
+                        className={`num-tabular shrink-0 text-xs font-semibold ${
+                          isWaived ? 'text-zinc-400 line-through' : styles.amount
+                        }`}
+                      >
                         {finding.isAdvisory ? t.advisoryAmount : t.disputableAmount}{' '}
                         {formatMoney(finding.disputedAmountMinor, report.settlementCurrency)}
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-1.5 text-xs font-semibold text-zinc-900">
+                  <h3 className={`mt-1.5 text-xs font-semibold ${isWaived ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
                     {locale === 'zh' ? finding.titleZh : finding.titleEn}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-600">
                     {locale === 'zh' ? finding.detailZh : finding.detailEn}
                   </p>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-2">
-                    {onApplyQuickFix && shipment && billItems ? (
-                      (() => {
+                  {onUpdateDecision && (isWaived || isPendingEvidence) && (
+                    <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="text"
+                        value={decision.note ?? ''}
+                        onChange={(e) =>
+                          onUpdateDecision(finding.id, {
+                            ...decision,
+                            note: e.target.value,
+                          })
+                        }
+                        placeholder={
+                          isWaived
+                            ? locale === 'zh'
+                              ? '填写放行依据（如：业务总监邮件特批旺季临时加费）'
+                              : 'Approval note (e.g. Ops Director email pre-approved PSS)'
+                            : locale === 'zh'
+                              ? '填写待补证备注（如：待货代提供船东原始水单）'
+                              : 'Pending note (e.g. awaiting carrier official receipt)'
+                        }
+                        className="w-full rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-800 focus:border-zinc-900 focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!isWaived && onApplyQuickFix && shipment && billItems && (() => {
                         const fix = getQuickFixSuggestion(finding, shipment, billItems)
-                        if (!fix) return <span />
+                        if (!fix) return null
                         return (
                           <button
                             type="button"
@@ -384,10 +468,49 @@ export function FindingsInspector({
                             {locale === 'zh' ? fix.labelZh : fix.labelEn}
                           </button>
                         )
-                      })()
-                    ) : (
-                      <span />
-                    )}
+                      })()}
+
+                      {onUpdateDecision && (
+                        isWaived || isPendingEvidence ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onUpdateDecision(finding.id, { status: 'dispute' })
+                            }}
+                            className="cursor-pointer rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
+                          >
+                            {locale === 'zh' ? '恢复核减' : 'Restore Dispute'}
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onUpdateDecision(finding.id, { status: 'waive', note: decision.note })
+                              }}
+                              className="cursor-pointer rounded border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:border-zinc-400 hover:text-zinc-950"
+                            >
+                              {locale === 'zh' ? '认可放行' : 'Waive'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onUpdateDecision(finding.id, {
+                                  status: 'pending_evidence',
+                                  note: decision.note,
+                                })
+                              }}
+                              className="cursor-pointer rounded border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:border-amber-400 hover:text-amber-800"
+                            >
+                              {locale === 'zh' ? '待补证' : 'Hold'}
+                            </button>
+                          </>
+                        )
+                      )}
+                    </div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900">
                       <Crosshair className="h-3 w-3" />
                       {t.clickToLocate}
@@ -409,7 +532,7 @@ export function FindingsInspector({
               <h3 className="text-xs font-semibold text-white">{t.ddPreviewTitle}</h3>
             </div>
             <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-300">
-              USLAX 40HQ
+              {ddResult.currency} · {ddResult.mode === 'combined' ? 'Combined' : 'Separate'}
             </span>
           </div>
 

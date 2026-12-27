@@ -14,6 +14,12 @@ import {
   type ShipmentContext,
 } from '@/domain/audit/auditPipeline'
 import { applyAllQuickFixes, applyQuickFix } from '@/domain/audit/quickFix'
+import {
+  applyFindingDecisions,
+  type FindingDecision,
+  type FindingDecisionMap,
+} from '@/domain/audit/resolution'
+import { buildSampleBaitAndSwitchV2 } from '@/domain/audit/revisionDiff'
 import type { BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
 import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
 import { getDefaultDDInput } from '@/domain/dd/ddTemplates'
@@ -31,6 +37,7 @@ import {
   listLedgerRecords,
   restoreLedgerBackup,
   saveLedgerRecord,
+  updateLedgerRecordSettlement,
   updateLedgerRecordStatus,
   type LedgerDisputeStatus,
   type LedgerRecord,
@@ -63,6 +70,7 @@ import { DemoBar } from './ui/components/DemoBar'
 import { KpiSummaryStrip } from './ui/components/KpiSummaryStrip'
 import { ShipmentContextPanel } from './ui/components/ShipmentContextPanel'
 import { BillEditorTable } from './ui/components/BillEditorTable'
+import type { RevisionBaselineSnapshot } from './ui/components/RevisionDiffPanel'
 import { FindingsInspector } from './ui/components/FindingsInspector'
 import { TextPasteModal } from './ui/components/TextPasteModal'
 import type { Locale } from './ui/i18n'
@@ -144,8 +152,10 @@ export function App() {
     [customRuleOverrides],
   )
 
-  const [editorTab, setEditorTab] = useState<'bill' | 'quote'>('bill')
+  const [editorTab, setEditorTab] = useState<'bill' | 'quote' | 'diff'>('bill')
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [findingDecisions, setFindingDecisions] = useState<FindingDecisionMap>({})
+  const [revisionBaseline, setRevisionBaseline] = useState<RevisionBaselineSnapshot | null>(null)
   const [quickFixUndoBillItems, setQuickFixUndoBillItems] = useState<BillLineItem[] | null>(null)
   const [pasteTarget, setPasteTarget] = useState<'bill' | 'quote' | null>(null)
   const [fileImportTarget, setFileImportTarget] = useState<'bill' | 'quote' | 'soa' | null>(null)
@@ -396,7 +406,7 @@ export function App() {
     return singleBillPriorRefs.some((r) => r.shipmentRef.trim().toLowerCase() === ref)
   }, [shipment.shipmentRef, singleBillPriorRefs])
 
-  const report = useMemo(
+  const rawReport = useMemo(
     () =>
       runFreightAudit(
         {
@@ -410,6 +420,83 @@ export function App() {
       ),
     [shipment, billItems, quoteItems, bypassSingleBillR8, singleBillPriorRefs, customPolicies, activeRulesPack],
   )
+
+  const resolvedAudit = useMemo(
+    () => applyFindingDecisions(rawReport, findingDecisions),
+    [rawReport, findingDecisions],
+  )
+  const report = resolvedAudit.effectiveReport
+
+  const handleUpdateFindingDecision = (findingId: string, decision: FindingDecision) => {
+    setFindingDecisions((prev) => {
+      if (decision.status === 'dispute' && !decision.note?.trim()) {
+        const next = { ...prev }
+        delete next[findingId]
+        return next
+      }
+      return {
+        ...prev,
+        [findingId]: {
+          ...decision,
+          decidedAt: new Date().toISOString().slice(0, 10),
+        },
+      }
+    })
+  }
+
+  const handleResetFindingDecisions = () => {
+    setFindingDecisions({})
+  }
+
+  const handleLockCurrentAsRevisionBaseline = () => {
+    setRevisionBaseline({
+      label: `${shipment.shipmentRef || 'Current v1'} · ${new Date().toISOString().slice(0, 10)}`,
+      capturedAt: new Date().toISOString(),
+      items: billItems.map((b) => ({ ...b })),
+      report: rawReport,
+    })
+    showToast(
+      locale === 'zh'
+        ? '已锁定当前账单为初版 v1，现在可导入或修改更正版 v2 进行逐项防回潮比对'
+        : 'Locked current invoice as v1 baseline — import or edit v2 to inspect diff',
+    )
+  }
+
+  const handleSelectLedgerAsRevisionBaseline = (rec: LedgerRecord) => {
+    const baseReport = runFreightAudit(
+      {
+        shipment: rec.shipment,
+        billItems: rec.billItems,
+        quoteItems: rec.quoteItems,
+        customPolicies,
+      },
+      { rulesPack: activeRulesPack },
+    )
+    setRevisionBaseline({
+      label: `${rec.shipmentRef} · ${rec.savedAt.slice(0, 10)} (台账)`,
+      capturedAt: rec.savedAt,
+      items: rec.billItems.map((b) => ({ ...b })),
+      report: baseReport,
+    })
+  }
+
+  const handleLoadDemoBaitAndSwitch = () => {
+    const snapshot: RevisionBaselineSnapshot = {
+      label: `${shipment.shipmentRef || 'Demo v1'} · 初版账单`,
+      capturedAt: new Date().toISOString(),
+      items: billItems.map((b) => ({ ...b })),
+      report: rawReport,
+    }
+    setRevisionBaseline(snapshot)
+    setQuickFixUndoBillItems(billItems.map((b) => ({ ...b })))
+    setBillItems(buildSampleBaitAndSwitchV2(billItems))
+    setEditorTab('diff')
+    showToast(
+      locale === 'zh'
+        ? '已生成货代更正版 v2 演示样本（含暗涨汇率与新增操作费）'
+        : 'Generated sample bait-and-switch revised v2 invoice for diff audit',
+    )
+  }
 
   const ddResult = useMemo(() => {
     try {
@@ -461,6 +548,8 @@ export function App() {
       setHasLinkedDD(false)
     }
     setSelectedLineId(null)
+    setFindingDecisions({})
+    setRevisionBaseline(null)
     setQuickFixUndoBillItems(null)
     setEditorTab('bill')
   }
@@ -469,6 +558,8 @@ export function App() {
     setActiveScenarioId(null)
     setActiveLedgerRecordId(null)
     setBypassSingleBillR8(false)
+    setFindingDecisions({})
+    setRevisionBaseline(null)
     setShipment({
       ...BLANK_SHIPMENT_CONTEXT,
       benchmarkFxRates: { ...BLANK_SHIPMENT_CONTEXT.benchmarkFxRates },
@@ -589,6 +680,7 @@ export function App() {
     } else if (fileImportTarget === 'bill') {
       setBillItems((prev) => (mode === 'replace' ? importedBills : [...prev, ...importedBills]))
       setQuickFixUndoBillItems(null)
+      setFindingDecisions({})
       setBypassSingleBillR8(false)
       if (detectedMeta) {
         setActiveScenarioId(null)
@@ -671,6 +763,7 @@ export function App() {
     setQuoteItems([])
     setHasLinkedDD(false)
     setSelectedLineId(null)
+    setFindingDecisions({})
     setQuickFixUndoBillItems(null)
     setEditorTab('bill')
     setActiveView('audit')
@@ -754,6 +847,8 @@ export function App() {
       billItems,
       quoteItems,
       report,
+      findingDecisions,
+      waivedCount: resolvedAudit.waivedCount,
       ddInput: includeDD ? ddInput : undefined,
       ddResult: includeDD && ddResult ? ddResult : undefined,
     })
@@ -790,6 +885,7 @@ export function App() {
       setHasLinkedDD(false)
     }
     setSelectedLineId(null)
+    setFindingDecisions(record.findingDecisions ? { ...record.findingDecisions } : {})
     setEditorTab('bill')
     setActiveView('audit')
   }
@@ -801,6 +897,19 @@ export function App() {
 
   const handleUpdateLedgerStatus = async (id: string, status: LedgerDisputeStatus) => {
     const refreshed = await updateLedgerRecordStatus(id, status)
+    setLedgerRecords(refreshed)
+  }
+
+  const handleUpdateLedgerSettlement = async (
+    id: string,
+    patch: {
+      disputeStatus?: LedgerDisputeStatus
+      actualRecoveredMinor?: number | null
+      creditNoteRef?: string | null
+      settledAt?: string | null
+    },
+  ) => {
+    const refreshed = await updateLedgerRecordSettlement(id, patch)
     setLedgerRecords(refreshed)
   }
 
@@ -926,6 +1035,8 @@ export function App() {
               report={report}
               shipment={shipment}
               billItems={billItems}
+              waivedCount={resolvedAudit.waivedCount}
+              waivedAmountMinor={resolvedAudit.waivedAmountMinor}
             />
 
             <ShipmentContextPanel
@@ -957,16 +1068,28 @@ export function App() {
                     handleSaveContractRateCard(name, items, shipment)
                   }
                   onQuickBlockLine={handleQuickBlockLine}
+                  revisionBaseline={revisionBaseline}
+                  ledgerRecords={ledgerRecords}
+                  onLockCurrentAsBaseline={handleLockCurrentAsRevisionBaseline}
+                  onSelectLedgerAsBaseline={handleSelectLedgerAsRevisionBaseline}
+                  onLoadDemoBaitAndSwitch={handleLoadDemoBaitAndSwitch}
+                  onClearRevisionBaseline={() => setRevisionBaseline(null)}
                 />
               </div>
 
               <div className="xl:col-span-4">
                 <FindingsInspector
                   locale={locale}
-                  report={report}
+                  report={rawReport}
                   shipment={shipment}
                   billItems={billItems}
                   selectedLineId={selectedLineId}
+                  findingDecisions={findingDecisions}
+                  waivedCount={resolvedAudit.waivedCount}
+                  pendingEvidenceCount={resolvedAudit.pendingEvidenceCount}
+                  waivedAmountMinor={resolvedAudit.waivedAmountMinor}
+                  onUpdateDecision={handleUpdateFindingDecision}
+                  onResetDecisions={handleResetFindingDecisions}
                   onLocateLine={handleLocateLine}
                   onApplyQuickFix={handleApplyQuickFix}
                   onApplyAllQuickFixes={handleApplyAllQuickFixes}
@@ -1056,6 +1179,7 @@ export function App() {
                 records={ledgerRecords}
                 onReopenRecord={handleReopenRecord}
                 onUpdateStatus={(id, st) => void handleUpdateLedgerStatus(id, st)}
+                onUpdateSettlement={(id, patch) => void handleUpdateLedgerSettlement(id, patch)}
                 onDeleteRecord={(id) => void handleDeleteRecord(id)}
                 onClearAll={() => void handleClearLedger()}
                 onRestoreBackup={handleRestoreLedger}
@@ -1097,6 +1221,7 @@ export function App() {
             shipment={shipment}
             billItems={billItems}
             report={report}
+            waivedFindings={resolvedAudit.waivedFindings}
             ddInput={ddInput}
             ddResult={ddResult}
             defaultIncludeDD={activeView === 'dd' || hasLinkedDD}

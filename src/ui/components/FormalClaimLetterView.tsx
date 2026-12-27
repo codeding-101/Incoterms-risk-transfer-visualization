@@ -1,7 +1,9 @@
-import type { AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import type { AuditFinding, AuditReport, BillLineItem, ShipmentContext } from '@/domain/audit/types'
+import type { FindingDecision } from '@/domain/audit/resolution'
 import { computeCurrencyBreakdown } from '@/domain/audit/currencyBreakdown'
 import type { DDCalculationResult } from '@/domain/dd/ddCalculator'
 import { getDisputeReasonMeta } from '@/domain/dd/ddTemplates'
+import { computeAuditEvidenceStamp } from '@/domain/primitives/auditFingerprint'
 import { formatMoney } from '@/domain/primitives/money'
 import type { ExportLanguage } from '@/exporters/disputeSheet'
 
@@ -9,6 +11,7 @@ interface FormalClaimLetterViewProps {
   shipment: ShipmentContext
   billItems: BillLineItem[]
   report: AuditReport
+  waivedFindings?: Array<{ finding: AuditFinding; decision: FindingDecision }>
   ddResult?: DDCalculationResult | null
   includeDD: boolean
   language: ExportLanguage
@@ -20,6 +23,7 @@ export function FormalClaimLetterView({
   shipment,
   billItems,
   report,
+  waivedFindings = [],
   ddResult,
   includeDD,
   language,
@@ -30,6 +34,17 @@ export function FormalClaimLetterView({
   const isBi = language === 'bilingual'
   const ccy = report.settlementCurrency
   const today = new Date().toISOString().slice(0, 10)
+  const evidenceStamp = computeAuditEvidenceStamp({
+    kind: 'single_bill_claim',
+    shipmentRef: shipment.shipmentRef ?? '',
+    incoterm: shipment.incoterm,
+    settlementCurrency: ccy,
+    totalBilledMinor: report.totalBilledMinor,
+    totalHardDisputedMinor: report.totalHardDisputedMinor,
+    auditedPayableMinor: report.auditedPayableMinor,
+    findingIds: report.findings.map((f) => f.id),
+    waivedIds: waivedFindings.map((w) => w.finding.id),
+  })
   const currencySplit = computeCurrencyBreakdown(shipment, billItems, report)
   const showCurrencySplit =
     currencySplit.isMultiCurrency || currencySplit.totalFxMarkupLossMinor > 0
@@ -309,6 +324,34 @@ export function FormalClaimLetterView({
         </section>
       )}
 
+      {/* Approved / Waived Variances Memo */}
+      {waivedFindings.length > 0 && (
+        <section className="mt-4 rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-[11px]">
+          <h4 className="font-semibold uppercase tracking-wider text-zinc-900">
+            {isEn
+              ? `Approved Variances Memo (${waivedFindings.length} Waived Item(s) — Not Claimed)`
+              : isBi
+                ? `经核准放行备忘（共 ${waivedFindings.length} 项不计入核减） / Approved Variances Memo`
+                : `经审批认可放行备忘（共 ${waivedFindings.length} 项已放行，不计入本次核减）`}
+          </h4>
+          <ul className="mt-1.5 space-y-1 text-zinc-600">
+            {waivedFindings.map(({ finding, decision }) => (
+              <li key={finding.id}>
+                <span className="font-mono text-[10px] text-zinc-500">[{finding.ruleId}]</span>{' '}
+                <span className="font-medium text-zinc-800">
+                  {isEn ? finding.titleEn : finding.titleZh}
+                </span>
+                {decision.note?.trim() && (
+                  <span className="ml-1.5 text-zinc-500">
+                    — {isEn ? 'Basis' : '放行依据'}：{decision.note.trim()}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Dual Signature & Confirmation Footer */}
       <footer className="mt-6 grid grid-cols-2 gap-6 border-t border-zinc-200 pt-4 text-xs">
         <div className="space-y-6">
@@ -339,11 +382,19 @@ export function FormalClaimLetterView({
         </div>
       </footer>
 
-      <p className="mt-4 text-[10px] text-zinc-400">
-        {isEn
-          ? 'Generated locally by FreightLint (Zero-Server Deterministic Audit Engine). Settlement remains subject to executed freight agreements and B/L terms.'
-          : '本确认函由 FreightLint 纯本地确定性审计引擎生成（数据不出本机）。金额依据录入数据与参考规则自动核算，正式结算请以合同与提单约定为准。'}
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-[10px] text-zinc-400">
+        <span>
+          {isEn
+            ? 'Generated locally by FreightLint (Zero-Server Deterministic Audit Engine). Subject to executed contracts & B/L terms.'
+            : '本确认函由 FreightLint 纯本地确定性审计引擎生成（数据不出本机），正式结算以合同与提单约定为准。'}
+        </span>
+        <span
+          className="font-mono text-zinc-500"
+          title={`SHA-256: ${evidenceStamp.sha256}`}
+        >
+          SHA-256: {evidenceStamp.shortCode}
+        </span>
+      </div>
     </article>
   )
 }

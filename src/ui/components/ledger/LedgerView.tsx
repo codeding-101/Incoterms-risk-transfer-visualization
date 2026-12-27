@@ -3,9 +3,11 @@ import {
   AlertCircle,
   Award,
   BarChart3,
+  Check,
   Clock,
   Database,
   Download,
+  Edit3,
   FileSpreadsheet,
   FolderOpen,
   Search,
@@ -13,17 +15,19 @@ import {
   Trash2,
   TrendingUp,
   Upload,
+  X,
 } from 'lucide-react'
 import {
   computeLedgerAnalytics,
   getEffectiveDisputeStatus,
+  getEffectiveRealizedMinor,
   parseLedgerBackup,
   serializeLedgerBackup,
   type ForwarderGrade,
   type LedgerDisputeStatus,
   type LedgerRecord,
 } from '@/storage/auditLedger'
-import { formatMoney } from '@/domain/primitives/money'
+import { formatMoney, fromMinor, toMinor } from '@/domain/primitives/money'
 import { buildLedgerManagementWorkbook } from '@/exporters/ledgerAnalyticsExport'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
@@ -66,6 +70,15 @@ interface LedgerViewProps {
   records: LedgerRecord[]
   onReopenRecord: (record: LedgerRecord) => void
   onUpdateStatus?: (id: string, status: LedgerDisputeStatus) => void
+  onUpdateSettlement?: (
+    id: string,
+    patch: {
+      disputeStatus?: LedgerDisputeStatus
+      actualRecoveredMinor?: number | null
+      creditNoteRef?: string | null
+      settledAt?: string | null
+    },
+  ) => void
   onDeleteRecord: (id: string) => void
   onClearAll: () => void
   onRestoreBackup: (records: LedgerRecord[], mode: 'merge' | 'replace') => Promise<void>
@@ -76,6 +89,7 @@ export function LedgerView({
   records,
   onReopenRecord,
   onUpdateStatus,
+  onUpdateSettlement,
   onDeleteRecord,
   onClearAll,
   onRestoreBackup,
@@ -86,6 +100,41 @@ export function LedgerView({
   const [backupMsg, setBackupMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | LedgerDisputeStatus>('all')
+  const [editingRecId, setEditingRecId] = useState<string | null>(null)
+  const [editRecoveredMajor, setEditRecoveredMajor] = useState('')
+  const [editCnRef, setEditCnRef] = useState('')
+
+  const startEditSettlement = (rec: LedgerRecord) => {
+    const curMinor = getEffectiveRealizedMinor(rec)
+    setEditingRecId(rec.id)
+    setEditRecoveredMajor(
+      rec.actualRecoveredMinor !== undefined
+        ? String(fromMinor(rec.actualRecoveredMinor, rec.settlementCurrency))
+        : curMinor > 0
+          ? String(fromMinor(curMinor, rec.settlementCurrency))
+          : String(fromMinor(rec.totalHardDisputedMinor, rec.settlementCurrency)),
+    )
+    setEditCnRef(rec.creditNoteRef ?? '')
+  }
+
+  const saveEditSettlement = (rec: LedgerRecord) => {
+    const trimmed = editRecoveredMajor.trim()
+    const parsed = trimmed === '' ? null : Number(trimmed)
+    const minor =
+      parsed !== null && Number.isFinite(parsed) && parsed >= 0
+        ? toMinor(parsed, rec.settlementCurrency)
+        : null
+    const nextStatus: LedgerDisputeStatus | undefined =
+      minor !== null && minor > 0 && getEffectiveDisputeStatus(rec) === 'disputing'
+        ? 'recovered'
+        : undefined
+    onUpdateSettlement?.(rec.id, {
+      actualRecoveredMinor: minor,
+      creditNoteRef: editCnRef.trim() || null,
+      ...(nextStatus ? { disputeStatus: nextStatus } : {}),
+    })
+    setEditingRecId(null)
+  }
 
   const analytics = useMemo(() => computeLedgerAnalytics(records), [records])
   const filteredRecords = useMemo(() => {
@@ -366,7 +415,7 @@ export function LedgerView({
                       <th className="px-4 py-2 font-medium">{locale === 'zh' ? '货代 / 高频异常项' : 'Forwarder / Top Issues'}</th>
                       <th className="px-2.5 py-2 text-center font-medium">{locale === 'zh' ? '合规评级' : 'Grade'}</th>
                       <th className="px-2.5 py-2 text-right font-medium">{locale === 'zh' ? '票数 / 正常率' : 'Audits / Clean'}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{locale === 'zh' ? '累计核减额' : 'Caught Savings'}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{locale === 'zh' ? '主张核减 / 实收追回' : 'Claimed / Realized'}</th>
                       <th className="px-4 py-2 text-right font-medium">{locale === 'zh' ? '多收率' : 'Overbill %'}</th>
                     </tr>
                   </thead>
@@ -405,8 +454,10 @@ export function LedgerView({
                           <div className="font-semibold text-red-700">
                             {formatMoney(stat.totalSavedMinor, stat.currency)}
                           </div>
-                          <div className="text-[10px] text-zinc-400">
-                            / {formatMoney(stat.totalBilledMinor, stat.currency)}
+                          <div className="text-[10px] text-zinc-500">
+                            {stat.recoveryRatePct !== null
+                              ? `${locale === 'zh' ? '实收 ' : 'Rec. '}${formatMoney(stat.realizedRecoveredMinor, stat.currency)} (${stat.recoveryRatePct}%)`
+                              : `/ ${formatMoney(stat.totalBilledMinor, stat.currency)}`}
                           </div>
                         </td>
                         <td className="num-tabular whitespace-nowrap px-4 py-2.5 text-right">
@@ -559,30 +610,47 @@ export function LedgerView({
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs">
                 <thead className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] text-zinc-500">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">{locale === 'zh' ? '归档时间' : 'Saved At'}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5 font-medium">{locale === 'zh' ? '归档时间' : 'Saved At'}</th>
                     <th className="px-3 py-2.5 font-medium">{locale === 'zh' ? '单号 / 货代 / 条款' : 'Ref / Forwarder / Term'}</th>
-                    <th className="px-3 py-2.5 text-right font-medium">{locale === 'zh' ? '账单总额' : 'Invoiced'}</th>
-                    <th className="px-3 py-2.5 text-right font-medium">{locale === 'zh' ? '可核减额' : 'Disputed'}</th>
-                    <th className="px-3 py-2.5 font-medium">{locale === 'zh' ? '关联 D&D' : 'D&D'}</th>
-                    <th className="px-3 py-2.5 font-medium">{locale === 'zh' ? '核减闭环状态' : 'Status'}</th>
-                    <th className="px-4 py-2.5 text-right font-medium">{locale === 'zh' ? '操作' : 'Actions'}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{locale === 'zh' ? '账单总额' : 'Invoiced'}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{locale === 'zh' ? '主张核减' : 'Claimed'}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{locale === 'zh' ? '实收追回 / CN 单号' : 'Realized / CN #'}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-medium">{locale === 'zh' ? '关联 D&D' : 'D&D'}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-medium">{locale === 'zh' ? '核减闭环状态' : 'Status'}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{locale === 'zh' ? '操作' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
                   {filteredRecords.map((rec) => {
                     const status = getEffectiveDisputeStatus(rec)
                     const meta = STATUS_META[status]
+                    const realizedMinor = getEffectiveRealizedMinor(rec)
+                    const recRate =
+                      rec.totalHardDisputedMinor > 0 && realizedMinor > 0
+                        ? Math.min(
+                            100,
+                            Math.round((realizedMinor / rec.totalHardDisputedMinor) * 100),
+                          )
+                        : null
+                    const isEditing = editingRecId === rec.id
                     return (
                       <tr key={rec.id} className="bg-white hover:bg-zinc-50/70">
                         <td className="num-tabular whitespace-nowrap px-4 py-2.5 text-zinc-500">
                           {rec.savedAt.slice(0, 16).replace('T', ' ')}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="font-mono text-xs font-semibold text-zinc-900">
-                            {rec.shipmentRef}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-xs font-semibold text-zinc-900">
+                              {rec.shipmentRef}
+                            </span>
+                            {rec.waivedCount && rec.waivedCount > 0 && (
+                              <span className="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 text-[10px] font-medium text-zinc-600">
+                                {locale === 'zh' ? `含 ${rec.waivedCount} 放行` : `${rec.waivedCount} waived`}
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 text-[11px] text-zinc-500">
                             {rec.forwarderName} ·{' '}
@@ -595,6 +663,80 @@ export function LedgerView({
                         <td className="num-tabular whitespace-nowrap px-3 py-2.5 text-right font-semibold text-red-700">
                           {formatMoney(rec.totalHardDisputedMinor, rec.settlementCurrency)}
                         </td>
+                        <td className="num-tabular px-3 py-2.5 text-right">
+                          {isEditing ? (
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={editRecoveredMajor}
+                                  onChange={(e) => setEditRecoveredMajor(e.target.value)}
+                                  placeholder={locale === 'zh' ? '实收追回额' : 'Recovered'}
+                                  className="num-tabular w-24 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-right text-[11px] text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => saveEditSettlement(rec)}
+                                  className="cursor-pointer rounded bg-zinc-950 p-1 text-white hover:bg-zinc-800"
+                                  aria-label={locale === 'zh' ? '保存核销' : 'Save recovery'}
+                                >
+                                  <Check className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingRecId(null)}
+                                  className="cursor-pointer rounded border border-zinc-200 bg-white p-1 text-zinc-500 hover:bg-zinc-100"
+                                  aria-label={locale === 'zh' ? '取消' : 'Cancel'}
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                              <input
+                                type="text"
+                                value={editCnRef}
+                                onChange={(e) => setEditCnRef(e.target.value)}
+                                placeholder={locale === 'zh' ? 'CN / 更正单号' : 'Credit Note #'}
+                                className="w-36 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 focus:border-zinc-900 focus:outline-none"
+                              />
+                            </div>
+                          ) : (
+                            <div className="inline-flex flex-col items-end">
+                              <div className="inline-flex items-center gap-1 whitespace-nowrap">
+                                <span
+                                  className={`whitespace-nowrap font-semibold ${
+                                    realizedMinor > 0 ? 'text-emerald-700' : 'text-zinc-400'
+                                  }`}
+                                >
+                                  {realizedMinor > 0
+                                    ? formatMoney(realizedMinor, rec.settlementCurrency)
+                                    : '—'}
+                                </span>
+                                {recRate !== null && (
+                                  <span className="rounded bg-emerald-50 px-1 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                    {recRate}%
+                                  </span>
+                                )}
+                                {onUpdateSettlement && (
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditSettlement(rec)}
+                                    title={locale === 'zh' ? '登记实际追回金额与 CN 单号' : 'Record actual CN recovery'}
+                                    className="cursor-pointer rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                              {rec.creditNoteRef && (
+                                <span className="mt-0.5 font-mono text-[10px] text-zinc-500">
+                                  {rec.creditNoteRef}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5">
                           {rec.ddSnapshot ? (
                             <span className="num-tabular inline-flex items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
@@ -605,14 +747,14 @@ export function LedgerView({
                             <span className="text-zinc-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="whitespace-nowrap px-3 py-2.5">
                           <select
                             value={status}
                             aria-label={locale === 'zh' ? '核减状态' : 'Dispute status'}
                             onChange={(e) =>
                               onUpdateStatus?.(rec.id, e.target.value as LedgerDisputeStatus)
                             }
-                            className={`cursor-pointer rounded border px-2 py-0.5 text-[11px] font-semibold focus:outline-none ${meta.cls}`}
+                            className={`cursor-pointer whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-semibold focus:outline-none ${meta.cls}`}
                           >
                             {(['pending', 'disputing', 'recovered', 'settled'] as const).map((opt) => (
                               <option key={opt} value={opt}>

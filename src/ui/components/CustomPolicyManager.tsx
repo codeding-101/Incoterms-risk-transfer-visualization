@@ -93,7 +93,9 @@ export function CustomPolicyManager({
   const [copiedShare, setCopiedShare] = useState(false)
 
   const enabledCount = policies.filter((p) => p.enabled).length
-  const ports = Object.entries(activeRulesPack.portBenchmarks.ports)
+  const ports = Object.entries(activeRulesPack.portBenchmarks.ports).filter(
+    ([, p]) => p.role !== 'destination',
+  )
   const charges = activeRulesPack.taxonomy.charges
   const chargeById = new Map(charges.map((c) => [c.id, c]))
 

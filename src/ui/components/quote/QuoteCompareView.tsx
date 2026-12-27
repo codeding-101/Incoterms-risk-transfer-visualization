@@ -67,7 +67,9 @@ export function QuoteCompareView({
   const [copiedApproval, setCopiedApproval] = useState(false)
   const [exportingXlsx, setExportingXlsx] = useState(false)
 
-  const ports = Object.entries(rulesPack.portBenchmarks.ports)
+  const ports = Object.entries(rulesPack.portBenchmarks.ports).filter(
+    ([, p]) => p.role !== 'destination',
+  )
   const result = useMemo(
     () =>
       compareForwarderQuotes({

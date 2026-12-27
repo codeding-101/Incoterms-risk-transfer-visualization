@@ -16,9 +16,18 @@ interface KpiSummaryStripProps {
   report: AuditReport
   shipment?: ShipmentContext
   billItems?: BillLineItem[]
+  waivedCount?: number
+  waivedAmountMinor?: number
 }
 
-export function KpiSummaryStrip({ locale, report, shipment, billItems }: KpiSummaryStripProps) {
+export function KpiSummaryStrip({
+  locale,
+  report,
+  shipment,
+  billItems,
+  waivedCount = 0,
+  waivedAmountMinor = 0,
+}: KpiSummaryStripProps) {
   const t = UI_TEXT[locale]
   const ccy = report.settlementCurrency
   const [showAllocator, setShowAllocator] = useState(false)
@@ -115,11 +124,15 @@ export function KpiSummaryStrip({ locale, report, shipment, billItems }: KpiSumm
             {formatMoney(report.totalHardDisputedMinor, ccy)}
           </p>
           <p className="mt-1.5 text-[11px] text-zinc-400">
-            {report.totalAdvisoryDisputedMinor > 0
-              ? `${t.kpiAdvisoryHint} +${formatMoney(report.totalAdvisoryDisputedMinor, ccy)}`
-              : locale === 'zh'
-                ? '同行多重异常已去重封顶'
-                : 'Deduplicated per line item'}
+            {waivedCount > 0
+              ? locale === 'zh'
+                ? `已认可放行 ${waivedCount} 项（调减 ${formatMoney(waivedAmountMinor, ccy)}）`
+                : `${waivedCount} waived (${formatMoney(waivedAmountMinor, ccy)} adjusted)`
+              : report.totalAdvisoryDisputedMinor > 0
+                ? `${t.kpiAdvisoryHint} +${formatMoney(report.totalAdvisoryDisputedMinor, ccy)}`
+                : locale === 'zh'
+                  ? '同行多重异常已去重封顶'
+                  : 'Deduplicated per line item'}
           </p>
         </div>
 
@@ -179,7 +192,7 @@ export function KpiSummaryStrip({ locale, report, shipment, billItems }: KpiSumm
             </div>
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-400">
-            {locale === 'zh' ? '14 项确定性规则实时校验' : '14 deterministic rules evaluated'}
+            {locale === 'zh' ? '15 项确定性规则实时校验' : '15 deterministic rules evaluated'}
           </p>
         </div>
       </section>

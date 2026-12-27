@@ -273,9 +273,17 @@ export function DDBatchPanel({
             {formatMoney(summary.totalRecoverableMinor, ccy)}
           </p>
           <p className="mt-1 text-[11px] text-zinc-400">
-            {locale === 'zh'
-              ? '点击下方任意箱号，直接在逐日日历上点选抗辩日'
-              : 'Click any container below to inspect & dispute days live'}
+            {summary.fmcLateContainerCount > 0 ? (
+              <span className="font-semibold text-red-700">
+                {locale === 'zh'
+                  ? `FMC §541.5 逾期开票 ${summary.fmcLateContainerCount} 柜（可全额免付 ${formatMoney(summary.totalFmcStatutoryWaiverMinor, ccy)}）`
+                  : `FMC §541.5 Late Invoice: ${summary.fmcLateContainerCount} cntr (${formatMoney(summary.totalFmcStatutoryWaiverMinor, ccy)} statutory waiver)`}
+              </span>
+            ) : locale === 'zh' ? (
+              '点击下方任意箱号，直接在逐日日历上点选抗辩日'
+            ) : (
+              'Click any container below to inspect & dispute days live'
+            )}
           </p>
         </div>
       </section>
@@ -433,6 +441,7 @@ export function DDBatchPanel({
                 <th className="px-2 py-2.5">{locale === 'zh' ? 'FMC 可提日' : 'Available'}</th>
                 <th className="px-2 py-2.5">{locale === 'zh' ? '提重日' : 'Gate-Out'}</th>
                 <th className="px-2 py-2.5">{locale === 'zh' ? '还空日' : 'Empty Return'}</th>
+                <th className="px-2 py-2.5">{locale === 'zh' ? '开票日 (FMC 30日)' : 'Inv Date (§541.7)'}</th>
                 <th className="px-2 py-2.5 text-right">{locale === 'zh' ? `船东实收 (${ccy})` : `Billed (${ccy})`}</th>
                 <th className="px-2 py-2.5 text-right">{locale === 'zh' ? '规则复算' : 'Strict Tariff'}</th>
                 <th className="px-2 py-2.5 text-right">{locale === 'zh' ? '核定应付' : 'Audited'}</th>
@@ -556,6 +565,29 @@ export function DDBatchPanel({
                         }
                         className="rounded border border-slate-200 bg-white px-1.5 py-1 font-mono text-[11px] text-slate-700"
                       />
+                    </td>
+                    <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="date"
+                        value={item.row.invoiceIssueDate ?? ''}
+                        onChange={(e) =>
+                          handleUpdateRow(item.row.id, {
+                            invoiceIssueDate: e.target.value || undefined,
+                          })
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-1 font-mono text-[11px] text-slate-700"
+                      />
+                      {item.fmcObligationEliminated ? (
+                        <div className="mt-0.5 whitespace-nowrap rounded border border-red-200 bg-red-50 px-1 py-0.5 text-[10px] font-semibold text-red-700">
+                          {locale === 'zh'
+                            ? `§541.5 逾期 +${item.fmcDaysOverdue}天`
+                            : `§541.5 Late +${item.fmcDaysOverdue}d`}
+                        </div>
+                      ) : item.fmcDaysToInvoice !== undefined ? (
+                        <div className="mt-0.5 whitespace-nowrap text-[10px] text-zinc-400">
+                          {item.fmcDaysToInvoice}/30d ✓
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-2 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                       <input

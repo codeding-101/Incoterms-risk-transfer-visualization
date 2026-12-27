@@ -8,6 +8,7 @@ import {
   ClipboardPaste,
   FileSpreadsheet,
   Filter,
+  GitCompareArrows,
   Info,
   Plus,
   ScrollText,
@@ -25,6 +26,8 @@ import type {
 } from '@/domain/audit/types'
 import { ChargeNormalizer } from '@/domain/normalizer/chargeNormalizer'
 import { formatMoney, fromMinor, multiplyMinorByQuantity, toMinor } from '@/domain/primitives/money'
+import type { LedgerRecord } from '@/storage/auditLedger'
+import { RevisionDiffPanel, type RevisionBaselineSnapshot } from './RevisionDiffPanel'
 import { UI_TEXT, UNIT_LABELS, type Locale } from '../i18n'
 
 const CURRENCIES: CurrencyCode[] = ['CNY', 'USD', 'EUR', 'GBP', 'HKD', 'JPY']
@@ -41,8 +44,8 @@ const UNITS: BillingUnit[] = [
 
 interface BillEditorTableProps {
   locale: Locale
-  activeTab: 'bill' | 'quote'
-  onTabChange: (tab: 'bill' | 'quote') => void
+  activeTab: 'bill' | 'quote' | 'diff'
+  onTabChange: (tab: 'bill' | 'quote' | 'diff') => void
   shipment: ShipmentContext
   billItems: BillLineItem[]
   quoteItems: QuoteBaselineItem[]
@@ -57,6 +60,12 @@ interface BillEditorTableProps {
   contractRateCards?: ContractRateCard[]
   onSaveAsRateCard?: (name: string, items: QuoteBaselineItem[]) => void
   onQuickBlockLine?: (item: BillLineItem, canonicalId: string | null) => void
+  revisionBaseline?: RevisionBaselineSnapshot | null
+  ledgerRecords?: LedgerRecord[]
+  onLockCurrentAsBaseline?: () => void
+  onSelectLedgerAsBaseline?: (record: LedgerRecord) => void
+  onLoadDemoBaitAndSwitch?: () => void
+  onClearRevisionBaseline?: () => void
 }
 
 function getWorstSeverity(summary?: LineAuditSummary): 'error' | 'warning' | 'advisory' | 'clean' {
@@ -84,6 +93,12 @@ export function BillEditorTable({
   contractRateCards = [],
   onSaveAsRateCard,
   onQuickBlockLine,
+  revisionBaseline = null,
+  ledgerRecords = [],
+  onLockCurrentAsBaseline,
+  onSelectLedgerAsBaseline,
+  onLoadDemoBaitAndSwitch,
+  onClearRevisionBaseline,
 }: BillEditorTableProps) {
   const t = UI_TEXT[locale]
   const taxonomy = rulesPack?.taxonomy ?? DEFAULT_RULES_PACK.taxonomy
@@ -206,6 +221,21 @@ export function BillEditorTable({
             >
               {t.quoteTab} ({quoteItems.length})
             </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('diff')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded px-3 py-1 text-xs font-medium transition ${
+                activeTab === 'diff'
+                  ? 'bg-white text-zinc-950 shadow-2xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
+              }`}
+            >
+              <GitCompareArrows className="h-3 w-3 text-zinc-400" />
+              {locale === 'zh' ? '版本复核 (v1→v2)' : 'Rev Diff (v1→v2)'}
+              {revisionBaseline && (
+                <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+              )}
+            </button>
           </div>
 
           {activeTab === 'bill' && flaggedBillCount > 0 && (
@@ -229,32 +259,34 @@ export function BillEditorTable({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onOpenFileModal(activeTab)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-zinc-500" />
-            {t.importFileBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenPasteModal(activeTab)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-          >
-            <ClipboardPaste className="h-3.5 w-3.5 text-zinc-500" />
-            {t.pasteTextBtn}
-          </button>
-          <button
-            type="button"
-            onClick={activeTab === 'bill' ? handleAddBillRow : handleAddQuoteRow}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.addRowBtn}
-          </button>
-        </div>
+        {activeTab !== 'diff' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenFileModal(activeTab)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-zinc-500" />
+              {t.importFileBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPasteModal(activeTab)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5 text-zinc-500" />
+              {t.pasteTextBtn}
+            </button>
+            <button
+              type="button"
+              onClick={activeTab === 'bill' ? handleAddBillRow : handleAddQuoteRow}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t.addRowBtn}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Contract Rate Card Quick Bar (visible on Pre-Booking Quote tab) */}
@@ -314,6 +346,24 @@ export function BillEditorTable({
             </button>
           )}
         </div>
+      )}
+
+      {/* Invoice Revision Diff Tab (v1 -> v2) */}
+      {activeTab === 'diff' && (
+        <RevisionDiffPanel
+          locale={locale}
+          shipment={shipment}
+          currentBillItems={billItems}
+          currentReport={report}
+          baselineSnapshot={revisionBaseline}
+          ledgerRecords={ledgerRecords}
+          rulesPack={rulesPack ?? DEFAULT_RULES_PACK}
+          onLockCurrentAsBaseline={() => onLockCurrentAsBaseline?.()}
+          onSelectLedgerAsBaseline={(rec) => onSelectLedgerAsBaseline?.(rec)}
+          onLoadDemoBaitAndSwitch={() => onLoadDemoBaitAndSwitch?.()}
+          onClearBaseline={() => onClearRevisionBaseline?.()}
+          onOpenImportV2File={() => onOpenFileModal('bill')}
+        />
       )}
 
       {/* Bill Table */}

@@ -5,6 +5,7 @@ import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalc
 import type { DDBatchSummary } from '@/domain/dd/ddBatchCalculator'
 import { getDisputeReasonMeta } from '@/domain/dd/ddTemplates'
 import type { FmcComplianceReport } from '@/domain/dd/fmcCompliance'
+import { computeAuditEvidenceStamp } from '@/domain/primitives/auditFingerprint'
 import { validateIsoContainerNo } from '@/domain/primitives/isoContainer'
 import { formatMoney } from '@/domain/primitives/money'
 import type { ExportLanguage } from '@/exporters/disputeSheet'
@@ -96,6 +97,18 @@ export function DDClaimPrintModal({
     ? invoicedMinor
     : Math.max(0, invoicedMinor - auditedMinor)
   const netPayableMinor = Math.max(0, invoicedMinor - requestedWaiverMinor)
+  const evidenceStamp = computeAuditEvidenceStamp({
+    kind: 'dd_waiver_claim',
+    workMode,
+    currency: ccy,
+    dischargeDate: input.dischargeDate,
+    gateOutFullDate: input.gateOutFullDate,
+    emptyReturnDate: input.emptyReturnDate,
+    invoicedMinor,
+    requestedWaiverMinor,
+    netPayableMinor,
+    fmcEliminated: statutoryEliminated,
+  })
 
   const excusedDays = useMemo(() => {
     if (!singleResult) return []
@@ -468,6 +481,13 @@ export function DDClaimPrintModal({
                                     ({isEn ? 'Check-digit' : '校验码异常'})
                                   </span>
                                 )}
+                                {c.fmcObligationEliminated && (
+                                  <div className="mt-0.5 font-sans text-[10px] font-semibold text-red-700">
+                                    {isEn
+                                      ? `46 CFR § 541.5 Late (+${c.fmcDaysOverdue}d)`
+                                      : `46 CFR § 541.5 逾期免付 (+${c.fmcDaysOverdue}天)`}
+                                  </div>
+                                )}
                               </td>
                               <td className="num-tabular border border-zinc-200 px-2 py-1.5 font-mono text-[10px] text-zinc-600">
                                 {c.row.dischargeDate} / {c.row.gateOutFullDate} / {c.row.emptyReturnDate}
@@ -594,6 +614,16 @@ export function DDClaimPrintModal({
                 </p>
               </div>
             </footer>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-[10px] text-zinc-400">
+              <span>
+                {isEn
+                  ? 'Generated 100% locally by FreightLint (Pure UTC Calendar & FMC 46 CFR Part 541 Engine).'
+                  : '本抗辩函由 FreightLint 纯本地 UTC 日历与 FMC 46 CFR Part 541 合规引擎生成（数据不出本机）。'}
+              </span>
+              <span className="font-mono text-zinc-500" title={`SHA-256: ${evidenceStamp.sha256}`}>
+                SHA-256: {evidenceStamp.shortCode}
+              </span>
+            </div>
           </article>
         </div>
 

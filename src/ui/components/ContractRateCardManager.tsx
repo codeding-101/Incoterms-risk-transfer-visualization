@@ -18,7 +18,7 @@ import type {
   RulesPack,
   TransportMode,
 } from '@/rules/types'
-import type { QuoteBaselineItem } from '@/domain/audit/types'
+import type { DestinationRegion, QuoteBaselineItem } from '@/domain/audit/types'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import { draftsToQuoteItems, parseFreightText } from '@/importers/textParser'
 import { encodeRuleShareHash } from '@/storage/shareLink'
@@ -49,6 +49,7 @@ interface DraftCardState {
   name: string
   forwarderName: string
   originPortCode: string
+  destinationRegion: DestinationRegion | ''
   transportMode: TransportMode
   containerSize: ContainerSizeMode
   validFrom: string
@@ -64,6 +65,7 @@ function emptyDraft(): DraftCardState {
     name: '',
     forwarderName: '',
     originPortCode: 'CNSHA',
+    destinationRegion: '',
     transportMode: 'FCL',
     containerSize: '40HQ',
     validFrom: `${year}-01-01`,
@@ -97,7 +99,9 @@ export function ContractRateCardManager({
   const [copiedShare, setCopiedShare] = useState(false)
 
   const todayIso = new Date().toISOString().slice(0, 10)
-  const ports = Object.entries(activeRulesPack.portBenchmarks.ports)
+  const ports = Object.entries(activeRulesPack.portBenchmarks.ports).filter(
+    ([, p]) => p.role !== 'destination',
+  )
 
   const startEdit = (card: ContractRateCard) => {
     setEditing({
@@ -105,6 +109,7 @@ export function ContractRateCardManager({
       name: card.name,
       forwarderName: card.forwarderName,
       originPortCode: card.originPortCode ?? '',
+      destinationRegion: card.destinationRegion ?? '',
       transportMode: card.transportMode,
       containerSize: card.containerSize ?? (card.transportMode === 'LCL' ? 'LCL' : '40HQ'),
       validFrom: card.validFrom ?? '',
@@ -125,6 +130,7 @@ export function ContractRateCardManager({
       name: trimmedName,
       forwarderName: editing.forwarderName.trim() || trimmedName,
       originPortCode: editing.originPortCode || undefined,
+      destinationRegion: editing.destinationRegion || undefined,
       transportMode: editing.transportMode,
       containerSize: editing.transportMode === 'AIR' ? undefined : editing.containerSize,
       validFrom: editing.validFrom || undefined,
@@ -366,11 +372,39 @@ export function ContractRateCardManager({
                   className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 disabled:bg-slate-50"
                 >
                   <option value="40HQ">40HQ</option>
+                  <option value="40GP">40GP</option>
                   <option value="20GP">20GP</option>
+                  <option value="40RF">40RF</option>
                   <option value="LCL">LCL</option>
                 </select>
               </label>
             </div>
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-slate-500">
+                {locale === 'zh' ? '适用目的航线' : 'Destination Lane'}
+              </span>
+              <select
+                value={editing.destinationRegion}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    destinationRegion: e.target.value as DestinationRegion | '',
+                  })
+                }
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="">{locale === 'zh' ? '不限航线 (通用)' : 'Any Trade Lane'}</option>
+                <option value="US_WEST">US West (美西)</option>
+                <option value="US_EAST">US East (美东)</option>
+                <option value="EUROPE">Europe (欧洲)</option>
+                <option value="UK">UK (英国)</option>
+                <option value="CANADA">Canada (加拿大)</option>
+                <option value="JAPAN">Japan (日本)</option>
+                <option value="SE_ASIA">SE Asia (东南亚)</option>
+                <option value="AUSTRALIA">Australia (澳新)</option>
+                <option value="MIDDLE_EAST">Middle East (中东)</option>
+              </select>
+            </label>
             <label className="flex flex-col gap-1">
               <span className="font-medium text-slate-500">{locale === 'zh' ? '生效起始日' : 'Valid From'}</span>
               <input

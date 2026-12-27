@@ -28,8 +28,8 @@ const RULE_REFERENCE_ITEMS: Array<{
     code: 'R2',
     nameZh: '重复与暗语重叠',
     nameEn: 'Alias Duplicate & All-In Overlap',
-    basisZh: '55+ 国际物流标准费用词典与冲突互斥组',
-    basisEn: '55+ standardized freight charge aliases & mutual-exclusion groups',
+    basisZh: '60+ 国际物流标准费用词典与冲突互斥组',
+    basisEn: '60+ standardized freight charge aliases & mutual-exclusion groups',
     catchesZh: '中英马甲重复收（THC+码头费 / DOC+AWB / EU ETS+碳排放费）、All-In 下拆收 LSS/PSS',
     catchesEn: 'Bilingual duplicate billing (THC+Terminal / DOC+AWB), All-In surcharge unbundling',
   },
@@ -64,8 +64,8 @@ const RULE_REFERENCE_ITEMS: Array<{
     code: 'R6',
     nameZh: '术语越界与港杂基准',
     nameEn: 'Incoterms 2020 & Port Benchmarks',
-    basisZh: 'ICC Incoterms® 2020 11 术语矩阵 + 亚太 13 大出口港基准',
-    basisEn: 'ICC Incoterms® 2020 11-term matrix + 13 APAC origin port benchmarks',
+    basisZh: 'ICC Incoterms® 2020 11 术语矩阵 + 13 亚太出口港 + 6 欧美澳进口目的港基准',
+    basisEn: 'ICC Incoterms® 2020 11-term matrix + 13 APAC origin & 6 destination import port benchmarks',
     catchesZh: 'FOB 卖方被收海运费/DTHC、CIF 买方遇目的港 CISF 倒挂、FOB 指定货代港杂暴利',
     catchesEn: 'Cross-boundary Incoterm charges & nominated-forwarder local gouging',
   },
@@ -141,6 +141,15 @@ const RULE_REFERENCE_ITEMS: Array<{
     catchesZh: '禁收灰色加急费、单价/单行封顶、大额财务总监签批阈值（支持按货代/港口限定）',
     catchesEn: 'Custom blocked charges, unit/line caps, approval gates scoped by lane',
   },
+  {
+    code: 'R15',
+    nameZh: '设备、冷柜与箱号一致性',
+    nameEn: 'Equipment, Reefer & Container Coherence',
+    basisZh: 'ISO 6346 箱号校验位算法 + 干/冷箱设备计费规范',
+    basisEn: 'ISO 6346 check-digit standard & Dry/Reefer equipment tariff scope',
+    catchesZh: '普通干箱误收冷柜插电/PTI/发电费、箱号校验位错误、混装超柜计费与月结跨提单重复计费同一箱号',
+    catchesEn: 'Reefer-only fees on dry cargo, invalid ISO 6346 check digits, mixed-container over-count & SOA cross-B/L duplicate containers',
+  },
 ]
 
 export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProps) {
@@ -163,8 +172,8 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
             <div>
               <h2 id="audit-ref-title" className="text-sm font-semibold tracking-tight text-zinc-950">
                 {isZh
-                  ? 'FreightLint 审计规则标准手册（R1–R14 依据 · 工作流 · 快捷键）'
-                  : 'FreightLint Audit Reference Manual (R1–R14 Basis & Quick Guide)'}
+                  ? 'FreightLint 审计规则标准手册（R1–R15 依据 · 工作流 · 快捷键）'
+                  : 'FreightLint Audit Reference Manual (R1–R15 Basis & Quick Guide)'}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
                 {isZh
@@ -196,13 +205,13 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
                 ? [
                     ['1. 导入或拖拽', '把货代 Excel / CSV / 文字型 PDF 直接拖进浏览器任意位置，或粘贴报价文本；系统自动识别单头与合并提单号。'],
                     ['2. 核对条款参数', '确认 Incoterms 2020、起运港/目的航线与基准汇率（可拉取免 Key ECB 汇率或使用装箱精算器复核 CBM/泡重）。'],
-                    ['3. 审定分级告警', '在右侧 R1–R14 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
+                    ['3. 审定分级告警', '在右侧 R1–R15 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
                     ['4. 导出确认函与归档', '生成带公司抬头的正式 A4《Credit Note 核减确认函》或审定 Excel，并存入本地台账开启次月 R8 跨月防重。'],
                   ]
                 : [
                     ['1. Drop or Paste', 'Drag any .xlsx/.csv/.pdf Debit Note anywhere onto the window or paste raw WeChat/email lines; headers & merged B/Ls auto-extract.'],
-                    ['2. Verify Context', 'Confirm Incoterms 2020, POL/Lane, and benchmark FX (1-click ECB mid-rate or carton CBM/chargeable weight calculator).'],
-                    ['3. Inspect R1–R14', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
+                    ['2. Verify Context', 'Confirm Incoterms 2020, POL/POD/Lane, ETD, and benchmark FX (1-click ECB mid-rate or carton CBM/chargeable weight calculator).'],
+                    ['3. Inspect R1–R15', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
                     ['4. Export & Archive', 'Print formal A4 Credit Note Claim Letters or styled .xlsx sheets, then archive into IndexedDB for R8 cross-month protection.'],
                   ]
               ).map(([title, desc]) => (
@@ -214,13 +223,13 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
             </div>
           </section>
 
-          {/* R1-R14 Regulatory & Legal Basis Table */}
+          {/* R1-R15 Regulatory & Legal Basis Table */}
           <section>
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
               <Scale className="h-4 w-4 text-zinc-600" />
               {isZh
-                ? '14 大确定性审计规则依据一览（另含 D&D US FMC OSRA 2022 与 ISO 6346 箱号模 11 验真）'
-                : 'R1–R14 Deterministic Rules & Industry Basis (+ FMC OSRA D&D & ISO 6346 Mod-11)'}
+                ? '15 大确定性审计规则依据一览（另含 D&D US FMC 46 CFR Part 541 与 ISO 6346 箱号模 11 验真）'
+                : 'R1–R15 Deterministic Rules & Industry Basis (+ FMC 46 CFR Part 541 D&D & ISO 6346 Mod-11)'}
             </h3>
             <div className="mt-2 overflow-x-auto rounded-lg border border-zinc-200">
               <table className="w-full min-w-[640px] border-collapse text-left text-[11px]">

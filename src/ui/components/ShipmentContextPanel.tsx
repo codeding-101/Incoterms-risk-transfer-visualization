@@ -51,7 +51,9 @@ export function ShipmentContextPanel({
   const [fxLoading, setFxLoading] = useState(false)
   const [fxNote, setFxNote] = useState<string | null>(null)
   const t = UI_TEXT[locale]
-  const ports = Object.entries(rulesPack.portBenchmarks.ports)
+  const allPorts = Object.entries(rulesPack.portBenchmarks.ports)
+  const originPorts = allPorts.filter(([, entry]) => entry.role !== 'destination')
+  const destPorts = allPorts.filter(([, entry]) => entry.role === 'destination')
   const cwMetrics = computeChargeableMetrics(shipment)
 
   const update = <K extends keyof ShipmentContext>(key: K, value: ShipmentContext[K]) => {
@@ -267,7 +269,9 @@ export function ShipmentContextPanel({
               className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 disabled:bg-zinc-50 disabled:text-zinc-400 focus:border-zinc-900 focus:outline-none"
             >
               <option value="20GP">20GP</option>
-              <option value="40HQ">40HQ / 40GP</option>
+              <option value="40GP">40GP</option>
+              <option value="40HQ">40HQ</option>
+              <option value="40RF">{locale === 'zh' ? '40RF (冷柜)' : '40RF (Reefer)'}</option>
               <option value="LCL">LCL</option>
             </select>
           </label>
@@ -312,7 +316,25 @@ export function ShipmentContextPanel({
               className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
               <option value="">{t.noPort}</option>
-              {ports.map(([code, entry]) => (
+              {originPorts.map(([code, entry]) => (
+                <option key={code} value={code}>
+                  {locale === 'zh' ? `${entry.nameZh} (${code})` : entry.nameEn}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-[11px] font-medium text-zinc-500">
+              {locale === 'zh' ? '目的港基准 (R6 进口)' : 'Dest Port (R6 Import)'}
+            </span>
+            <select
+              value={shipment.destinationPortCode ?? ''}
+              onChange={(e) => update('destinationPortCode', e.target.value || undefined)}
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+            >
+              <option value="">{locale === 'zh' ? '未指定目的港' : 'No Dest Port'}</option>
+              {destPorts.map(([code, entry]) => (
                 <option key={code} value={code}>
                   {locale === 'zh' ? `${entry.nameZh} (${code})` : entry.nameEn}
                 </option>
@@ -341,6 +363,18 @@ export function ShipmentContextPanel({
                 </option>
               ))}
             </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-[11px] font-medium text-zinc-500">
+              {locale === 'zh' ? '开船日 ETD (协议效期)' : 'ETD Date (Contract)'}
+            </span>
+            <input
+              type="date"
+              value={shipment.shipmentDate ?? ''}
+              onChange={(e) => update('shipmentDate', e.target.value || undefined)}
+              className="num-tabular rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+            />
           </label>
 
           <label className="flex flex-col gap-1 text-xs">
