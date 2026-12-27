@@ -10,6 +10,7 @@ type DDColumnKey =
   | 'availableDate'
   | 'gateOutFullDate'
   | 'emptyReturnDate'
+  | 'invoiceIssueDate'
   | 'billedAmount'
   | 'note'
 
@@ -41,6 +42,10 @@ const HEADER_RULES: Array<{ key: DDColumnKey; patterns: RegExp[] }> = [
   {
     key: 'emptyReturnDate',
     patterns: [/empty\s*return|mty\s*return|gate[\s-]*in|in[\s-]*gate|return\s*date/i, /还空|还箱|空箱回/],
+  },
+  {
+    key: 'invoiceIssueDate',
+    patterns: [/invoice\s*date|issue\s*date|billed\s*date|inv\s*date/i, /开票日|账单日|签发日/],
   },
   {
     key: 'billedAmount',
@@ -184,6 +189,10 @@ export function parseDDBatchRowsFromTable(rows: string[][]): DDContainerRowInput
         colMap.gateOutFullDate !== undefined ? normalizeCarrierDate(cells[colMap.gateOutFullDate] ?? '') : null
       const emptyRet =
         colMap.emptyReturnDate !== undefined ? normalizeCarrierDate(cells[colMap.emptyReturnDate] ?? '') : null
+      const invIssue =
+        colMap.invoiceIssueDate !== undefined
+          ? normalizeCarrierDate(cells[colMap.invoiceIssueDate] ?? '')
+          : null
 
       if (!discharge || !gateOut || !emptyRet) continue
 
@@ -206,6 +215,7 @@ export function parseDDBatchRowsFromTable(rows: string[][]): DDContainerRowInput
         availableDate: avail ?? undefined,
         gateOutFullDate: gateOut,
         emptyReturnDate: emptyRet,
+        invoiceIssueDate: invIssue ?? undefined,
         billedAmount: billed,
         note: colMap.note !== undefined ? cells[colMap.note] || undefined : undefined,
       })

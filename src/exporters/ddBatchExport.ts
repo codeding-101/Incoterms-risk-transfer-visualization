@@ -29,7 +29,7 @@ export function buildDDBatchDisputeText(
       `日期：${today} | 目的港/费率模板：${meta.templateName || meta.portName || '自定义费率'} | 提单号：${meta.blNo || '—'}`,
     )
     lines.push(
-      `合计箱数：${summary.containerCount} 柜（存在多收 ${summary.overbilledContainerCount} 柜）`,
+      `合计箱数：${summary.containerCount} 柜（存在多收 ${summary.overbilledContainerCount} 柜${summary.fmcLateContainerCount > 0 ? `；另有 ${summary.fmcLateContainerCount} 柜超出 US FMC 46 CFR § 541.7 法定 30 日开票期，依法主张免付 ${formatMoney(summary.totalFmcStatutoryWaiverMinor, ccy)}` : ''}）`,
     )
     lines.push(
       `账单实收合计：${formatMoney(summary.totalBilledMinor, ccy)} | 船东规则复算：${formatMoney(summary.totalStrictMinor, ccy)} | 核定应付：${formatMoney(summary.totalAuditedMinor, ccy)} | 申请核减：${formatMoney(summary.totalRecoverableMinor, ccy)}`,
@@ -58,7 +58,7 @@ export function buildDDBatchDisputeText(
       `Date: ${today} | Tariff / Port: ${meta.templateName || meta.portName || 'Custom Tariff'} | B/L: ${meta.blNo || 'N/A'}`,
     )
     lines.push(
-      `Containers Audited: ${summary.containerCount} (${summary.overbilledContainerCount} overbilled)`,
+      `Containers Audited: ${summary.containerCount} (${summary.overbilledContainerCount} overbilled${summary.fmcLateContainerCount > 0 ? `; ${summary.fmcLateContainerCount} late >30d under 46 CFR § 541.7 — ${formatMoney(summary.totalFmcStatutoryWaiverMinor, ccy)} statutory waiver` : ''})`,
     )
     lines.push(
       `Total Invoiced: ${formatMoney(summary.totalBilledMinor, ccy)} | Strict Tariff: ${formatMoney(summary.totalStrictMinor, ccy)} | Audited Payable: ${formatMoney(summary.totalAuditedMinor, ccy)} | Disputed Reduction: ${formatMoney(summary.totalRecoverableMinor, ccy)}`,
@@ -90,7 +90,7 @@ export async function buildDDBatchDisputeWorkbook(
   const mod = await import('exceljs')
   const ExcelJS = mod.default ?? mod
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'FreightLint v1.3 (Local-First)'
+  workbook.creator = 'FreightLint v2.9 (Local-First)'
   workbook.created = new Date()
 
   const ccy = summary.currency
@@ -103,6 +103,8 @@ export async function buildDDBatchDisputeWorkbook(
     { header: 'Available (FMC)', key: 'avail', width: 14 },
     { header: 'Gate-Out Full', key: 'gateOut', width: 13 },
     { header: 'Empty Return', key: 'emptyRet', width: 13 },
+    { header: 'Invoice Date', key: 'invDate', width: 13 },
+    { header: 'FMC 46 CFR §541.7', key: 'fmcStatus', width: 18 },
     { header: 'Billable Dem Days', key: 'demDays', width: 16 },
     { header: 'Billable Det Days', key: 'detDays', width: 16 },
     { header: 'Holiday/Disputed Skips', key: 'skips', width: 20 },
@@ -119,12 +121,19 @@ export async function buildDDBatchDisputeWorkbook(
 
   for (const c of summary.containers) {
     const t = c.calculation ? getCalcDayTotals(c.calculation) : null
+    const fmcText = c.fmcObligationEliminated
+      ? `LATE +${c.fmcDaysOverdue}d (§541.5)`
+      : c.fmcDaysToInvoice !== undefined
+        ? `OK (${c.fmcDaysToInvoice}/30d)`
+        : ''
     const added = ws1.addRow({
       cntr: c.row.containerNo,
       disch: c.row.dischargeDate,
       avail: c.row.availableDate || '',
       gateOut: c.row.gateOutFullDate,
       emptyRet: c.row.emptyReturnDate,
+      invDate: c.row.invoiceIssueDate || '',
+      fmcStatus: fmcText,
       demDays: t?.billableDemurrage ?? 0,
       detDays: t?.billableDetention ?? 0,
       skips: t ? t.holidaySkips + t.disputedDays : 0,
@@ -138,6 +147,9 @@ export async function buildDDBatchDisputeWorkbook(
     if (c.status === 'overbilled') {
       added.getCell('recoverable').font = { bold: true, color: { argb: 'FFBE123C' } }
     }
+    if (c.fmcObligationEliminated) {
+      added.getCell('fmcStatus').font = { bold: true, color: { argb: 'FFBE123C' } }
+    }
   }
 
   const totalRow = ws1.addRow({
@@ -146,6 +158,11 @@ export async function buildDDBatchDisputeWorkbook(
     avail: '',
     gateOut: '',
     emptyRet: '',
+    invDate: '',
+    fmcStatus:
+      summary.fmcLateContainerCount > 0
+        ? `${summary.fmcLateContainerCount} LATE (§541.5)`
+        : '',
     demDays: summary.totalBillableDemurrageDays,
     detDays: summary.totalBillableDetentionDays,
     skips: '',

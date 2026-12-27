@@ -6,6 +6,7 @@ import type {
   QuoteBaselineItem,
   ShipmentContext,
 } from '@/domain/audit/types'
+import type { FindingDecisionMap } from '@/domain/audit/resolution'
 import { ChargeNormalizer } from '@/domain/normalizer/chargeNormalizer'
 import { toMinor } from '@/domain/primitives/money'
 import { DEFAULT_RULES_PACK, type CurrencyCode, type IncotermCode, type RulesPack } from '@/rules'
@@ -37,6 +38,16 @@ export interface LedgerRecord {
   auditedPayableMinor: number
   /** Settlement / dispute follow-up workflow state tracked locally in IndexedDB. */
   disputeStatus?: LedgerDisputeStatus
+  /** Per-finding auditor resolutions (waived / pending evidence / notes) persisted across sessions. */
+  findingDecisions?: FindingDecisionMap
+  /** Count of auditor-waived findings when archived. */
+  waivedCount?: number
+  /** Actual Credit Note / recovered amount recorded by finance (minor units in settlementCurrency). */
+  actualRecoveredMinor?: number
+  /** Credit Note or Revised Invoice reference number (e.g. CN-202605-088). */
+  creditNoteRef?: string
+  /** ISO date (YYYY-MM-DD) when this dispute was settled/recovered. */
+  settledAt?: string
   counts: {
     error: number
     warning: number
@@ -59,6 +70,10 @@ export interface ForwarderStat {
   cleanRatePct: number
   totalBilledMinor: number
   totalSavedMinor: number
+  /** Actual realized Credit Note recovery amount recorded for this forwarder. */
+  realizedRecoveredMinor: number
+  /** Percentage of claimed overcharges actually recovered (null when totalSavedMinor === 0). */
+  recoveryRatePct: number | null
   overchargeRatePct: number
   integrityScore: number
   grade: ForwarderGrade
@@ -124,10 +139,12 @@ export function createLedgerRecord(params: {
   billItems: BillLineItem[]
   quoteItems: QuoteBaselineItem[]
   report: AuditReport
+  findingDecisions?: FindingDecisionMap
+  waivedCount?: number
   ddInput?: DDCalculationInput
   ddResult?: DDCalculationResult
 }): LedgerRecord {
-  const { shipment, billItems, quoteItems, report, ddInput, ddResult } = params
+  const { shipment, billItems, quoteItems, report, findingDecisions, waivedCount, ddInput, ddResult } = params
   const categoryCounts: Partial<Record<AuditCategory, number>> = {}
   for (const f of report.findings) {
     categoryCounts[f.category] = (categoryCounts[f.category] ?? 0) + 1
@@ -154,6 +171,13 @@ export function createLedgerRecord(params: {
       Boolean(ddResult && (ddResult.overchargeVsBilledMinor ?? ddResult.disputeSavingsMinor) > 0)
         ? 'disputing'
         : 'settled',
+    findingDecisions:
+      findingDecisions && Object.keys(findingDecisions).length > 0
+        ? Object.fromEntries(
+            Object.entries(findingDecisions).map(([k, v]) => [k, { ...v }]),
+          )
+        : undefined,
+    waivedCount: waivedCount && waivedCount > 0 ? waivedCount : undefined,
     counts: { ...report.counts },
     categoryCounts,
     shipment: { ...shipment, benchmarkFxRates: { ...shipment.benchmarkFxRates } },
@@ -244,14 +268,59 @@ export function getEffectiveDisputeStatus(record: LedgerRecord): LedgerDisputeSt
   return hasDispute ? 'disputing' : 'settled'
 }
 
+export function getEffectiveRealizedMinor(record: LedgerRecord): number {
+  if (
+    typeof record.actualRecoveredMinor === 'number' &&
+    Number.isFinite(record.actualRecoveredMinor) &&
+    record.actualRecoveredMinor >= 0
+  ) {
+    return Math.trunc(record.actualRecoveredMinor)
+  }
+  const status = getEffectiveDisputeStatus(record)
+  return status === 'recovered' || status === 'settled' ? record.totalHardDisputedMinor : 0
+}
+
 export async function updateLedgerRecordStatus(
   id: string,
   status: LedgerDisputeStatus,
 ): Promise<LedgerRecord[]> {
+  return updateLedgerRecordSettlement(id, { disputeStatus: status })
+}
+
+export async function updateLedgerRecordSettlement(
+  id: string,
+  patch: {
+    disputeStatus?: LedgerDisputeStatus
+    actualRecoveredMinor?: number | null
+    creditNoteRef?: string | null
+    settledAt?: string | null
+  },
+): Promise<LedgerRecord[]> {
   const all = await listLedgerRecords()
   const target = all.find((r) => r.id === id)
   if (!target) return all
-  await saveLedgerRecord({ ...target, disputeStatus: status })
+  const nextStatus = patch.disputeStatus ?? getEffectiveDisputeStatus(target)
+  const nextRecord: LedgerRecord = {
+    ...target,
+    disputeStatus: nextStatus,
+    actualRecoveredMinor:
+      patch.actualRecoveredMinor === undefined
+        ? target.actualRecoveredMinor
+        : patch.actualRecoveredMinor === null
+          ? undefined
+          : Math.max(0, Math.trunc(patch.actualRecoveredMinor)),
+    creditNoteRef:
+      patch.creditNoteRef === undefined
+        ? target.creditNoteRef
+        : patch.creditNoteRef?.trim() || undefined,
+    settledAt:
+      patch.settledAt === undefined
+        ? (nextStatus === 'recovered' || nextStatus === 'settled') && !target.settledAt
+          ? new Date().toISOString().slice(0, 10)
+          : target.settledAt
+        : patch.settledAt?.trim() || undefined,
+  }
+  await saveLedgerRecord(nextRecord)
   return listLedgerRecords()
 }
 
@@ -341,7 +410,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
       auditCount: number
     }
   >()
-  const forwarderAcc = new Map<
+    const forwarderAcc = new Map<
     string,
     {
       forwarderName: string
@@ -351,6 +420,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
       totalErrors: number
       totalBilledMinor: number
       totalSavedMinor: number
+      realizedRecoveredMinor: number
       catCounts: Map<AuditCategory, number>
     }
   >()
@@ -361,6 +431,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
     // Currency summary (never mix currencies)
     const effectiveStatus = getEffectiveDisputeStatus(rec)
     const isRealized = effectiveStatus === 'recovered' || effectiveStatus === 'settled'
+    const recRealizedMinor = getEffectiveRealizedMinor(rec)
     const cEntry = ccyMap.get(rec.settlementCurrency) ?? {
       currency: rec.settlementCurrency,
       totalBilledMinor: 0,
@@ -371,9 +442,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
     }
     cEntry.totalBilledMinor += rec.totalBilledMinor
     cEntry.totalHardSavedMinor += rec.totalHardDisputedMinor
-    if (isRealized) {
-      cEntry.realizedSavedMinor += rec.totalHardDisputedMinor
-    }
+    cEntry.realizedSavedMinor += recRealizedMinor
     cEntry.auditCount += 1
     ccyMap.set(rec.settlementCurrency, cEntry)
 
@@ -423,6 +492,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
       totalErrors: 0,
       totalBilledMinor: 0,
       totalSavedMinor: 0,
+      realizedRecoveredMinor: 0,
       catCounts: new Map<AuditCategory, number>(),
     }
     fAcc.auditCount += 1
@@ -432,6 +502,7 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
     fAcc.totalErrors += rec.counts.error
     fAcc.totalBilledMinor += rec.totalBilledMinor
     fAcc.totalSavedMinor += rec.totalHardDisputedMinor
+    fAcc.realizedRecoveredMinor += recRealizedMinor
     forwarderAcc.set(fKey, fAcc)
 
     // Category distribution (global + per-forwarder)
@@ -466,6 +537,11 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
         .slice(0, 2)
         .map(([c]) => c)
 
+      const recoveryRatePct =
+        f.totalSavedMinor > 0
+          ? Math.min(100, Number(((f.realizedRecoveredMinor / f.totalSavedMinor) * 100).toFixed(1)))
+          : null
+
       return {
         forwarderName: f.forwarderName,
         currency: f.currency,
@@ -474,6 +550,8 @@ export function computeLedgerAnalytics(records: LedgerRecord[]): LedgerAnalytics
         cleanRatePct,
         totalBilledMinor: f.totalBilledMinor,
         totalSavedMinor: f.totalSavedMinor,
+        realizedRecoveredMinor: f.realizedRecoveredMinor,
+        recoveryRatePct,
         overchargeRatePct,
         integrityScore,
         grade: gradeFromScore(integrityScore),

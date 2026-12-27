@@ -36,6 +36,8 @@ export interface SavedMappingPreset {
   id: string
   name: string
   mapping: ColumnMapping
+  /** Normalized header-row token fingerprint for automatic zero-click forwarder preset recall. */
+  headerFingerprint?: string[]
   updatedAt: string
 }
 
