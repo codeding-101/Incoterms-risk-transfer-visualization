@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-12-01",
-  "sourceNote": "Reference carrier/port D&D tariff templates for verification and dispute modeling. Always confirm exact free-time & tier rates against your B/L or service contract.",
+  "version": "1.1.0",
+  "updatedAt": "2026-12-27",
+  "sourceNote": "Reference carrier/port D&D tariff templates (2026–2027 global port holidays & Dry/Reefer schedules) for verification and dispute modeling. Always confirm exact free-time & tier rates against your B/L or service contract.",
   "holidayPresets": {
     "US_PORT_2026": {
       "nameZh": "美国主要港口法定假日 (2026)",
@@ -102,6 +102,124 @@
         "2026-04-25",
         "2026-12-25",
         "2026-12-26"
+      ]
+    },
+    "US_PORT_2027": {
+      "nameZh": "美国主要港口法定假日 (2027)",
+      "nameEn": "US Major Port Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-01-18",
+        "2027-02-15",
+        "2027-05-31",
+        "2027-07-05",
+        "2027-09-06",
+        "2027-11-11",
+        "2027-11-25",
+        "2027-12-25"
+      ]
+    },
+    "NL_PORT_2027": {
+      "nameZh": "荷兰鹿特丹法定假日 (2027)",
+      "nameEn": "Netherlands Rotterdam Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-26",
+        "2027-03-29",
+        "2027-04-27",
+        "2027-05-06",
+        "2027-05-17",
+        "2027-12-25",
+        "2027-12-26"
+      ]
+    },
+    "DE_PORT_2027": {
+      "nameZh": "德国汉堡法定假日 (2027)",
+      "nameEn": "Germany Hamburg Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-26",
+        "2027-03-29",
+        "2027-05-01",
+        "2027-05-06",
+        "2027-05-17",
+        "2027-10-03",
+        "2027-10-31",
+        "2027-12-25",
+        "2027-12-26"
+      ]
+    },
+    "GB_PORT_2027": {
+      "nameZh": "英国菲力斯托法定假日 (2027)",
+      "nameEn": "UK Felixstowe Bank Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-26",
+        "2027-03-29",
+        "2027-05-03",
+        "2027-05-31",
+        "2027-08-30",
+        "2027-12-27",
+        "2027-12-28"
+      ]
+    },
+    "BE_PORT_2027": {
+      "nameZh": "比利时安特卫普法定假日 (2027)",
+      "nameEn": "Belgium Antwerp Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-29",
+        "2027-05-01",
+        "2027-05-06",
+        "2027-05-17",
+        "2027-07-21",
+        "2027-08-15",
+        "2027-11-01",
+        "2027-11-11",
+        "2027-12-25"
+      ]
+    },
+    "SG_PORT_2027": {
+      "nameZh": "新加坡港口法定假日 (2027)",
+      "nameEn": "Singapore Public Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-02-06",
+        "2027-02-07",
+        "2027-03-26",
+        "2027-05-01",
+        "2027-08-09",
+        "2027-12-25"
+      ]
+    },
+    "AU_PORT_2027": {
+      "nameZh": "澳洲墨尔本法定假日 (2027)",
+      "nameEn": "Australia Melbourne Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-01-26",
+        "2027-03-26",
+        "2027-03-29",
+        "2027-04-25",
+        "2027-12-25",
+        "2027-12-27"
+      ]
+    },
+    "CN_PORT_2027": {
+      "nameZh": "中国主要出口港法定假日 (2027)",
+      "nameEn": "China Major Port Public Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-02-06",
+        "2027-02-07",
+        "2027-02-08",
+        "2027-04-05",
+        "2027-05-01",
+        "2027-06-09",
+        "2027-09-15",
+        "2027-10-01",
+        "2027-10-02",
+        "2027-10-03"
       ]
     }
   },
@@ -361,6 +479,59 @@
           { "fromDay": 1, "toDay": 4, "dailyRate": 130 },
           { "fromDay": 5, "toDay": 9, "dailyRate": 185 },
           { "fromDay": 10, "toDay": null, "dailyRate": 240 }
+        ]
+      }
+    },
+    {
+      "id": "USLAX_IMPORT_40RF_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "USWC Reefer 40RF (Plug-in Incl.)",
+      "portCode": "USLAX",
+      "portNameZh": "洛杉矶 / 长滩港 (40RF 冷柜)",
+      "portNameEn": "Los Angeles / Long Beach 40RF Reefer (USLAX)",
+      "containerType": "40RF",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "US_PORT_2026",
+      "demurrage": {
+        "freeDays": 2,
+        "tiers": [
+          { "fromDay": 1, "toDay": 3, "dailyRate": 390 },
+          { "fromDay": 4, "toDay": 7, "dailyRate": 495 },
+          { "fromDay": 8, "toDay": null, "dailyRate": 595 }
+        ]
+      },
+      "detention": {
+        "freeDays": 3,
+        "tiers": [
+          { "fromDay": 1, "toDay": 3, "dailyRate": 285 },
+          { "fromDay": 4, "toDay": null, "dailyRate": 375 }
+        ]
+      }
+    },
+    {
+      "id": "NLRTM_IMPORT_40RF_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "EU Reefer 40RF Typical",
+      "portCode": "NLRTM",
+      "portNameZh": "鹿特丹港 (40RF 冷柜)",
+      "portNameEn": "Rotterdam 40RF Reefer (NLRTM)",
+      "containerType": "40RF",
+      "currency": "EUR",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "NL_PORT_2026",
+      "combined": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 165 },
+          { "fromDay": 5, "toDay": 8, "dailyRate": 235 },
+          { "fromDay": 9, "toDay": null, "dailyRate": 310 }
         ]
       }
     }

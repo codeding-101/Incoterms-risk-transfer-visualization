@@ -1,10 +1,12 @@
 import { DEFAULT_RULES_PACK, type CurrencyCode, type RulesPack } from '@/rules'
 import {
-  matchContractRateCard,
+  evaluateContractRateCardMatch,
   type ContractRateCard,
 } from '@/domain/contracts/rateCardMatcher'
+import { formatMoney } from '@/domain/primitives/money'
 import { runFreightAudit } from './auditPipeline'
 import type {
+  AuditFinding,
   AuditReport,
   BillLineItem,
   CustomPolicyRule,
@@ -20,6 +22,8 @@ export interface BatchShipmentAuditItem {
   hasIssues: boolean
   /** Matched Contract Rate Card name if R4 contract audit ran on this B/L. */
   matchedRateCardName?: string
+  /** Name of matching Contract Rate Card skipped because shipmentDate was outside its validity window. */
+  expiredRateCardName?: string
 }
 
 export interface BatchSoaAuditReport {
@@ -110,7 +114,10 @@ export function runBatchSoaAudit(input: BatchSoaInput): BatchSoaAuditReport {
       },
     }
 
-    const activeCard = forcedCard ?? matchContractRateCard(shipmentCtx, rateCards)
+    const matchResult = forcedCard
+      ? { matchedCard: forcedCard, expiredCandidate: null }
+      : evaluateContractRateCardMatch(shipmentCtx, rateCards)
+    const activeCard = matchResult.matchedCard
     if (activeCard) {
       matchedContractShipments += 1
       if (activeCard.fxMarkupLimitBps && !override?.fxMarkupThresholdBps) {
@@ -129,24 +136,114 @@ export function runBatchSoaAudit(input: BatchSoaInput): BatchSoaAuditReport {
       { rulesPack },
     )
 
-    const hasIssues = report.findings.length > 0
-    if (hasIssues) flaggedShipments++
-
-    totalBilledMinor += report.totalBilledMinor
-    totalHardDisputedMinor += report.totalHardDisputedMinor
-    totalAdvisoryDisputedMinor += report.totalAdvisoryDisputedMinor
-    totalErrors += report.counts.error
-    totalWarnings += report.counts.warning
-    totalAdvisories += report.counts.advisory
-
     shipments.push({
       blNo,
       shipment: shipmentCtx,
       billItems: items,
       report,
-      hasIssues,
+      hasIssues: report.findings.length > 0,
       matchedRateCardName: activeCard?.name,
+      expiredRateCardName: matchResult.expiredCandidate?.name,
     })
+  }
+
+  // R15 Cross-B/L Duplicate Container Billing Check across Monthly SOA shipments
+  const seenContainerCharge = new Map<string, { blNo: string; rawName: string }>()
+  for (const s of shipments) {
+    const ccy = s.report.settlementCurrency
+    const lineSummaryById = new Map(s.report.lineSummaries.map((ls) => [ls.lineItemId, ls]))
+    const extraFindings: AuditFinding[] = []
+
+    for (const item of s.billItems) {
+      const normCntr = (item.containerNo ?? '').trim().toUpperCase().replace(/[\s-]+/g, '')
+      if (!normCntr) continue
+      const summary = lineSummaryById.get(item.id)
+      if (!summary || summary.billedSettlementMinor <= 0) continue
+
+      const chargeKey = summary.canonicalId ?? item.rawName.trim().toUpperCase()
+      const key = `${normCntr}::${chargeKey}`
+      const prev = seenContainerCharge.get(key)
+      if (prev && prev.blNo !== s.blNo) {
+        extraFindings.push({
+          id: `R15_SOA_DUP_CNTR_${item.id}`,
+          ruleId: 'R15_EQUIPMENT_AND_CONTAINER_AUDIT',
+          category: 'equipment',
+          severity: 'error',
+          lineItemId: item.id,
+          titleZh: `跨提单重复计费同一箱号（${normCntr}）`,
+          titleEn: `Duplicate Container Billing Across Different B/Ls (${normCntr})`,
+          detailZh: `箱号「${normCntr}」的「${item.rawName}」(${formatMoney(summary.billedSettlementMinor, ccy)}) 已在本月结单另一提单「${prev.blNo}」中收取，跨票重复请款同一集装箱同一费用项，建议全额核减。`,
+          detailEn: `Container "${normCntr}" was already billed for "${item.rawName}" under B/L "${prev.blNo}" in this same Monthly SOA. Duplicate cross-B/L billing of ${formatMoney(summary.billedSettlementMinor, ccy)} should be credited.`,
+          disputedAmountMinor: summary.billedSettlementMinor,
+          evidence: {
+            containerNo: normCntr,
+            firstBlNo: prev.blNo,
+            duplicateBlNo: s.blNo,
+          },
+        })
+      } else if (!prev) {
+        seenContainerCharge.set(key, { blNo: s.blNo, rawName: item.rawName })
+      }
+    }
+
+    if (extraFindings.length > 0) {
+      const nextFindings = [...s.report.findings, ...extraFindings]
+      let nextHard = 0
+      let nextAdvisory = 0
+      const nextSummaries = s.report.lineSummaries.map((ls) => {
+        const added = extraFindings.filter((f) => f.lineItemId === ls.lineItemId)
+        if (added.length === 0) {
+          nextHard += ls.hardDisputedMinor
+          nextAdvisory += ls.advisoryDisputedMinor
+          return ls
+        }
+        const mergedFindings = [...ls.findings, ...added]
+        let maxHard = ls.hardDisputedMinor
+        let maxAdvisory = ls.advisoryDisputedMinor
+        for (const f of added) {
+          if (f.isAdvisory) {
+            if (f.disputedAmountMinor > maxAdvisory) maxAdvisory = f.disputedAmountMinor
+          } else if (f.disputedAmountMinor > maxHard) {
+            maxHard = f.disputedAmountMinor
+          }
+        }
+        const hardDisputedMinor = Math.min(ls.billedSettlementMinor, maxHard)
+        const remainingCap = Math.max(0, ls.billedSettlementMinor - hardDisputedMinor)
+        const advisoryDisputedMinor = Math.min(remainingCap, maxAdvisory)
+        nextHard += hardDisputedMinor
+        nextAdvisory += advisoryDisputedMinor
+        return {
+          ...ls,
+          hardDisputedMinor,
+          advisoryDisputedMinor,
+          auditedPayableMinor: ls.billedSettlementMinor - hardDisputedMinor,
+          findings: mergedFindings,
+        }
+      })
+
+      s.report = {
+        ...s.report,
+        totalHardDisputedMinor: nextHard,
+        totalAdvisoryDisputedMinor: nextAdvisory,
+        auditedPayableMinor: s.report.totalBilledMinor - nextHard,
+        counts: {
+          error: nextFindings.filter((f) => f.severity === 'error').length,
+          warning: nextFindings.filter((f) => f.severity === 'warning').length,
+          advisory: nextFindings.filter((f) => f.severity === 'advisory').length,
+        },
+        findings: nextFindings,
+        lineSummaries: nextSummaries,
+      }
+      s.hasIssues = nextFindings.length > 0
+    }
+
+    if (s.hasIssues) flaggedShipments++
+    totalBilledMinor += s.report.totalBilledMinor
+    totalHardDisputedMinor += s.report.totalHardDisputedMinor
+    totalAdvisoryDisputedMinor += s.report.totalAdvisoryDisputedMinor
+    totalErrors += s.report.counts.error
+    totalWarnings += s.report.counts.warning
+    totalAdvisories += s.report.counts.advisory
   }
 
   // Sort flagged shipments with highest disputable savings to the top

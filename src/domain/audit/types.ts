@@ -27,6 +27,7 @@ export type AuditCategory =
   | 'trade_lane'
   | 'tax_vat'
   | 'custom_policy'
+  | 'equipment'
 
 export type CustomPolicyAction =
   | 'BLOCK_CHARGE'
@@ -80,13 +81,19 @@ export interface ShipmentContext {
   transportMode: TransportMode
   containerSize?: ContainerSizeMode
   containerCount: number
+  /** Optional mixed container breakdown on a single B/L (e.g. { '20GP': 1, '40HQ': 2 }). */
+  containerBreakdown?: Partial<Record<'20GP' | '40GP' | '40HQ' | '40RF', number>>
   blCount: number
+  /** Optional ETD/ATD shipment date (YYYY-MM-DD) for contract rate-card effective-date matching. */
+  shipmentDate?: string
   volumeCbm?: number
   /** Actual gross weight in KG for LCL W/M and AIR volumetric weight verification (R7). */
   actualGrossWeightKg?: number
   /** Volumetric ratio in KG per CBM (LCL default 1000, fast-boat 363/500, AIR default 167). */
   volumetricRatioKgPerCbm?: number
   originPortCode?: string
+  /** Optional destination port UN/LOCODE (e.g. USLAX, NLRTM) for buyer-side import benchmarks (R6). */
+  destinationPortCode?: string
   /** Optional destination trade-lane region for R12 geographic/regulatory surcharge auditing. */
   destinationRegion?: DestinationRegion
   settlementCurrency: CurrencyCode

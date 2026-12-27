@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-12-01",
+  "version": "1.1.0",
+  "updatedAt": "2026-12-27",
   "sourceNote": "Community-maintained international freight charge taxonomy, unit conventions, and duplicate conflict groups.",
   "charges": [
     {
@@ -523,6 +523,51 @@
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_cbm",
       "aliases": ["DEAD FREIGHT", "亏舱费", "空舱费", "退关亏舱费"]
+    },
+    {
+      "id": "reefer_plugin",
+      "stage": "main_surcharge",
+      "nameZh": "冷柜插电 / 温控监控费 (Reefer Plug-in)",
+      "nameEn": "Reefer Plug-in / Monitoring Electricity Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["REEFER PLUG-IN", "REEFER PLUG IN", "REEFER PLUGIN", "PLUG-IN FEE", "PLUGIN FEE", "PLUG-IN", "REEFER MONITORING", "REEFER ELECTRICITY", "REEFER POWER", "冷柜插电费", "冻柜插电费", "冷箱插电费", "温控监控费", "制冷电费"]
+    },
+    {
+      "id": "reefer_pti",
+      "stage": "origin_local",
+      "nameZh": "冷柜预检费 (PTI)",
+      "nameEn": "Reefer Pre-Trip Inspection (PTI) Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["PTI", "PTI FEE", "PRE-TRIP INSPECTION", "PRE TRIP INSPECTION", "REEFER PTI", "冷柜预检费", "冻柜预检费", "开机检验费"]
+    },
+    {
+      "id": "reefer_genset",
+      "stage": "destination_delivery",
+      "nameZh": "冷柜发电机租赁费 (Genset)",
+      "nameEn": "Reefer Generator Set (Genset) Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["GENSET", "GENSET FEE", "REEFER GENSET", "GENERATOR SET", "发电机费", "冷柜发电费", "拖车发电费"]
+    },
+    {
+      "id": "dest_pierpass",
+      "stage": "destination_local",
+      "nameZh": "美西码头交通缓解 / 清洁卡车费 (PierPass / TMF / CTF)",
+      "nameEn": "PierPass Traffic Mitigation / Clean Truck Fee (TMF/CTF)",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_cbm",
+      "aliases": ["PIERPASS", "PIER PASS", "TMF", "TRAFFIC MITIGATION FEE", "CLEAN TRUCK FEE", "CLEAN TRUCK FUND", "CTF", "码头交通缓解费", "清洁卡车费"]
+    },
+    {
+      "id": "dest_chassis",
+      "stage": "destination_delivery",
+      "nameZh": "目的港车架费 (Chassis)",
+      "nameEn": "Destination Chassis Usage / Split Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["CHASSIS", "CHASSIS FEE", "CHASSIS USAGE", "CHASSIS SPLIT", "车架费", "底盘车架费", "目的港车架费"]
     }
   ]
 }

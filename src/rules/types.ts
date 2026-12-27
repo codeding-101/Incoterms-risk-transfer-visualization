@@ -39,7 +39,7 @@ export type IncotermCode =
 
 export type TradeParty = 'seller' | 'buyer'
 export type StageResponsibility = TradeParty | 'negotiable'
-export type ContainerSizeMode = '20GP' | '40HQ' | 'LCL'
+export type ContainerSizeMode = '20GP' | '40GP' | '40HQ' | '40RF' | 'LCL'
 export type TransportMode = 'FCL' | 'LCL' | 'AIR'
 
 export interface ChargeTaxonomyEntry {
@@ -85,7 +85,10 @@ export interface BenchmarkRange {
 export interface PortBenchmarkEntry {
   nameZh: string
   nameEn: string
-  benchmarks: Record<ContainerSizeMode, Record<string, BenchmarkRange>>
+  /** Optional port role: defaults to 'origin' for export ports, 'destination' for import destination ports. */
+  role?: 'origin' | 'destination'
+  benchmarks: Record<'20GP' | '40HQ' | 'LCL', Record<string, BenchmarkRange>> &
+    Partial<Record<'40GP' | '40RF', Record<string, BenchmarkRange>>>
 }
 
 export interface PortBenchmarksPack {

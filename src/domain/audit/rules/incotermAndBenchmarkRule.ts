@@ -25,14 +25,21 @@ export const incotermAndBenchmarkRule: AuditRule = {
       transportMode,
       containerSize,
       originPortCode,
+      destinationPortCode,
       settlementCurrency,
       benchmarkFxRates,
     } = ctx.shipment
 
     const incotermEntry = rules.incoterms.terms[incoterm]
-    const portEntry = originPortCode ? rules.portBenchmarks.ports[originPortCode] : undefined
+    const originPortEntry = originPortCode ? rules.portBenchmarks.ports[originPortCode] : undefined
+    const destPortEntry = destinationPortCode
+      ? rules.portBenchmarks.ports[destinationPortCode]
+      : undefined
     const sizeBucket = transportMode === 'LCL' ? 'LCL' : (containerSize ?? '40HQ')
-    const portBenchmarks = portEntry?.benchmarks[sizeBucket]
+    const resolveBenchmarks = (entry: typeof originPortEntry) =>
+      entry?.benchmarks[sizeBucket] ?? entry?.benchmarks['40HQ']
+    const originPortBenchmarks = resolveBenchmarks(originPortEntry)
+    const destPortBenchmarks = resolveBenchmarks(destPortEntry)
 
     for (const line of ctx.lines) {
       const { item, normalized } = line
@@ -97,9 +104,27 @@ export const incotermAndBenchmarkRule: AuditRule = {
         })
       }
 
-      // 6c. Origin port market benchmark detector (especially effective for FOB nominated forwarders)
-      const benchmark = portBenchmarks?.[entry.id]
-      if (!benchmark) continue
+      // 6c. Origin or destination port market benchmark detector
+      const isDestCharge =
+        entry.stage === 'destination_local' ||
+        entry.stage === 'import_customs' ||
+        entry.stage === 'destination_delivery' ||
+        entry.id === 'isf_filing'
+      const matchedPortEntry =
+        isDestCharge && destPortBenchmarks?.[entry.id]
+          ? destPortEntry
+          : originPortBenchmarks?.[entry.id]
+            ? originPortEntry
+            : destPortBenchmarks?.[entry.id]
+              ? destPortEntry
+              : undefined
+      const matchedPortCode =
+        matchedPortEntry === destPortEntry ? destinationPortCode : originPortCode
+      const benchmark =
+        matchedPortEntry === destPortEntry
+          ? destPortBenchmarks?.[entry.id]
+          : originPortBenchmarks?.[entry.id]
+      if (!benchmark || !matchedPortEntry) continue
 
       const maxInBenchMinor = toMinor(benchmark.max, benchmark.currency)
       const minInBenchMinor = toMinor(benchmark.min, benchmark.currency)
@@ -136,6 +161,7 @@ export const incotermAndBenchmarkRule: AuditRule = {
       )
 
       const escalatedWarning = Boolean(isNominatedForwarder) && excessPct >= 50
+      const isDestBench = matchedPortEntry.role === 'destination'
       findings.push({
         id: `R6_BENCH_${item.id}`,
         ruleId: this.id,
@@ -144,16 +170,21 @@ export const incotermAndBenchmarkRule: AuditRule = {
         lineItemId: item.id,
         titleZh: isNominatedForwarder
           ? `指定货代港杂远超市场区间 (+${excessPct}%)`
-          : `起运港费用高于参考区间上限 (+${excessPct}%)`,
+          : isDestBench
+            ? `目的港进口费用高于参考区间上限 (+${excessPct}%)`
+            : `起运港费用高于参考区间上限 (+${excessPct}%)`,
         titleEn: isNominatedForwarder
           ? `Nominated Forwarder Local Charge Excess (+${excessPct}%)`
-          : `Origin Charge Above Market Range (+${excessPct}%)`,
-        detailZh: `${portEntry?.nameZh} (${sizeBucket})「${entry.nameZh}」市场参考区间为 ${formatMoney(minInBenchMinor, benchmark.currency)}–${formatMoney(maxInBenchMinor, benchmark.currency)} / ${benchmark.unit}，账单单价折合 ${formatMoney(billedUnitSettlementMinor, settlementCurrency)}，超出参考上限 ${excessPct}%（按数量 ${item.quantity} 计超出上限 ${formatMoney(totalExcessSettlementMinor, settlementCurrency)}，可供议价核减参考）。`,
-        detailEn: `${portEntry?.nameEn} (${sizeBucket}) market reference for "${entry.nameEn}" is ${formatMoney(minInBenchMinor, benchmark.currency)}–${formatMoney(maxInBenchMinor, benchmark.currency)} (${benchmark.unit}). Invoiced unit rate equals ${formatMoney(billedUnitSettlementMinor, settlementCurrency)}, exceeding upper range by +${excessPct}% (${formatMoney(totalExcessSettlementMinor, settlementCurrency)} above range ceiling).`,
+          : isDestBench
+            ? `Destination Import Charge Above Market Range (+${excessPct}%)`
+            : `Origin Charge Above Market Range (+${excessPct}%)`,
+        detailZh: `${matchedPortEntry.nameZh} (${sizeBucket})「${entry.nameZh}」市场参考区间为 ${formatMoney(minInBenchMinor, benchmark.currency)}–${formatMoney(maxInBenchMinor, benchmark.currency)} / ${benchmark.unit}，账单单价折合 ${formatMoney(billedUnitSettlementMinor, settlementCurrency)}，超出参考上限 ${excessPct}%（按数量 ${item.quantity} 计超出上限 ${formatMoney(totalExcessSettlementMinor, settlementCurrency)}，可供议价核减参考）。`,
+        detailEn: `${matchedPortEntry.nameEn} (${sizeBucket}) market reference for "${entry.nameEn}" is ${formatMoney(minInBenchMinor, benchmark.currency)}–${formatMoney(maxInBenchMinor, benchmark.currency)} (${benchmark.unit}). Invoiced unit rate equals ${formatMoney(billedUnitSettlementMinor, settlementCurrency)}, exceeding upper range by +${excessPct}% (${formatMoney(totalExcessSettlementMinor, settlementCurrency)} above range ceiling).`,
         disputedAmountMinor: totalExcessSettlementMinor,
         isAdvisory: !escalatedWarning,
         evidence: {
-          portCode: originPortCode ?? '',
+          portCode: matchedPortCode ?? '',
+          portRole: matchedPortEntry.role ?? 'origin',
           sizeBucket,
           benchmarkMin: benchmark.min,
           benchmarkMax: benchmark.max,

@@ -19,6 +19,7 @@ import { airFreightAndFscRule } from './rules/airFreightAndFscRule'
 import { tradeLaneRule } from './rules/tradeLaneRule'
 import { freightVatTaxRule } from './rules/freightVatTaxRule'
 import { customPolicyRule } from './rules/customPolicyRule'
+import { equipmentCoherenceRule } from './rules/equipmentCoherenceRule'
 import type {
   AuditContext,
   AuditFinding,
@@ -45,6 +46,7 @@ export const DEFAULT_AUDIT_RULES: readonly AuditRule[] = [
   tradeLaneRule,
   freightVatTaxRule,
   customPolicyRule,
+  equipmentCoherenceRule,
 ]
 
 function resolveEffectiveFxRate(

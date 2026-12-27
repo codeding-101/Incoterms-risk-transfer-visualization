@@ -86,6 +86,15 @@ export function buildDDInputFromTemplate(
   const holidayPreset = template.holidayPresetId
     ? rulesPack.ddTariffs.holidayPresets[template.holidayPresetId]
     : undefined
+  const companion2027Id = template.holidayPresetId?.endsWith('_2026')
+    ? template.holidayPresetId.replace(/_2026$/, '_2027')
+    : undefined
+  const companion2027 = companion2027Id
+    ? rulesPack.ddTariffs.holidayPresets[companion2027Id]
+    : undefined
+  const mergedHolidays = Array.from(
+    new Set([...(holidayPreset?.dates ?? []), ...(companion2027?.dates ?? [])]),
+  ).sort()
 
   const defaultDemurrage = template.demurrage
     ? {
@@ -134,7 +143,7 @@ export function buildDDInputFromTemplate(
     freeTimeDayType: template.freeTimeDayType,
     chargeableDayType: template.chargeableDayType,
     startDayInclusive: template.startDayInclusive,
-    holidays: holidayPreset ? [...holidayPreset.dates] : [],
+    holidays: mergedHolidays,
     disputedDays: overrides?.disputedDays ? overrides.disputedDays.map((d) => ({ ...d })) : [],
     dischargeDate: overrides?.dischargeDate ?? '2026-05-21',
     availableDate: overrides?.availableDate,

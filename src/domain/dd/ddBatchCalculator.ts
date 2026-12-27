@@ -6,16 +6,23 @@ import {
   type DDCalculationResult,
   type DisputedDayEntry,
 } from './ddCalculator'
+import {
+  DEFAULT_FMC_ELEMENTS,
+  deriveLastChargeDateFromDD,
+  evaluateFmcCompliance,
+} from './fmcCompliance'
 
 export interface DDContainerRowInput {
   id: string
   containerNo: string
   blNo?: string
-  containerSize?: '20GP' | '40HQ' | '40GP'
+  containerSize?: '20GP' | '40GP' | '40HQ' | '40RF'
   dischargeDate: string
   availableDate?: string
   gateOutFullDate: string
   emptyReturnDate: string
+  /** Optional carrier D&D invoice issue date (YYYY-MM-DD) for US FMC 46 CFR § 541.7 30-day statutory check. */
+  invoiceIssueDate?: string
   /** Carrier billed D&D total for this container in baseConfig.currency */
   billedAmount: number
   /** Optional container-specific disputed days; falls back to baseConfig.disputedDays when omitted */
@@ -31,6 +38,14 @@ export interface DDContainerBatchResult {
   strictMinor: number
   auditedMinor: number
   recoverableMinor: number
+  /** Elapsed calendar days from last charge incurred to invoiceIssueDate (when provided). */
+  fmcDaysToInvoice?: number
+  /** Days past the 30-calendar-day statutory deadline under 46 CFR § 541.7(a). */
+  fmcDaysOverdue?: number
+  /** True when invoiceIssueDate exceeds 30 calendar days, eliminating payment obligation under 46 CFR § 541.5. */
+  fmcObligationEliminated?: boolean
+  /** Full invoiced amount subject to statutory waiver under 46 CFR § 541.5 when overdue. */
+  fmcStatutoryWaiverMinor?: number
   status: 'overbilled' | 'clean' | 'underbilled' | 'invalid'
 }
 
@@ -39,6 +54,12 @@ export interface DDBatchSummary {
   containerCount: number
   overbilledContainerCount: number
   invalidContainerCount: number
+  /** Count of containers carrying an invoiceIssueDate scanned under 46 CFR § 541.7. */
+  fmcScannedCount: number
+  /** Count of containers exceeding the 30-calendar-day FMC statutory invoicing deadline (§ 541.5). */
+  fmcLateContainerCount: number
+  /** Total invoiced amount eligible for 100% statutory waiver under 46 CFR § 541.5 due to late invoicing. */
+  totalFmcStatutoryWaiverMinor: number
   totalBilledMinor: number
   totalStrictMinor: number
   totalAuditedMinor: number
@@ -87,13 +108,16 @@ export function calculateDDBatch(
   let totalRecoverableMinor = 0
   let overbilledContainerCount = 0
   let invalidContainerCount = 0
+  let fmcScannedCount = 0
+  let fmcLateContainerCount = 0
+  let totalFmcStatutoryWaiverMinor = 0
   let totalBillableDemurrageDays = 0
   let totalBillableDetentionDays = 0
 
   const containers: DDContainerBatchResult[] = rows.map((row) => {
     const billedMinor = Math.max(0, toMinor(row.billedAmount, currency))
     try {
-      const calc = calculateDD({
+      const rowInput: DDCalculationInput = {
         ...baseConfig,
         containerCount: 1,
         dischargeDate: row.dischargeDate,
@@ -102,12 +126,43 @@ export function calculateDDBatch(
         emptyReturnDate: row.emptyReturnDate,
         billedAmount: row.billedAmount,
         disputedDays: row.disputedDays ?? baseConfig.disputedDays ?? [],
-      })
+      }
+      const calc = calculateDD(rowInput)
 
       const strictMinor = calc.strictTotalMinor
       const auditedMinor = calc.auditedTotalMinor
       const diff = billedMinor - auditedMinor
       const recoverableMinor = Math.max(0, diff)
+
+      // Optional per-container US FMC 46 CFR § 541.7(a) 30-calendar-day statutory invoicing check
+      let fmcDaysToInvoice: number | undefined
+      let fmcDaysOverdue: number | undefined
+      let fmcObligationEliminated: boolean | undefined
+      let fmcStatutoryWaiverMinor: number | undefined
+      if (row.invoiceIssueDate && /^\d{4}-\d{2}-\d{2}$/.test(row.invoiceIssueDate)) {
+        const lastChargeDate = deriveLastChargeDateFromDD(rowInput, calc)
+        const fmc = evaluateFmcCompliance(
+          {
+            enabled: true,
+            billingPartyType: 'vocc',
+            billedPartyRole: 'consignee',
+            lastChargeIncurredDate: lastChargeDate,
+            invoiceIssueDate: row.invoiceIssueDate,
+            disputeWindowDays: 30,
+            elements: DEFAULT_FMC_ELEMENTS,
+          },
+          { ddResult: calc, billedTotalMinor: billedMinor, currency },
+        )
+        fmcScannedCount += 1
+        fmcDaysToInvoice = fmc.daysToInvoice
+        fmcDaysOverdue = fmc.daysOverdue
+        fmcObligationEliminated = fmc.paymentObligationEliminated
+        fmcStatutoryWaiverMinor = fmc.statutoryWaiverPotentialMinor
+        if (fmc.paymentObligationEliminated) {
+          fmcLateContainerCount += 1
+          totalFmcStatutoryWaiverMinor += fmc.statutoryWaiverPotentialMinor
+        }
+      }
 
       totalBilledMinor += billedMinor
       totalStrictMinor += strictMinor
@@ -134,6 +189,10 @@ export function calculateDDBatch(
         strictMinor,
         auditedMinor,
         recoverableMinor,
+        fmcDaysToInvoice,
+        fmcDaysOverdue,
+        fmcObligationEliminated,
+        fmcStatutoryWaiverMinor,
         status,
       }
     } catch (err) {
@@ -157,6 +216,9 @@ export function calculateDDBatch(
     containerCount: rows.length,
     overbilledContainerCount,
     invalidContainerCount,
+    fmcScannedCount,
+    fmcLateContainerCount,
+    totalFmcStatutoryWaiverMinor,
     totalBilledMinor,
     totalStrictMinor,
     totalAuditedMinor,

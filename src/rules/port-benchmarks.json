@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-12-01",
-  "sourceNote": "Community reference ranges (CNY/USD) for Chinese export origin local charges. Advisory only; actual carrier tariffs vary by lane and season.",
+  "version": "1.1.0",
+  "updatedAt": "2026-12-27",
+  "sourceNote": "Community reference ranges (CNY/USD/EUR/GBP/HKD) for 13 APAC export origin ports & 6 major global destination import ports. Advisory only; actual carrier tariffs vary by lane and season.",
   "ports": {
     "CNSHA": {
       "nameZh": "上海港",
@@ -333,6 +333,160 @@
         "LCL": {
           "lcl_cfs_origin": { "currency": "USD", "unit": "per_cbm", "min": 20, "max": 42, "typical": 30 },
           "doc_fee": { "currency": "USD", "unit": "per_bl", "min": 45, "max": 75, "typical": 55 }
+        }
+      }
+    },
+    "USLAX": {
+      "nameZh": "洛杉矶 / 长滩港 (进口目的港)",
+      "nameEn": "Los Angeles / Long Beach (USLAX · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 380, "max": 620, "typical": 495 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 95 },
+          "dest_pierpass": { "currency": "USD", "unit": "per_container", "min": 35, "max": 65, "typical": 48 },
+          "dest_chassis": { "currency": "USD", "unit": "per_container", "min": 120, "max": 260, "typical": 175 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 110, "max": 220, "typical": 150 },
+          "isf_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 65, "typical": 45 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 480, "max": 780, "typical": 620 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 95 },
+          "dest_pierpass": { "currency": "USD", "unit": "per_container", "min": 70, "max": 125, "typical": 95 },
+          "dest_chassis": { "currency": "USD", "unit": "per_container", "min": 135, "max": 285, "typical": 195 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 110, "max": 220, "typical": 150 },
+          "isf_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 65, "typical": 45 }
+        },
+        "40RF": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 620, "max": 980, "typical": 780 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 95 },
+          "dest_pierpass": { "currency": "USD", "unit": "per_container", "min": 70, "max": 125, "typical": 95 },
+          "reefer_genset": { "currency": "USD", "unit": "per_container", "min": 160, "max": 340, "typical": 230 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 45, "max": 115, "typical": 75 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 135, "typical": 95 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 110, "max": 220, "typical": 150 },
+          "isf_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 65, "typical": 45 }
+        }
+      }
+    },
+    "USNYC": {
+      "nameZh": "纽约 / 新泽西港 (进口目的港)",
+      "nameEn": "New York / New Jersey (USNYC · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 410, "max": 660, "typical": 520 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 70, "max": 130, "typical": 95 },
+          "dest_chassis": { "currency": "USD", "unit": "per_container", "min": 125, "max": 265, "typical": 180 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 115, "max": 230, "typical": 160 },
+          "isf_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 65, "typical": 45 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 510, "max": 820, "typical": 650 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 70, "max": 130, "typical": 95 },
+          "dest_chassis": { "currency": "USD", "unit": "per_container", "min": 140, "max": 295, "typical": 200 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 115, "max": 230, "typical": 160 },
+          "isf_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 65, "typical": 45 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 48, "max": 120, "typical": 80 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 70, "max": 135, "typical": 95 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 115, "max": 230, "typical": 160 }
+        }
+      }
+    },
+    "NLRTM": {
+      "nameZh": "鹿特丹港 (进口目的港)",
+      "nameEn": "Rotterdam (NLRTM · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "EUR", "unit": "per_container", "min": 230, "max": 340, "typical": 275 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 55, "max": 110, "typical": 80 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "EUR", "unit": "per_container", "min": 250, "max": 370, "typical": 295 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 55, "max": 110, "typical": 80 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 }
+        },
+        "40RF": {
+          "dest_thc": { "currency": "EUR", "unit": "per_container", "min": 360, "max": 520, "typical": 425 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 55, "max": 110, "typical": 80 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "EUR", "unit": "per_cbm", "min": 32, "max": 78, "typical": 50 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 55, "max": 110, "typical": 80 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 }
+        }
+      }
+    },
+    "DEHAM": {
+      "nameZh": "汉堡港 (进口目的港)",
+      "nameEn": "Hamburg (DEHAM · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "EUR", "unit": "per_container", "min": 250, "max": 365, "typical": 295 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 60, "max": 115, "typical": 85 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 80, "max": 160, "typical": 115 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "EUR", "unit": "per_container", "min": 270, "max": 395, "typical": 320 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 60, "max": 115, "typical": 85 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 80, "max": 160, "typical": 115 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "EUR", "unit": "per_cbm", "min": 35, "max": 85, "typical": 55 },
+          "dest_do_fee": { "currency": "EUR", "unit": "per_bl", "min": 60, "max": 115, "typical": 85 },
+          "import_customs": { "currency": "EUR", "unit": "per_bl", "min": 80, "max": 160, "typical": 115 }
+        }
+      }
+    },
+    "GBFXT": {
+      "nameZh": "菲力斯托港 (进口目的港)",
+      "nameEn": "Felixstowe (GBFXT · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "GBP", "unit": "per_container", "min": 185, "max": 275, "typical": 225 },
+          "dest_do_fee": { "currency": "GBP", "unit": "per_bl", "min": 50, "max": 100, "typical": 75 },
+          "import_customs": { "currency": "GBP", "unit": "per_bl", "min": 65, "max": 140, "typical": 95 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "GBP", "unit": "per_container", "min": 210, "max": 310, "typical": 255 },
+          "dest_do_fee": { "currency": "GBP", "unit": "per_bl", "min": 50, "max": 100, "typical": 75 },
+          "import_customs": { "currency": "GBP", "unit": "per_bl", "min": 65, "max": 140, "typical": 95 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "GBP", "unit": "per_cbm", "min": 30, "max": 75, "typical": 48 },
+          "dest_do_fee": { "currency": "GBP", "unit": "per_bl", "min": 50, "max": 100, "typical": 75 },
+          "import_customs": { "currency": "GBP", "unit": "per_bl", "min": 65, "max": 140, "typical": 95 }
+        }
+      }
+    },
+    "AUMEL": {
+      "nameZh": "墨尔本港 (进口目的港)",
+      "nameEn": "Melbourne (AUMEL · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 320, "max": 510, "typical": 405 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 90 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 420, "max": 660, "typical": 525 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 90 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 45, "max": 105, "typical": 70 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 65, "max": 125, "typical": 90 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 }
         }
       }
     }

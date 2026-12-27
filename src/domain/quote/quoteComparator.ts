@@ -118,7 +118,7 @@ export function compareForwarderQuotes(params: {
     ? rulesPack.portBenchmarks.ports[shipment.originPortCode]
     : undefined
   const sizeBucket = shipment.transportMode === 'LCL' ? 'LCL' : (shipment.containerSize ?? '40HQ')
-  const portBenchmarks = portEntry?.benchmarks[sizeBucket]
+  const portBenchmarks = portEntry?.benchmarks[sizeBucket] ?? portEntry?.benchmarks['40HQ']
 
   const mandatoryIds = getMandatoryChargeIds(shipment)
   const allRowMeta = new Map<

@@ -17,11 +17,12 @@ export const DD_BATCH_DEMO_ROWS: DDContainerRowInput[] = [
     availableDate: '2026-05-25',
     gateOutFullDate: '2026-06-02',
     emptyReturnDate: '2026-06-09',
+    invoiceIssueDate: '2026-07-17', // +38d -> exceeds 46 CFR § 541.7 30-day statutory clock!
     billedAmount: 2200,
     disputedDays: [
       { date: '2026-05-29', reason: 'no_appointment_slot', note: 'Terminal portal showed zero slots' },
     ],
-    note: 'FMC 未放行 4 天 + 约柜系统无号',
+    note: 'FMC 未放行 4 天 + 约柜系统无号 + 逾期 38 天开票 (§541.5)',
   },
   {
     id: 'ddb-demo-2',
@@ -31,6 +32,7 @@ export const DD_BATCH_DEMO_ROWS: DDContainerRowInput[] = [
     dischargeDate: '2026-05-21',
     gateOutFullDate: '2026-05-28',
     emptyReturnDate: '2026-06-01',
+    invoiceIssueDate: '2026-06-15',
     billedAmount: 690,
     disputedDays: [],
     note: '阵亡将士纪念日顺延免箱期内，船东误按自然日多收 3 天',
@@ -43,6 +45,7 @@ export const DD_BATCH_DEMO_ROWS: DDContainerRowInput[] = [
     dischargeDate: '2026-05-21',
     gateOutFullDate: '2026-06-04',
     emptyReturnDate: '2026-06-12',
+    invoiceIssueDate: '2026-06-25',
     billedAmount: 3150,
     disputedDays: [
       { date: '2026-05-30', reason: 'terminal_unavailable', note: 'Weekend closed gate' },
@@ -57,6 +60,7 @@ export const DD_BATCH_DEMO_ROWS: DDContainerRowInput[] = [
     dischargeDate: '2026-05-21',
     gateOutFullDate: '2026-05-29',
     emptyReturnDate: '2026-06-04',
+    invoiceIssueDate: '2026-06-18',
     billedAmount: 230,
     disputedDays: [],
     note: '核对无误（1 天超期滞港）',
