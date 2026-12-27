@@ -8,6 +8,12 @@ import type { SavedMappingPreset } from '@/importers/tabularTypes'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type { CustomPolicyRule } from '@/domain/audit/types'
 import {
+  decryptVaultPayload,
+  encryptVaultPayload,
+  isEncryptedVaultJson,
+  type EncryptedVaultEnvelope,
+} from '@/domain/primitives/encryptedVault'
+import {
   listLedgerRecords,
   restoreLedgerBackup,
   type LedgerRecord,
@@ -155,4 +161,33 @@ export async function restoreWorkspaceBackup(
     contractRateCards,
     customPolicies,
   }
+}
+
+/**
+ * Exports an AES-256-GCM passphrase-encrypted `.flvault` snapshot of the entire local workspace.
+ */
+export async function exportEncryptedWorkspaceVault(
+  customRuleOverrides: Partial<RulesPack>,
+  passphrase: string,
+  options?: { iterations?: number },
+): Promise<{ snapshot: WorkspaceBackupSnapshot; envelope: EncryptedVaultEnvelope }> {
+  const snapshot = await buildWorkspaceBackup(customRuleOverrides)
+  const envelope = await encryptVaultPayload(JSON.stringify(snapshot), passphrase, options)
+  return { snapshot, envelope }
+}
+
+/**
+ * Automatically detects and restores either a plaintext `.json` backup or an encrypted `.flvault` vault.
+ */
+export async function restoreWorkspaceBackupOrVault(
+  rawText: string,
+  passphrase?: string,
+): Promise<WorkspaceRestoreSummary & { wasEncrypted: boolean }> {
+  if (isEncryptedVaultJson(rawText)) {
+    const decrypted = await decryptVaultPayload(rawText, passphrase ?? '')
+    const restored = await restoreWorkspaceBackup(decrypted)
+    return { ...restored, wasEncrypted: true }
+  }
+  const restored = await restoreWorkspaceBackup(rawText)
+  return { ...restored, wasEncrypted: false }
 }
