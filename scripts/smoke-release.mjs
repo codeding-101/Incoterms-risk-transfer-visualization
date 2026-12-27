@@ -134,6 +134,8 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
       'utf8',
     )
 
+    const glCsvOut = join(tempDir, 'smoke-gl.csv')
+    const payOut = join(tempDir, 'smoke-payment.md')
     let failedAsExpected = false
     try {
       await execFileAsync(process.execPath, [
@@ -146,6 +148,10 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
         'CNNGB',
         '--fx',
         'USD=7.15',
+        '--gl-out',
+        glCsvOut,
+        '--payment-out',
+        payOut,
         '--format',
         'json',
         '--fail-on-error',
@@ -159,6 +165,15 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
         'Expected CLI smoke audit to catch overcharges',
       )
       assert(typeof parsed.digest?.shortCode === 'string', 'Missing SHA-256 digest in CLI output')
+      assert(typeof parsed.glVoucherFile === 'string', 'Missing glVoucherFile in CLI output')
+      assert(
+        typeof parsed.paymentInstructionFile === 'string',
+        'Missing paymentInstructionFile in CLI output',
+      )
+      const glCsvText = await readFile(glCsvOut, 'utf8')
+      assert(glCsvText.startsWith('\uFEFF'), 'CLI --gl-out CSV missing UTF-8 BOM')
+      const payText = await readFile(payOut, 'utf8')
+      assert(payText.includes('SHA-256'), 'CLI --payment-out missing SHA-256 stamp')
       failedAsExpected = true
     }
     assert(failedAsExpected, 'CLI --fail-on-error did not return exit code 1 on disputed CSV')

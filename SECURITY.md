@@ -7,7 +7,7 @@ FreightLint is architected from the ground up so confidential international trad
 - **Zero backend server & zero telemetry**: The deployed application is a pure static SPA + PWA hosted on GitHub Pages with no analytics, tracking scripts, user accounts, or remote database.
 - **100% local document parsing**: `.xlsx` (`ExcelJS`), `.csv`/`.tsv` (`PapaParse` + UTF-8/GB18030 detection), and digital `.pdf` (`pdfjs-dist` local Web Worker) are parsed exclusively inside browser memory (or locally via the Node.js `freightlint` CLI).
 - **Legacy binary `.xls` blocked by design**: Legacy BIFF `.xls` files are explicitly rejected to avoid vulnerable legacy parser CVEs; users are guided to re-save as `.xlsx` or `.csv`.
-- **Offline cryptographic audit trail**: All A4 dispute letters compute deterministic FIPS 180-4 `SHA-256` evidence stamps locally without transmitting document contents.
+- **Offline cryptographic audit trail & encrypted `.flvault` backups**: All printable A4 dispute letters and CFO executive reports compute deterministic FIPS 180-4 `SHA-256` evidence stamps locally (verifiable offline in the built-in Evidence Verifier), and full workspace backups can be encrypted locally via browser-native Web Crypto **`PBKDF2-SHA256` (210,000 iterations) + `AES-256-GCM`** authenticated encryption (`.flvault`).
 - **Zero-server team rule sharing**: Team rule share links (`#fl-rules=gz...`) live strictly in the URL fragment (`window.location.hash`), which browsers never transmit over HTTP requests, and imported payloads undergo strict schema validation before activation.
 
 ### Explicit Opt-In External Requests (Off by Default)

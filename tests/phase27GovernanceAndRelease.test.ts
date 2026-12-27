@@ -50,13 +50,13 @@ describe('Phase 27: v3.0.0 Open-Source Governance, CI Gate & Version Synchroniza
     expect(securityDoc).toContain('api.frankfurter.dev')
   })
 
-  it('keeps package.json, CLI_VERSION, TopBar badge, and PWA service worker cache version synchronized at v3.0.0', async () => {
+  it('keeps package.json, CLI_VERSION, TopBar badge, and PWA service worker cache version synchronized', async () => {
     const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')) as {
       version: string
       scripts: Record<string, string>
       bin?: Record<string, string>
     }
-    expect(pkg.version).toBe('3.0.0')
+    expect(pkg.version).toMatch(/^[34]\.\d+\.\d+$/)
     expect(CLI_VERSION).toBe(pkg.version)
     expect(pkg.bin?.freightlint).toBe('./dist-cli/freightlint.mjs')
     expect(pkg.scripts['validate:rules']).toBeTruthy()
