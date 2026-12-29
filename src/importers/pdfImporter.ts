@@ -1,4 +1,27 @@
 import type { ParsedSheet } from './tabularTypes'
+import { normalizeFullWidthText } from './textNormalize'
+
+/**
+ * Common PDF page-chrome footers/headers (pagination, print timestamps) that should be
+ * excluded BEFORE inferring dominant table X column anchors.
+ */
+const PDF_PAGE_CHROME_RE =
+  /^(?:(?:page|p\.)\s*\d+\s*(?:of|\/)\s*\d+|第\s*\d+\s*页(?:\s*[/共]\s*共?\s*\d+\s*页)?|\d+\s*\/\s*\d+\s*页|printed\s*(?:on|at)\s*[:\-]?\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?|打印(?:时间|日期)\s*[:\-]?\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)$/i
+
+function isPdfPageChromeRow(cells: MergedCell[]): boolean {
+  const joined = normalizeFullWidthText(cells.map((c) => c.text).join(' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!joined) return true
+  if (PDF_PAGE_CHROME_RE.test(joined)) return true
+  if (
+    cells.length >= 2 &&
+    cells.every((c) => PDF_PAGE_CHROME_RE.test(normalizeFullWidthText(c.text).replace(/\s+/g, ' ').trim()))
+  ) {
+    return true
+  }
+  return false
+}
 
 export interface PdfTextItem {
   str: string
@@ -53,7 +76,7 @@ export function clusterPdfTextItems(
   }
 
   // 2. Within each row, merge close adjacent fragments into logical cells
-  const rowCells: MergedCell[][] = visualRows.map((row) => {
+  const rawRowCells: MergedCell[][] = visualRows.map((row) => {
     const ordered = [...row.items].sort((a, b) => a.x - b.x)
     const cells: MergedCell[] = []
 
@@ -70,6 +93,10 @@ export function clusterPdfTextItems(
     }
     return cells
   })
+
+  // Strip PDF pagination/print-timestamp chrome rows before column-anchor inference
+  const rowCells = rawRowCells.filter((cells) => !isPdfPageChromeRow(cells))
+  if (rowCells.length === 0) return []
 
   // 3. Infer dominant X column anchors from multi-column rows (>= 3 cells)
   const tableLikeRows = rowCells.filter((r) => r.length >= 3)

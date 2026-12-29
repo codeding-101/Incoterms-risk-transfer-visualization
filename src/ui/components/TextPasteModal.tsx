@@ -51,12 +51,15 @@ export function TextPasteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="paste-modal-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
           <div className="flex items-center gap-2">
             <ClipboardPaste className="h-4.5 w-4.5 text-zinc-700" />
@@ -78,23 +81,41 @@ export function TextPasteModal({
           <p className="text-xs leading-relaxed text-zinc-600">{t.pasteHint}</p>
 
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-700">
                 {locale === 'zh' ? '原始文本 / 表格粘贴区' : 'Raw Text / Clipboard Input'}
               </span>
-              <button
-                type="button"
-                onClick={() => setRawText(target === 'bill' ? SAMPLE_BILL_TEXT : SAMPLE_QUOTE_TEXT)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
-              >
-                <FileText className="h-3.5 w-3.5 text-zinc-400" />
-                {t.loadSampleText}
-              </button>
+              <div className="flex items-center gap-1.5">
+                {rawText.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRawText('')}
+                    className="cursor-pointer rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
+                  >
+                    {locale === 'zh' ? '清空' : 'Clear'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRawText(target === 'bill' ? SAMPLE_BILL_TEXT : SAMPLE_QUOTE_TEXT)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950"
+                >
+                  <FileText className="h-3.5 w-3.5 text-zinc-400" />
+                  {t.loadSampleText}
+                </button>
+              </div>
             </div>
             <textarea
+              autoFocus
               rows={6}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && drafts.length > 0) {
+                  e.preventDefault()
+                  onApply(drafts, 'replace')
+                }
+              }}
               placeholder={t.pastePlaceholder}
               className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 p-3 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none"
             />
@@ -163,30 +184,35 @@ export function TextPasteModal({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-          >
-            {t.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={drafts.length === 0}
-            onClick={() => onApply(drafts, 'append')}
-            className="cursor-pointer rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {t.applyAppend} ({drafts.length})
-          </button>
-          <button
-            type="button"
-            disabled={drafts.length === 0}
-            onClick={() => onApply(drafts, 'replace')}
-            className="cursor-pointer rounded-md bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {t.applyReplace} ({drafts.length})
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-3.5">
+          <span className="hidden text-[11px] text-zinc-400 sm:inline">
+            {locale === 'zh' ? '快捷键：Ctrl / ⌘ + Enter 直接导入替换' : 'Shortcut: Ctrl / ⌘ + Enter to import'}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-md border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={drafts.length === 0}
+              onClick={() => onApply(drafts, 'append')}
+              className="cursor-pointer rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {t.applyAppend} ({drafts.length})
+            </button>
+            <button
+              type="button"
+              disabled={drafts.length === 0}
+              onClick={() => onApply(drafts, 'replace')}
+              className="cursor-pointer rounded-md bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {t.applyReplace} ({drafts.length})
+            </button>
+          </div>
         </div>
       </div>
     </div>

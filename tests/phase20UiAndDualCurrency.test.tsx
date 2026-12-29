@@ -97,7 +97,7 @@ describe('Phase 20: Built-In Dual-Currency Sample Round-Trip & Full React UI Reg
   it('renders full <App /> cleanly with institutional ledger UI, exact Demo 2 metrics & zero banned slang', () => {
     const html = renderToStaticMarkup(<App />)
     expect(html).toContain('FreightLint')
-    expect(html).toContain('v5.0')
+    expect(html).toContain('v5.2')
     expect(html).toContain('CNY 68,181.75')
     expect(html).toContain('CNY 12,151.00')
     expect(html).toContain('CNY 56,030.75')

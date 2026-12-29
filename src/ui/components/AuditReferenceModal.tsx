@@ -28,8 +28,8 @@ const RULE_REFERENCE_ITEMS: Array<{
     code: 'R2',
     nameZh: '重复与暗语重叠',
     nameEn: 'Alias Duplicate & All-In Overlap',
-    basisZh: '60+ 国际物流标准费用词典与冲突互斥组',
-    basisEn: '60+ standardized freight charge aliases & mutual-exclusion groups',
+    basisZh: '69 类国际物流标准费用词典、一键归类学习与冲突互斥组',
+    basisEn: '69 standardized freight charge aliases, 1-click alias learning & mutual-exclusion groups',
     catchesZh: '中英马甲重复收（THC+码头费 / DOC+AWB / EU ETS+碳排放费）、All-In 下拆收 LSS/PSS',
     catchesEn: 'Bilingual duplicate billing (THC+Terminal / DOC+AWB), All-In surcharge unbundling',
   },
@@ -64,8 +64,8 @@ const RULE_REFERENCE_ITEMS: Array<{
     code: 'R6',
     nameZh: '术语越界与港杂基准',
     nameEn: 'Incoterms 2020 & Port Benchmarks',
-    basisZh: 'ICC Incoterms® 2020 11 术语矩阵 + 13 亚太出口港 + 6 欧美澳进口目的港基准',
-    basisEn: 'ICC Incoterms® 2020 11-term matrix + 13 APAC origin & 6 destination import port benchmarks',
+    basisZh: 'ICC Incoterms® 2020 11 术语矩阵 + 13 亚太出口港 + 10 全球进口目的港基准',
+    basisEn: 'ICC Incoterms® 2020 11-term matrix + 13 APAC origin & 10 global destination import port benchmarks',
     catchesZh: 'FOB 卖方被收海运费/DTHC、CIF 买方遇目的港 CISF 倒挂、FOB 指定货代港杂暴利',
     catchesEn: 'Cross-boundary Incoterm charges & nominated-forwarder local gouging',
   },
@@ -268,13 +268,13 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
             </div>
           </section>
 
-          {/* R1-R15 Regulatory & Legal Basis Table */}
+          {/* R1-R20 Regulatory & Legal Basis Table */}
           <section>
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
               <Scale className="h-4 w-4 text-zinc-600" />
               {isZh
-                ? '15 大确定性审计规则依据一览（另含 D&D US FMC 46 CFR Part 541 与 ISO 6346 箱号模 11 验真）'
-                : 'R1–R15 Deterministic Rules & Industry Basis (+ FMC 46 CFR Part 541 D&D & ISO 6346 Mod-11)'}
+                ? '20 大确定性审计规则依据一览（另含 D&D US FMC 46 CFR Part 541 与 ISO 6346 箱号模 11 验真）'
+                : 'R1–R20 Deterministic Rules & Industry Basis (+ FMC 46 CFR Part 541 D&D & ISO 6346 Mod-11)'}
             </h3>
             <div className="mt-2 overflow-x-auto rounded-lg border border-zinc-200">
               <table className="w-full min-w-[640px] border-collapse text-left text-[11px]">
@@ -316,6 +316,18 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
                   <span>{isZh ? '切换五大工作台（单票 / SOA / 报价对比 / D&D / 台账）' : 'Switch 5 Workbenches'}</span>
                   <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold">
                     Alt + 1..5
+                  </kbd>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span>{isZh ? '一键归档当前账单至本地台账' : 'Save Current Audit to Local Ledger'}</span>
+                  <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                    Ctrl / ⌘ + S
+                  </kbd>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span>{isZh ? '快速打开核减单 / 付汇凭证导出弹窗' : 'Open Dispute Sheet & Export Modal'}</span>
+                  <kbd className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                    Alt + E
                   </kbd>
                 </li>
                 <li className="flex items-center justify-between">

@@ -1,5 +1,6 @@
 import type { IncotermCode } from '@/rules/types'
 import type { DestinationRegion, ShipmentContext } from '@/domain/audit/types'
+import { normalizeFullWidthText } from './textNormalize'
 import type { ParsedSheet } from './tabularTypes'
 
 export interface ExtractedDebitNoteMetadata {
@@ -86,16 +87,16 @@ export function extractDebitNoteMetadata(
   const topLimit = headerRowIndex > 0 ? headerRowIndex : Math.min(sheet.rows.length, 6)
   const topRows = sheet.rows.slice(0, topLimit)
   const flatLines = topRows
-    .map((r) => r.map((c) => c.trim()).filter(Boolean).join(' '))
+    .map((r) => r.map((c) => normalizeFullWidthText(c).trim()).filter(Boolean).join(' '))
     .filter(Boolean)
   const combined = flatLines.join('\n')
 
   const result: ExtractedDebitNoteMetadata = { detectedCount: 0 }
   if (!combined) return result
 
-  // 1. Shipment / B/L / AWB reference
+  // 1. Shipment / B/L / AWB / SMGS / Waybill reference
   const blMatch =
-    /(?:B\/?L\s*NO\.?|MBL\s*NO\.?|HBL\s*NO\.?|AWB\s*NO\.?|MAWB|JOB\s*NO\.?|REF\s*NO\.?|提单号|主单号|业务单号|工作号)\s*[:：#]?\s*([A-Z0-9][A-Z0-9\-/]{3,28})/i.exec(
+    /(?:B\/?L\s*NO\.?|MBL\s*NO\.?|HBL\s*NO\.?|AWB\s*NO\.?|MAWB|SMGS\s*NO\.?|WAYBILL\s*NO\.?|JOB\s*NO\.?|REF\s*NO\.?|提单号|主单号|运单号|业务单号|工作号)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-/]{3,28})/i.exec(
       combined,
     )
   if (blMatch?.[1]) {
@@ -116,14 +117,34 @@ export function extractDebitNoteMetadata(
     }
   }
 
-  // 3. Container count / size & transport mode
-  const cntrMatch = /(\d+)\s*[xX×*]\s*(20GP|20DC|20FT|40GP|40DC|40HQ|40HC|45HQ)\b/i.exec(combined)
+  // 3. Container count / size & transport mode (supports 2x40'HQ, 3*40RF, 1×20'GP, RAIL SMGS, EXPRESS DHL/FedEx/UPS)
+  const isRail = /\b(?:SMGS|CR\s*EXPRESS|RAIL\s*FREIGHT|BLOCK\s*TRAIN)\b|中欧班列|铁路运单/i.test(
+    combined,
+  )
+  const isExpress =
+    /\b(?:DHL|FEDEX|UPS|TNT|ARAMEX|COURIER|EXPRESS\s*WAYBILL)\b|国际快递/i.test(combined)
+
+  const cntrMatch =
+    /(\d+)\s*[xX×*]\s*(20|40|45)\s*['"′]?\s*(GP|DC|FT|HQ|HC|RF|RH)\b/i.exec(combined)
   if (cntrMatch) {
     const qty = Math.max(1, Math.trunc(Number(cntrMatch[1])))
-    const sizeRaw = cntrMatch[2]!.toUpperCase()
-    result.transportMode = 'FCL'
+    const lenToken = cntrMatch[2]!
+    const typeToken = cntrMatch[3]!.toUpperCase()
+    result.transportMode = isRail ? 'RAIL' : 'FCL'
     result.containerCount = qty
-    result.containerSize = sizeRaw.startsWith('20') ? '20GP' : '40HQ'
+    if (lenToken === '20') {
+      result.containerSize = '20GP'
+    } else if (typeToken === 'RF' || typeToken === 'RH') {
+      result.containerSize = '40RF'
+    } else if (lenToken === '40' && (typeToken === 'GP' || typeToken === 'DC' || typeToken === 'FT')) {
+      result.containerSize = '40GP'
+    } else {
+      result.containerSize = '40HQ'
+    }
+  } else if (isRail) {
+    result.transportMode = 'RAIL'
+  } else if (isExpress) {
+    result.transportMode = 'EXPRESS'
   } else if (/\b(?:AWB|MAWB|HAWB|AIR\s*FREIGHT|AIR\s*CARGO)\b|空运/i.test(combined)) {
     result.transportMode = 'AIR'
   } else if (/\bLCL\b|拼箱|散货/i.test(combined)) {

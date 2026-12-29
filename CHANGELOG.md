@@ -2,6 +2,37 @@
 
 All notable releases of **FreightLint** (local-first open-source international freight bill auditor & D&D verifier).
 
+## [5.2.0] — 2026-12-29
+
+### Internal Architecture Diet, `<290 kB` Bundle Optimization & Open-Source LTS Polish (Phase 49)
+- **4 Giant UI Files Modularized (`≤ 500` LOC each · Zero Functional Regression)**:
+  - `src/App.tsx` (`1,427 → ~480` LOC): extracted `useWorkspaceGovernance`, `useLedgerController`, `useAuditSession`, `useSecondaryWorkspaces`, `useGlobalShortcutsAndDrop`, and `SharedRulesBanner`.
+  - `SettingsAndExtensionsModal.tsx` (`1,279 → 262` LOC): extracted `RulePacksAndBackupTab`, `TeamShareAndVaultCards`, `OfflineEvidenceVerifierCard`, and `AiExtractorTab`.
+  - `BillEditorTable.tsx` (`1,036 → 456` LOC): extracted `EmptyBillOnboarding`, `BillTableRow`, and `QuoteBaselineTable`, and lazy-loaded `RevisionDiffPanel`.
+  - `LedgerView.tsx` (`918 → 350` LOC): extracted `LedgerScorecardSection` and `LedgerRecordTable`, and lazy-loaded `ExecutiveAuditReportModal`.
+- **Main SPA Initial Bundle Slimmed by ~29% (`403.3 kB → <285 kB` / gzip `<91 kB`)**:
+  - Split lightweight `src/demos/defaultScenario.ts` (default Demo 2 + 8-scenario metadata catalog) so the 7 non-default scenario payloads, SOA/Compare demos, D&D calculator/templates, `#fl-rules=` decoder, `TextPasteModal`, and 5 on-demand drawers (`CustomsValuationPanel`, `SkuAllocationPanel`, `CargoPackingDrawer`, `ThreeWayReconcileDrawer`, `RevisionDiffPanel`) load cleanly on demand.
+- **Open-Source Finishing Touch & LTS Readiness**:
+  - Streamlined `README.md` into a high-clarity landing page; extracted full references into `docs/RULES.md`, `docs/CLI.md`, and `docs/RELEASE_NOTES_v5.2.0.md`.
+  - Added ready-to-run sanitized CSV trial fixtures in `examples/sample-debit-note.csv` and `examples/sample-dd-batch.csv` verified end-to-end by `tests/phase49ArchitectureDietAndExamples.test.tsx`.
+- **Institutional UI Typography & Daily Operator UX Ergonomics (Phase 50)**:
+  - Refined institutional CJK/Latin typography (`13px–14px` dense tables/findings, `26px` baseline-aligned KPI figures, signal-first `R1–R20` inspector strip, sticky header + live `<tfoot>` totals bar).
+  - Added debounced local draft recovery (`WorkspaceDraftBanner`), persistent locale preference, `Ctrl/⌘+S` (Save to Ledger), `Alt+E` (Dispute Export), `Ctrl/⌘+Enter` in `TextPasteModal`, backdrop click-to-close on modals, Excel-like numeric auto-select & `Enter`-to-append rows, inline bill search + empty-filter reset, 1-click clone-bill-as-quote onboarding, bidirectional selected-row finding floating (`仅看该行`), and 1-click single-finding WeChat/email dispute copy (`tests/phase50UxErgonomics.test.tsx`).
+
+## [5.1.0] — 2026-12-29
+
+### UX De-Cluttering & Real-World Dirty-Bill Import Hardening (Phase 48)
+- **Progressive Disclosure on First Screen (`DemoBar.tsx` & `ShipmentContextPanel.tsx`)**:
+  - Streamlined `DemoBar` into 4 high-frequency flagship scenario pills + an inline `更多场景` (`More`) selector for the remaining 4 specialized scenarios so the bar stays single-row on `1280px` laptop screens.
+  - Refactored `ShipmentContextPanel` into a crisp 1-row core strip (Incoterm, Role, Mode/Size, Qty/BL, Origin Port, Settlement & USD FX) plus a slim utility bar with inline summary chips and a collapsible `更多参数` (`More Params`) drawer, reclaiming ~190px of vertical above-the-fold space while keeping R7 volumetric calculators and FX guardrail banners always visible.
+  - Replaced the blank-bill one-liner in `BillEditorTable.tsx` with a calm Swiss-monochrome 3-step onboarding card (Import Excel/CSV/PDF · Paste Email/Chat Text · Manual Entry).
+- **Real-World Dirty-Bill Importer Hardening (`textNormalize.ts`, `columnMapper.ts`, `debitNoteMetadata.ts`, `pdfImporter.ts`, `textParser.ts`)**:
+  - Added full-width ASCII normalization (`￥１，１５０．００`, `（２５０．００）`, `２×４０＇ＨＱ`, full-width commas/headers) across CSV, Excel, PDF, and freeform paste parsers.
+  - Upgraded `columnMapper.ts` to recognize embedded currency codes in headerless sheets, `40RF`/`45HQ`/`40'HQ`/`20'GP` billing units, and multi-section currency subtotals (`Total USD`, `Sub-Total (CNY)`, `RMB Subtotal`, `应付总计`, `税费小计`) without false-filtering genuine charge rows.
+  - Upgraded `debitNoteMetadata.ts` to detect apostrophe/reefer container notations (`2x40'RF`, `3*40'GP`), Rail (`SMGS` / `中欧班列` with container counts), and Express (`DHL` / `FedEx` / `UPS` / `国际快递`).
+  - Hardened `clusterPdfTextItems` in `pdfImporter.ts` to strip PDF pagination & print-timestamp footers (`Page 1 of 2`, `第 1 页 共 2 页`, `Printed on ...`) before inferring dominant X column anchors.
+  - Added `tests/phase48UxDeclutterAndDirtyBillFixtures.test.tsx` with 7 dirty-bill golden fixtures (incl. GBK CSV bytes round-trip) and bilingual UI SSR regressions.
+
 ## [5.0.0] — 2026-12-29
 
 ### FreightLint v5.0 Enterprise Local-First Milestone: Offline HTML5 Executive CFO Dossier, CLI `report` & Pure-Domain Integrity Gate (Phase 47)

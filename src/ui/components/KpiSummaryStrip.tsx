@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import {
   Calculator,
   ChevronDown,
@@ -11,8 +11,13 @@ import { computeCurrencyBreakdown } from '@/domain/audit/currencyBreakdown'
 import { computeLandedCostAllocation } from '@/domain/audit/landedCost'
 import { formatMoney } from '@/domain/primitives/money'
 import { UI_TEXT, type Locale } from '../i18n'
-import { CustomsValuationPanel } from './CustomsValuationPanel'
-import { SkuAllocationPanel } from './SkuAllocationPanel'
+
+const CustomsValuationPanel = lazy(() =>
+  import('./CustomsValuationPanel').then((m) => ({ default: m.CustomsValuationPanel })),
+)
+const SkuAllocationPanel = lazy(() =>
+  import('./SkuAllocationPanel').then((m) => ({ default: m.SkuAllocationPanel })),
+)
 
 interface KpiSummaryStripProps {
   locale: Locale
@@ -70,23 +75,36 @@ export function KpiSummaryStrip({
 
   return (
     <div className="space-y-3">
-      {/* Unified 4-Column Swiss Financial Ledger Summary Bar */}
+      {/* Unified 4-Column Swiss Financial Ledger Summary Bar (laser-aligned metric baselines) */}
       <section
-        className="grid grid-cols-1 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
         aria-label="Audit KPI Summary"
       >
         {/* 1. Total Invoiced */}
-        <div className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-zinc-500">{t.kpiTotalBilled}</p>
+        <div className="flex flex-col px-4 py-3.5">
+          <div className="flex h-6 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-500">{t.kpiTotalBilled}</p>
+            {currencyBreakdown && currencyBreakdown.isMultiCurrency && (
+              <span className="font-mono text-[11px] text-zinc-400">
+                {currencyBreakdown.rows.map((r) => r.currency).join(' / ')}
+              </span>
+            )}
+          </div>
+          <p className="num-tabular mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.025em] text-zinc-950">
+            {formatMoney(report.totalBilledMinor, ccy)}
+          </p>
+          <div className="mt-2.5 flex min-h-[24px] flex-wrap items-center justify-between gap-1.5">
+            <span className="text-xs text-zinc-400">
+              {report.lineSummaries.length} {locale === 'zh' ? '项明细' : 'lines'}
+            </span>
             {canShowCurrencySplit && (
               <button
                 type="button"
                 onClick={() => setShowCurrencySplit((v) => !v)}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition ${
                   showCurrencySplit
-                    ? 'border-zinc-900 bg-zinc-900 text-white'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                    ? 'border-zinc-950 bg-zinc-950 text-white'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950'
                 }`}
               >
                 <Coins className="h-3 w-3" />
@@ -99,36 +117,26 @@ export function KpiSummaryStrip({
               </button>
             )}
           </div>
-          <p className="num-tabular mt-1.5 text-[24px] font-semibold leading-tight tracking-tight text-zinc-950">
-            {formatMoney(report.totalBilledMinor, ccy)}
-          </p>
-          <p className="mt-1.5 text-[11px] text-zinc-400">
-            {report.lineSummaries.length}{' '}
-            {locale === 'zh' ? '项明细' : 'lines'}
-            {currencyBreakdown && currencyBreakdown.isMultiCurrency
-              ? ` · ${currencyBreakdown.rows.map((r) => r.currency).join(' / ')}`
-              : ''}
-          </p>
         </div>
 
         {/* 2. Disputable Reduction */}
-        <div className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-zinc-500">{t.kpiHardDisputed}</p>
+        <div className="flex flex-col px-4 py-3.5">
+          <div className="flex h-6 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-500">{t.kpiHardDisputed}</p>
             {report.totalHardDisputedMinor > 0 && (
-              <span className="num-tabular rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-700">
+              <span className="num-tabular rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold text-red-700">
                 −{savingPct}%
               </span>
             )}
           </div>
           <p
-            className={`num-tabular mt-1.5 text-[24px] font-semibold leading-tight tracking-tight ${
+            className={`num-tabular mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.025em] ${
               report.totalHardDisputedMinor > 0 ? 'text-red-700' : 'text-emerald-700'
             }`}
           >
             {formatMoney(report.totalHardDisputedMinor, ccy)}
           </p>
-          <p className="mt-1.5 text-[11px] text-zinc-400">
+          <p className="mt-2.5 flex min-h-[24px] items-center truncate text-xs text-zinc-400">
             {waivedCount > 0
               ? locale === 'zh'
                 ? `已认可放行 ${waivedCount} 项（调减 ${formatMoney(waivedAmountMinor, ccy)}）`
@@ -142,18 +150,26 @@ export function KpiSummaryStrip({
         </div>
 
         {/* 3. Audited Payable */}
-        <div className="p-4">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <p className="text-[11px] font-medium text-zinc-500">{t.kpiAuditedPayable}</p>
-            <div className="flex items-center gap-1">
+        <div className="flex flex-col px-4 py-3.5">
+          <div className="flex h-6 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-500">{t.kpiAuditedPayable}</p>
+            <span className="text-[11px] text-zinc-400">
+              {locale === 'zh' ? '核减后应付' : 'Net payable'}
+            </span>
+          </div>
+          <p className="num-tabular mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.025em] text-zinc-950">
+            {formatMoney(report.auditedPayableMinor, ccy)}
+          </p>
+          <div className="mt-2.5 flex min-h-[24px] flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {shipment && billItems && (
                 <button
                   type="button"
                   onClick={() => setShowCustomsPanel((v) => !v)}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition ${
                     showCustomsPanel
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                      ? 'border-zinc-950 bg-zinc-950 text-white'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950'
                   }`}
                 >
                   <Landmark className="h-3 w-3" />
@@ -168,56 +184,57 @@ export function KpiSummaryStrip({
               <button
                 type="button"
                 onClick={() => setShowAllocator((v) => !v)}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium transition ${
                   showAllocator
-                    ? 'border-zinc-900 bg-zinc-900 text-white'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                    ? 'border-zinc-950 bg-zinc-950 text-white'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950'
                 }`}
               >
                 <Calculator className="h-3 w-3" />
-                {locale === 'zh' ? '成本/SKU分摊' : 'Cost / SKU'}
-                {showAllocator ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                {locale === 'zh' ? 'SKU分摊' : 'SKU Cost'}
+                {showAllocator ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
               </button>
             </div>
           </div>
-          <p className="num-tabular mt-1.5 text-[24px] font-semibold leading-tight tracking-tight text-zinc-950">
-            {formatMoney(report.auditedPayableMinor, ccy)}
-          </p>
-          <p className="mt-1.5 text-[11px] text-zinc-400">
-            {locale === 'zh' ? '实列总额扣除可核减项' : 'Invoiced less hard reductions'}
-          </p>
         </div>
 
         {/* 4. Findings Summary */}
-        <div className="p-4">
-          <p className="text-[11px] font-medium text-zinc-500">{t.kpiFindings}</p>
-          <div className="num-tabular mt-2 flex items-baseline gap-4">
-            <div>
-              <span className="text-[22px] font-semibold tracking-tight text-red-700">
+        <div className="flex flex-col px-4 py-3.5">
+          <div className="flex h-6 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-500">{t.kpiFindings}</p>
+            <span className="font-mono text-[11px] text-zinc-400">R1–R20</span>
+          </div>
+          <div className="num-tabular mt-1.5 flex h-[26px] items-baseline gap-4 leading-none">
+            <div className="leading-none">
+              <span className="text-[26px] font-semibold leading-none tracking-tight text-red-700">
                 {report.counts.error}
               </span>
-              <span className="ml-1 text-[11px] text-zinc-500">
+              <span className="ml-1 text-xs text-zinc-500">
                 {locale === 'zh' ? '硬性' : 'Err'}
               </span>
             </div>
-            <div>
-              <span className="text-[22px] font-semibold tracking-tight text-amber-700">
+            <div className="leading-none">
+              <span className="text-[26px] font-semibold leading-none tracking-tight text-amber-700">
                 {report.counts.warning}
               </span>
-              <span className="ml-1 text-[11px] text-zinc-500">
+              <span className="ml-1 text-xs text-zinc-500">
                 {locale === 'zh' ? '预警' : 'Warn'}
               </span>
             </div>
-            <div>
-              <span className="text-[22px] font-semibold tracking-tight text-zinc-600">
+            <div className="leading-none">
+              <span className="text-[26px] font-semibold leading-none tracking-tight text-zinc-600">
                 {report.counts.advisory}
               </span>
-              <span className="ml-1 text-[11px] text-zinc-500">
+              <span className="ml-1 text-xs text-zinc-500">
                 {locale === 'zh' ? '参考' : 'Adv'}
               </span>
             </div>
           </div>
-          <p className="mt-1.5 text-[11px] text-zinc-400">
+          <p className="mt-2.5 flex min-h-[24px] items-center text-xs text-zinc-400">
             {locale === 'zh' ? '20 项确定性规则实时校验' : '20 deterministic rules evaluated'}
           </p>
         </div>
@@ -291,14 +308,16 @@ export function KpiSummaryStrip({
         </section>
       )}
 
-      {/* Collapsible Customs Valuation & Duty-Base Reconciler Drawer */}
+      {/* Collapsible Customs Valuation & Duty-Base Reconciler Drawer (lazy-loaded) */}
       {showCustomsPanel && shipment && billItems && (
-        <CustomsValuationPanel
-          locale={locale}
-          shipment={shipment}
-          billItems={billItems}
-          report={report}
-        />
+        <Suspense fallback={null}>
+          <CustomsValuationPanel
+            locale={locale}
+            shipment={shipment}
+            billItems={billItems}
+            report={report}
+          />
+        </Suspense>
       )}
 
       {/* Collapsible Landed Freight Cost & Multi-SKU Zero-Drift Allocation Drawer */}
@@ -338,7 +357,9 @@ export function KpiSummaryStrip({
           </div>
 
           {allocTab === 'multi_sku' ? (
-            <SkuAllocationPanel locale={locale} report={report} shipment={shipment} />
+            <Suspense fallback={null}>
+              <SkuAllocationPanel locale={locale} report={report} shipment={shipment} />
+            </Suspense>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">

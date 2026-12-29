@@ -2,6 +2,7 @@ import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode, type RulesPack
 import { ChargeNormalizer } from '@/domain/normalizer/chargeNormalizer'
 import { fromMinor, multiplyMinorByQuantity, toMinor } from '@/domain/primitives/money'
 import type { BillLineItem, QuoteBaselineItem, ShipmentContext } from '@/domain/audit/types'
+import { normalizeFullWidthText } from './textNormalize'
 
 export interface ParsedChargeDraft {
   id: string
@@ -100,7 +101,8 @@ function parseTsvLine(
   normalizer: ChargeNormalizer,
   options: TextParseOptions,
 ): ParsedChargeDraft | null {
-  const cells = line.split('\t').map((c) => c.trim())
+  const normalizedLine = normalizeFullWidthText(line)
+  const cells = normalizedLine.split('\t').map((c) => c.trim())
   if (cells.length < 2) return null
 
   const firstCell = cells[0] ?? ''
@@ -226,11 +228,12 @@ function parseFreeformSegment(
 ): ParsedChargeDraft | null {
   const trimmed = segment.trim()
   if (!trimmed) return null
+  const normalizedSegment = normalizeFullWidthText(trimmed)
 
   const defaultCurrency = options.defaultCurrency ?? options.shipment?.settlementCurrency ?? 'CNY'
 
   // Extract optional FX rate: "@7.45" or "汇率7.45" or "FX 7.45"
-  let work = trimmed
+  let work = normalizedSegment
   let billedFxRate: number | undefined
   const fxMatch = /(?:@|汇率\s*[:：]?\s*|FX\s*[:：]?\s*)(\d+(?:\.\d+)?)/i.exec(work)
   if (fxMatch) {
@@ -266,7 +269,7 @@ function parseFreeformSegment(
     work = work.replace(qtyMatch[0], ' ')
   }
 
-  const currency = detectCurrency(trimmed, defaultCurrency)
+  const currency = detectCurrency(normalizedSegment, defaultCurrency)
   const explicitUnit = pctRate !== null ? 'percentage' : detectUnit(work)
 
   // Find price number (skipping container size tokens like 40HQ, 20GP, 10+2; supports negative/parenthesized credit lines)
@@ -371,8 +374,8 @@ export function parseFreightText(
     }
 
     // Split single-line WeChat messages separated by Chinese/English commas or semicolons
-    // Be careful not to split thousands separators inside numbers like "2,450"
-    const segments = line.split(/[；;，]|,(?!\d{3}\b)/)
+    // Be careful not to split thousands separators inside numbers like "2,450" or "２，４５０"
+    const segments = line.split(/[；;]|[,，](?![\d０-９]{3}(?![\d０-９]))/)
     for (const seg of segments) {
       const parsed = parseFreeformSegment(seg, drafts.length, normalizer, options)
       if (parsed) drafts.push(parsed)

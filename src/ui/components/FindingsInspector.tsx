@@ -1,16 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Crosshair,
   Info,
   RotateCcw,
   ShieldCheck,
   Sliders,
   Wrench,
+  X,
 } from 'lucide-react'
 import type {
   AuditFinding,
@@ -25,9 +28,34 @@ import {
   type FindingDecision,
   type FindingDecisionMap,
 } from '@/domain/audit/resolution'
-import { calculateDD, type DDCalculationInput } from '@/domain/dd/ddCalculator'
+import type { DDCalculationResult } from '@/domain/dd/ddCalculator'
 import { formatMoney } from '@/domain/primitives/money'
+import type { CurrencyCode } from '@/rules'
 import { CATEGORY_LABELS, SEVERITY_LABELS, UI_TEXT, type Locale } from '../i18n'
+
+export function formatSingleFindingDisputeSnippet(
+  finding: AuditFinding,
+  settlementCurrency: CurrencyCode,
+  locale: Locale,
+  shipmentRef?: string,
+  lineName?: string,
+): string {
+  const refTag = shipmentRef?.trim()
+  const chargeTag = lineName?.trim()
+  const amountStr =
+    finding.disputedAmountMinor > 0
+      ? formatMoney(finding.disputedAmountMinor, settlementCurrency)
+      : ''
+
+  if (locale === 'zh') {
+    const header = `【账单核对${refTag ? `｜单号 ${refTag}` : ''}】${chargeTag ? `${chargeTag} · ` : ''}${finding.titleZh}`
+    const amt = amountStr ? `（拟核减 ${amountStr}）` : ''
+    return `${header}${amt}\n核查说明：${finding.detailZh}\n请核实并重发对账单，谢谢。`
+  }
+  const header = `[Bill Audit${refTag ? ` | Ref ${refTag}` : ''}] ${chargeTag ? `${chargeTag} · ` : ''}${finding.titleEn}`
+  const amt = amountStr ? ` (Disputed: ${amountStr})` : ''
+  return `${header}${amt}\nDetail: ${finding.detailEn}\nPlease verify and provide a revised debit note.`
+}
 
 const RULE_MATRIX = [
   { code: 'R1', id: 'R1_ARITHMETIC', zh: '算术', en: 'Math' },
@@ -58,6 +86,7 @@ interface FindingsInspectorProps {
   shipment?: ShipmentContext
   billItems?: BillLineItem[]
   selectedLineId: string | null
+  onClearSelectedLine?: () => void
   findingDecisions?: FindingDecisionMap
   waivedCount?: number
   pendingEvidenceCount?: number
@@ -72,7 +101,7 @@ interface FindingsInspectorProps {
   r8Bypassed?: boolean
   r8HasHistoricalMatch?: boolean
   onToggleR8Bypass?: () => void
-  ddSample?: DDCalculationInput
+  ddResult?: DDCalculationResult | null
   onOpenDDWorkbench?: () => void
   activePolicyCount?: number
   onOpenPolicies?: () => void
@@ -87,6 +116,7 @@ export function FindingsInspector({
   shipment,
   billItems,
   selectedLineId,
+  onClearSelectedLine,
   findingDecisions,
   waivedCount = 0,
   pendingEvidenceCount = 0,
@@ -101,7 +131,7 @@ export function FindingsInspector({
   r8Bypassed = false,
   r8HasHistoricalMatch = false,
   onToggleR8Bypass,
-  ddSample,
+  ddResult = null,
   onOpenDDWorkbench,
   activePolicyCount = 0,
   onOpenPolicies,
@@ -113,7 +143,49 @@ export function FindingsInspector({
   const [severityFilter, setSeverityFilter] = useState<'all' | AuditSeverity>('all')
   const [ruleFilter, setRuleFilter] = useState<string | null>(null)
   const [showMatrix, setShowMatrix] = useState(true)
+  const [onlySelectedLine, setOnlySelectedLine] = useState(false)
+  const [copiedFindingId, setCopiedFindingId] = useState<string | null>(null)
   const disabledRuleSet = useMemo(() => new Set(disabledRuleIds), [disabledRuleIds])
+
+  useEffect(() => {
+    setOnlySelectedLine(false)
+  }, [selectedLineId])
+
+  const selectedLineItem = useMemo(
+    () => (selectedLineId ? billItems?.find((b) => b.id === selectedLineId) ?? null : null),
+    [selectedLineId, billItems],
+  )
+
+  const selectedLineHitCount = useMemo(
+    () =>
+      selectedLineId
+        ? report.findings.filter((f) => f.lineItemId === selectedLineId).length
+        : 0,
+    [report.findings, selectedLineId],
+  )
+
+  const activeRuleMeta = useMemo(
+    () => (ruleFilter ? RULE_MATRIX.find((r) => r.id === ruleFilter) ?? null : null),
+    [ruleFilter],
+  )
+
+  const handleCopyFinding = (finding: AuditFinding) => {
+    const lineName = billItems?.find((b) => b.id === finding.lineItemId)?.rawName
+    const text = formatSingleFindingDisputeSnippet(
+      finding,
+      report.settlementCurrency,
+      locale,
+      shipment?.shipmentRef,
+      lineName,
+    )
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {})
+    }
+    setCopiedFindingId(finding.id)
+    window.setTimeout(() => {
+      setCopiedFindingId((prev) => (prev === finding.id ? null : prev))
+    }, 1600)
+  }
 
   const ruleHitMap = useMemo(() => {
     const map = new Map<string, { count: number; worst: AuditSeverity }>()
@@ -135,11 +207,22 @@ export function FindingsInspector({
       severityFilter === 'all'
         ? report.findings
         : report.findings.filter((f) => f.severity === severityFilter)
-    const base = ruleFilter ? bySev.filter((f) => f.ruleId === ruleFilter) : bySev
+    const byRule = ruleFilter ? bySev.filter((f) => f.ruleId === ruleFilter) : bySev
+    const base =
+      onlySelectedLine && selectedLineId
+        ? byRule.filter((f) => f.lineItemId === selectedLineId)
+        : byRule
 
     const rank: Record<AuditSeverity, number> = { error: 0, warning: 1, advisory: 2 }
-    return [...base].sort((a, b) => rank[a.severity] - rank[b.severity])
-  }, [report.findings, severityFilter, ruleFilter])
+    return [...base].sort((a, b) => {
+      if (selectedLineId && !onlySelectedLine) {
+        const aHit = a.lineItemId === selectedLineId ? 0 : 1
+        const bHit = b.lineItemId === selectedLineId ? 0 : 1
+        if (aHit !== bHit) return aHit - bHit
+      }
+      return rank[a.severity] - rank[b.severity]
+    })
+  }, [report.findings, severityFilter, ruleFilter, selectedLineId, onlySelectedLine])
 
   const fixableCount = useMemo(() => {
     if (!shipment || !billItems) return 0
@@ -148,42 +231,31 @@ export function FindingsInspector({
 
   const r8HitCount = ruleHitMap.get('R8_PRIOR_LEDGER_DUP')?.count ?? 0
 
-  const ddResult = useMemo(() => {
-    if (!ddSample) return null
-    try {
-      return calculateDD(ddSample)
-    } catch {
-      return null
-    }
-  }, [ddSample])
+
 
   return (
     <aside className="flex flex-col gap-3.5">
-      <div className="flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white">
-        <div className="border-b border-zinc-200 px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-zinc-900">
-              {t.inspectorTitle}
-            </h2>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowMatrix((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-700 transition hover:bg-zinc-100"
-              >
-                <ShieldCheck className="h-3 w-3 text-zinc-500" />
-                {locale === 'zh'
-                  ? `R1–R20 (${ruleHitMap.size} 命中)`
-                  : `R1–R20 (${ruleHitMap.size} hit)`}
-              </button>
+      <div className="flex flex-col overflow-hidden rounded-lg border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="border-b border-zinc-200/90 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h2 className="truncate text-sm font-semibold tracking-tight text-zinc-950">
+                {t.inspectorTitle}
+              </h2>
+              <span className="num-tabular shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-700">
+                {filteredFindings.length}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
               {onOpenRuleEngine && (
                 <button
                   type="button"
                   onClick={onOpenRuleEngine}
-                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-medium transition ${
+                  className={`inline-flex h-6.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-1.5 text-[11px] font-medium transition ${
                     disabledRuleIds.length > 0 || customThresholdCount > 0
                       ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950'
                   }`}
                 >
                   <Sliders className="h-3 w-3" />
@@ -194,7 +266,7 @@ export function FindingsInspector({
                 <button
                   type="button"
                   onClick={onOpenPolicies}
-                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-medium transition ${
+                  className={`inline-flex h-6.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-1.5 text-[11px] font-medium transition ${
                     activePolicyCount > 0
                       ? 'border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200'
                       : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
@@ -202,101 +274,137 @@ export function FindingsInspector({
                 >
                   {activePolicyCount > 0
                     ? locale === 'zh'
-                      ? `红线 ${activePolicyCount} 生效`
-                      : `${activePolicyCount} Policy`
+                      ? `红线 ${activePolicyCount}`
+                      : `${activePolicyCount} Pol`
                     : locale === 'zh'
                       ? '+ 红线'
-                      : '+ Policy'}
+                      : '+ Pol'}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setShowMatrix((v) => !v)}
+                title={locale === 'zh' ? '展开或折叠 R1–R20 规则覆盖状态' : 'Toggle R1–R20 rule matrix'}
+                className="inline-flex h-6.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100"
+              >
+                <ShieldCheck className="h-3 w-3 text-zinc-500" />
+                {ruleHitMap.size}/20
+              </button>
               {canUndoFix && onUndoFix && (
                 <button
                   type="button"
                   onClick={onUndoFix}
-                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900 transition hover:bg-amber-100"
+                  className="inline-flex h-6.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-amber-300 bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  {locale === 'zh' ? '撤回修正' : 'Undo Fix'}
+                  {locale === 'zh' ? '撤回' : 'Undo'}
                 </button>
               )}
-              <span className="num-tabular whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-700">
-                {filteredFindings.length}
-              </span>
             </div>
           </div>
 
-          {/* Deterministic Live R1-R20 Rule Coverage Matrix */}
-          {showMatrix && (
-            <div className="mt-2.5 flex flex-wrap gap-1">
-              {RULE_MATRIX.map((r) => {
-                const isDisabled = disabledRuleSet.has(r.id)
-                const hit = isDisabled ? undefined : ruleHitMap.get(r.id)
-                const selected = ruleFilter === r.id
-                const cls = isDisabled
-                  ? 'border-dashed border-zinc-200 bg-zinc-50/40 text-zinc-400 line-through'
-                  : hit
-                    ? hit.worst === 'error'
-                      ? selected
-                        ? 'border-red-700 bg-red-700 text-white'
-                        : 'border-red-200 bg-red-50/80 text-red-700 hover:bg-red-100'
-                      : hit.worst === 'warning'
-                        ? selected
-                          ? 'border-amber-700 bg-amber-700 text-white'
-                          : 'border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100'
-                        : selected
-                          ? 'border-zinc-800 bg-zinc-800 text-white'
-                          : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                    : 'border-zinc-200/70 bg-zinc-50/60 text-zinc-400'
+          {/* Signal-First Live R1-R20 Rule Coverage Strip: Active Hits Prominent + Passed Quietly Summarized */}
+          {showMatrix && (() => {
+            const activeOrDisabled = RULE_MATRIX.filter(
+              (r) => disabledRuleSet.has(r.id) || ruleHitMap.has(r.id),
+            )
+            const passedRules = RULE_MATRIX.filter(
+              (r) => !disabledRuleSet.has(r.id) && !ruleHitMap.has(r.id),
+            )
+            return (
+              <div className="mt-2 space-y-1">
+                {activeOrDisabled.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {activeOrDisabled.map((r) => {
+                      const isDisabled = disabledRuleSet.has(r.id)
+                      const hit = isDisabled ? undefined : ruleHitMap.get(r.id)
+                      const selected = ruleFilter === r.id
+                      const cls = isDisabled
+                        ? 'border-dashed border-zinc-200 bg-zinc-50 text-zinc-400 line-through'
+                        : hit?.worst === 'error'
+                          ? selected
+                            ? 'border-red-700 bg-red-700 text-white'
+                            : 'border-red-200 bg-red-50/90 text-red-700 hover:bg-red-100'
+                          : hit?.worst === 'warning'
+                            ? selected
+                              ? 'border-amber-700 bg-amber-700 text-white'
+                              : 'border-amber-200 bg-amber-50/90 text-amber-800 hover:bg-amber-100'
+                            : selected
+                              ? 'border-zinc-800 bg-zinc-800 text-white'
+                              : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
 
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    disabled={!hit}
-                    onClick={() => setRuleFilter((prev) => (prev === r.id ? null : r.id))}
-                    title={
-                      isDisabled
-                        ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${locale === 'zh' ? '已停用' : 'Disabled'}`
-                        : hit
-                          ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit.count} hit(s)`
-                          : `${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`
-                    }
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition ${
-                      hit ? 'cursor-pointer' : 'cursor-default'
-                    } ${cls}`}
-                  >
-                    <span>
-                      {r.code}·{locale === 'zh' ? r.zh : r.en}
-                    </span>
-                    <span className={hit ? 'font-semibold' : 'text-zinc-300'}>
-                      {isDisabled ? (locale === 'zh' ? '关' : 'OFF') : hit ? hit.count : '✓'}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          disabled={!hit}
+                          onClick={() => setRuleFilter((prev) => (prev === r.id ? null : r.id))}
+                          title={
+                            isDisabled
+                              ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${locale === 'zh' ? '已停用' : 'Disabled'}`
+                              : `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit?.count ?? 0} hit(s)`
+                          }
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] leading-tight font-medium transition ${
+                            hit ? 'cursor-pointer' : 'cursor-default'
+                          } ${cls}`}
+                        >
+                          <span>
+                            {r.code}·{locale === 'zh' ? r.zh : r.en}
+                          </span>
+                          <span className="font-semibold">
+                            {isDisabled ? (locale === 'zh' ? '关' : 'OFF') : hit?.count}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
+                {passedRules.length > 0 && (
+                  <p className="text-[10.5px] leading-snug text-zinc-400">
+                    <span className="mr-1 font-medium text-emerald-700/80">
+                      {locale === 'zh' ? `✓ 通过 (${passedRules.length}):` : `✓ Pass (${passedRules.length}):`}
+                    </span>
+                    {passedRules.map((r, idx) => (
+                      <span key={r.id} title={`${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`}>
+                        {idx > 0 ? ' · ' : ''}
+                        {r.code}·{locale === 'zh' ? r.zh : r.en}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )
+          })()}
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
             <div className="flex flex-wrap gap-1">
               {(['all', 'error', 'warning', 'advisory'] as const).map((level) => {
                 const active = severityFilter === level
                 const count =
                   level === 'all' ? report.findings.length : report.counts[level]
-                const label =
-                  level === 'all' ? t.filterAll : SEVERITY_LABELS[locale][level]
+                const shortLabel =
+                  level === 'all'
+                    ? t.filterAll
+                    : locale === 'zh'
+                      ? level === 'error'
+                        ? '硬性'
+                        : level === 'warning'
+                          ? '预警'
+                          : '参考'
+                      : SEVERITY_LABELS[locale][level]
                 return (
                   <button
                     key={level}
                     type="button"
                     onClick={() => setSeverityFilter(level)}
-                    className={`num-tabular cursor-pointer rounded border px-2 py-1 text-[11px] font-medium transition ${
+                    className={`num-tabular h-6.5 cursor-pointer rounded border px-1.5 text-[11px] font-medium transition ${
                       active
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                        ? 'border-zinc-950 bg-zinc-950 text-white'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'
                     }`}
                   >
-                    {label} ({count})
+                    {shortLabel} {count}
                   </button>
                 )
               })}
@@ -306,10 +414,10 @@ export function FindingsInspector({
               <button
                 type="button"
                 onClick={onApplyAllQuickFixes}
-                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-zinc-800"
+                className="inline-flex h-6.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded bg-zinc-950 px-2 text-[11px] font-medium text-white transition hover:bg-zinc-800"
               >
                 <Wrench className="h-3 w-3" />
-                {locale === 'zh' ? `一键批量修正 (${fixableCount})` : `Fix All (${fixableCount})`}
+                {locale === 'zh' ? `一键修正 (${fixableCount})` : `Fix All (${fixableCount})`}
               </button>
             )}
           </div>
@@ -331,6 +439,66 @@ export function FindingsInspector({
                   {locale === 'zh' ? '全部恢复核减' : 'Reset All'}
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Active Selected-Row / Active Rule-Filter Focus Strip */}
+          {(selectedLineId || activeRuleMeta) && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] text-zinc-700">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {selectedLineId && (
+                  <span className="truncate font-medium text-zinc-900">
+                    {locale === 'zh'
+                      ? `选中行：${selectedLineItem?.rawName || '未命名费用'} (${selectedLineHitCount} 项异常)`
+                      : `Row: ${selectedLineItem?.rawName || 'Untitled'} (${selectedLineHitCount} hit${selectedLineHitCount === 1 ? '' : 's'})`}
+                  </span>
+                )}
+                {activeRuleMeta && (
+                  <span className="inline-flex items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-800">
+                    {activeRuleMeta.code}·{locale === 'zh' ? activeRuleMeta.zh : activeRuleMeta.en}
+                    <button
+                      type="button"
+                      onClick={() => setRuleFilter(null)}
+                      aria-label={locale === 'zh' ? '清除规则筛选' : 'Clear rule filter'}
+                      className="cursor-pointer text-zinc-400 hover:text-zinc-900"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {selectedLineId && selectedLineHitCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setOnlySelectedLine((v) => !v)}
+                    className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10.5px] font-medium transition ${
+                      onlySelectedLine
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {onlySelectedLine
+                      ? locale === 'zh'
+                        ? '看全部'
+                        : 'Show All'
+                      : locale === 'zh'
+                        ? '仅看该行'
+                        : 'Only Row'}
+                  </button>
+                )}
+                {selectedLineId && onClearSelectedLine && (
+                  <button
+                    type="button"
+                    onClick={onClearSelectedLine}
+                    aria-label={locale === 'zh' ? '取消选中行' : 'Clear row selection'}
+                    className="inline-flex cursor-pointer items-center gap-0.5 text-zinc-500 hover:text-zinc-900"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -371,11 +539,32 @@ export function FindingsInspector({
 
         <div className="max-h-[640px] divide-y divide-zinc-100 overflow-y-auto">
           {filteredFindings.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-zinc-300" />
-              <p className="mt-2.5 text-sm font-semibold text-zinc-900">{t.noFindingsTitle}</p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-500">{t.noFindingsDesc}</p>
-            </div>
+            report.findings.length > 0 ? (
+              <div className="px-5 py-10 text-center">
+                <p className="text-xs font-semibold text-zinc-800">
+                  {locale === 'zh'
+                    ? `当前筛选条件下暂无匹配异常（全单共 ${report.findings.length} 项）`
+                    : `No findings match active filters (${report.findings.length} total)`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeverityFilter('all')
+                    setRuleFilter(null)
+                    setOnlySelectedLine(false)
+                  }}
+                  className="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:border-zinc-900 hover:bg-zinc-50"
+                >
+                  {locale === 'zh' ? '清除全部筛选' : 'Clear All Filters'}
+                </button>
+              </div>
+            ) : (
+              <div className="px-5 py-12 text-center">
+                <CheckCircle2 className="mx-auto h-8 w-8 text-zinc-300" />
+                <p className="mt-2.5 text-sm font-semibold text-zinc-900">{t.noFindingsTitle}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">{t.noFindingsDesc}</p>
+              </div>
+            )
           ) : (
             filteredFindings.map((finding) => {
               const isFocused = selectedLineId === finding.lineItemId
@@ -440,7 +629,7 @@ export function FindingsInspector({
 
                     {finding.disputedAmountMinor > 0 && (
                       <span
-                        className={`num-tabular shrink-0 text-xs font-semibold ${
+                        className={`num-tabular shrink-0 text-[13px] font-semibold ${
                           isWaived ? 'text-zinc-400 line-through' : styles.amount
                         }`}
                       >
@@ -450,7 +639,7 @@ export function FindingsInspector({
                     )}
                   </div>
 
-                  <h3 className={`mt-1.5 text-xs font-semibold ${isWaived ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
+                  <h3 className={`mt-1.5 text-[13px] font-semibold leading-snug ${isWaived ? 'text-zinc-500 line-through' : 'text-zinc-950'}`}>
                     {locale === 'zh' ? finding.titleZh : finding.titleEn}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-600">
@@ -542,6 +731,36 @@ export function FindingsInspector({
                           </>
                         )
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleCopyFinding(finding)
+                        }}
+                        title={
+                          locale === 'zh'
+                            ? '复制该条异常的核对沟通话术，可直接发微信/邮件给货代'
+                            : 'Copy a ready-to-send dispute snippet for this finding'
+                        }
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                          copiedFindingId === finding.id
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-950'
+                        }`}
+                      >
+                        {copiedFindingId === finding.id ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            {locale === 'zh' ? '已复制' : 'Copied'}
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            {locale === 'zh' ? '复制话术' : 'Copy'}
+                          </>
+                        )}
+                      </button>
                     </div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900">
                       <Crosshair className="h-3 w-3" />

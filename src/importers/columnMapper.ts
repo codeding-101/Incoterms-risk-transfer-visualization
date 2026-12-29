@@ -2,6 +2,7 @@ import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode, type RulesPack
 import { ChargeNormalizer } from '@/domain/normalizer/chargeNormalizer'
 import { fromMinor, multiplyMinorByQuantity, toMinor } from '@/domain/primitives/money'
 import type { ShipmentContext } from '@/domain/audit/types'
+import { normalizeFullWidthText } from './textNormalize'
 import type {
   ColumnMapping,
   ColumnRole,
@@ -104,12 +105,12 @@ const HEADER_ROLE_RULES: Array<{ role: Exclude<ColumnRole, 'ignore'>; patterns: 
 ]
 
 const FOOTER_ROW_RE =
-  /^(?:(?:usd|rmb|cny|eur|美元|美金|人民币|本币|外币)\s*(?:合计|小计|总计|总额)|合计|总计|小计|总金额|应付合计|应收合计|本期应付|金额合计|折合(?:人民币|本币)?合计|开户行|银行账号|备注|说明|制单|审核|total|grand\s*total|sub\s*-?\s*total|subtotal|balance\s*due|amount\s*due|bank\s*details|remarks?|note\s*:)/i
+  /^(?:(?:usd|rmb|cny|eur|gbp|hkd|jpy|美元|美金|人民币|欧元|本币|外币|费用|税费|金额|应付|应收)\s*(?:合计|小计|总计|总额|(?:subtotal|sub\s*-?\s*total|total)\b)|合计|总计|小计|总金额|应付合计|应付总计|应收合计|应收总计|本期应付|金额合计|金额总计|小计金额|税费小计|费用合计|费用小计|折合(?:人民币|本币)?合计|开户行|银行账号|备注|说明|制单|审核|(?:grand\s*total|sub\s*-?\s*total|subtotal|balance\s*due|amount\s*due|bank\s*details|remarks?|note\s*:)|total(?:\s*[:(\-\/]|\s+(?:usd|rmb|cny|eur|gbp|hkd|jpy|amount|due|payable|charges?)\b|$))/i
 
 const GENERIC_AMOUNT_SUBHEADER_RE = /^(?:金额|小计|实收|应收|amount|total|subtotal)$/i
 
 function classifyHeaderCell(cell: string): ColumnRole {
-  const cleaned = cell.replace(/\s+/g, ' ').trim()
+  const cleaned = normalizeFullWidthText(cell).replace(/\s+/g, ' ').trim()
   if (!cleaned) return 'ignore'
   for (const { role, patterns } of HEADER_ROLE_RULES) {
     if (patterns.some((re) => re.test(cleaned))) {
@@ -120,7 +121,7 @@ function classifyHeaderCell(cell: string): ColumnRole {
 }
 
 function detectCurrencyGroupTag(cell: string): 'USD' | 'CNY' | 'EUR' | null {
-  const cleaned = cell.replace(/\s+/g, ' ').trim()
+  const cleaned = normalizeFullWidthText(cell).replace(/\s+/g, ' ').trim()
   if (!cleaned || cleaned.length > 24 || /\d/.test(cleaned)) return null
   const hasUsd = /(?:USD|US\$|美金|美元)/i.test(cleaned)
   const hasCny = /(?:CNY|RMB|人民币)/i.test(cleaned)
@@ -250,10 +251,14 @@ export function detectColumnMapping(sheet: ParsedSheet): ColumnMapping {
       fallback[0] = 'rawName'
       const numericCols: number[] = []
       for (let c = 1; c < sampleRow.length; c++) {
-        const val = (sampleRow[c] ?? '').trim()
+        const val = normalizeFullWidthText(sampleRow[c] ?? '').trim()
         if (/^(?:USD|CNY|RMB|EUR|GBP|HKD|JPY)$/i.test(val)) {
           fallback[c] = 'currency'
-        } else if (/^[\$€£¥￥]?\s*-?[\d,]+(?:\.\d+)?$/.test(val)) {
+        } else if (
+          /^(?:(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|[\$€£¥￥])\s*)?(?:\([\d,]+(?:\.\d+)?\)|-?[\d,]+(?:\.\d+)?)(?:\s*(?:USD|EUR|GBP|HKD|JPY|CNY|RMB|元|刀))?$/i.test(
+            val,
+          )
+        ) {
           numericCols.push(c)
         }
       }
@@ -277,25 +282,30 @@ export function detectColumnMapping(sheet: ParsedSheet): ColumnMapping {
   return { headerRowIndex: bestRowIndex, columns: bestMapping }
 }
 
-function parseCurrencyCell(text: string, fallback: CurrencyCode): CurrencyCode {
-  const upper = text.toUpperCase()
+function parseCurrencyCellOrNull(text: string): CurrencyCode | null {
+  const upper = normalizeFullWidthText(text).toUpperCase()
   if (/(?:US\$|USD|\$|美金|美元)/.test(upper)) return 'USD'
   if (/(?:EUR|€|欧元)/.test(upper)) return 'EUR'
   if (/(?:GBP|£|英镑)/.test(upper)) return 'GBP'
   if (/(?:HK\$|HKD|港币)/.test(upper)) return 'HKD'
   if (/(?:JPY|日元)/.test(upper)) return 'JPY'
   if (/(?:CNY|RMB|¥|￥|人民币|元)/.test(upper)) return 'CNY'
-  return fallback
+  return null
+}
+
+function parseCurrencyCell(text: string, fallback: CurrencyCode): CurrencyCode {
+  return parseCurrencyCellOrNull(text) ?? fallback
 }
 
 function parseNumericCell(text: string): number | null {
-  const trimmed = text.trim()
-  // Support accounting parentheses negatives like "(250.00)" or "($120.50)"
+  const trimmed = normalizeFullWidthText(text).trim()
+  // Support accounting parentheses negatives like "(250.00)", "($120.50)", or full-width "（250.00）"
   const isParenNeg = /^\(.*\)$/.test(trimmed)
   const cleaned = trimmed
     .replace(/^\(|\)$/g, '')
     .replace(/(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥|元|刀)/gi, '')
     .replaceAll(',', '')
+    .replace(/\s+/g, '')
     .trim()
   if (!cleaned) return null
   const match = /-?\d+(?:\.\d+)?/.exec(cleaned)
@@ -306,10 +316,12 @@ function parseNumericCell(text: string): number | null {
 }
 
 function parseUnitCell(text: string): BillingUnit | null {
-  const upper = text.toUpperCase().trim()
+  const upper = normalizeFullWidthText(text).toUpperCase().trim()
   if (!upper) return null
   if (/(?:B\/?L|BILL|SET|DOC|票|提单|份)/.test(upper)) return 'per_bl'
-  if (/(?:CNTR|CTR|CONT|TEU|FEU|20GP|40GP|40HQ|BOX|柜|箱)/.test(upper)) return 'per_container'
+  if (/(?:CNTR|CTR|CONT|TEU|FEU|20['"]?(?:GP|DC|FT)|40['"]?(?:GP|DC|FT|HQ|HC|RF|RH)|45['"]?(?:HQ|HC)|BOX|柜|箱)/.test(upper)) {
+    return 'per_container'
+  }
   if (/(?:CBM|RT|W\/M|方|立方)/.test(upper)) return 'per_cbm'
   if (/(?:KG|KGS|公斤)/.test(upper)) return 'per_kg'
   if (/(?:DAY|天|日)/.test(upper)) return 'per_day'
@@ -362,10 +374,11 @@ export function applyColumnMapping(
       continue
     }
 
-    const firstText = nonEmptyCells[0] ?? ''
+    const firstText = normalizeFullWidthText(nonEmptyCells[0] ?? '').trim()
     const rawName = getCell(row, 'rawName')
+    const normalizedRawName = normalizeFullWidthText(rawName).trim()
 
-    if (FOOTER_ROW_RE.test(rawName || firstText) || FOOTER_ROW_RE.test(firstText)) {
+    if (FOOTER_ROW_RE.test(normalizedRawName || firstText) || FOOTER_ROW_RE.test(firstText)) {
       skippedRows.push({ rowIndex: r, reason: 'footer' })
       // Reset merged B/L carry-over across subtotal / section footer rows
       lastSeenBlNo = undefined
@@ -475,10 +488,9 @@ export function applyColumnMapping(
       continue
     }
 
-    const currency = parseCurrencyCell(
-      `${currencyRaw} ${unitPriceRaw} ${billedAmountRaw}`,
-      defaultCurrency,
-    )
+    const explicitCurrency = currencyRaw ? parseCurrencyCellOrNull(currencyRaw) : null
+    const currency =
+      explicitCurrency ?? parseCurrencyCell(`${unitPriceRaw} ${billedAmountRaw}`, defaultCurrency)
 
     const unitPrice =
       parsedUnitPrice !== null

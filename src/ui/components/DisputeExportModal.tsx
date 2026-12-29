@@ -37,8 +37,9 @@ import { CATEGORY_LABELS, type Locale } from '../i18n'
 const LETTERHEAD_KEY = 'freightlint.letterhead.v1'
 
 function loadLetterhead(): { companyName: string; contactName: string } {
+  if (typeof window === 'undefined') return { companyName: '', contactName: '' }
   try {
-    const raw = localStorage.getItem(LETTERHEAD_KEY)
+    const raw = window.localStorage.getItem(LETTERHEAD_KEY)
     if (!raw) return { companyName: '', contactName: '' }
     const parsed = JSON.parse(raw) as Partial<{ companyName: string; contactName: string }>
     return {
@@ -223,6 +224,9 @@ export function DisputeExportModal({
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       className="dispute-print-root fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-3 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"

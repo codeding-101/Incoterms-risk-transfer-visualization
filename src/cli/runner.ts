@@ -71,7 +71,7 @@ import { parseDDBatchRowsFromTable } from '@/importers/ddBatchParser'
 import { parseXlsxBuffer } from '@/importers/excelImporter'
 import type { ParsedSheet } from '@/importers/tabularTypes'
 
-export const CLI_VERSION = '5.0.0'
+export const CLI_VERSION = '5.2.0'
 
 export interface CliRunResult {
   exitCode: number
