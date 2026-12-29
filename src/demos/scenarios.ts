@@ -566,6 +566,206 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
       },
     ],
   },
+  {
+    id: 'demo-eu-surcharge-exam-r18-r20',
+    badgeZh: '欧线附加费/拖查验',
+    badgeEn: 'EU Surcharge & Exam',
+    titleZh: '上海→鹿特丹整柜（2×40HQ）附加费倒挂、滞纳金与美西错收综合演练',
+    titleEn: 'Shanghai → Rotterdam FCL (2×40HQ): R18–R20 Surcharge, Penalty & Exam Audit',
+    summaryZh:
+      '涵盖：审单异议期违规加收滞纳金 (R18)、BAF+EBS 双重燃油叠收 + 附加费占基础运费 52.8% 倒挂 + 0.85% 高价货运险 (R19)、欧线错收美西 PierPass + 超标落箱/海关查验水单核验与压车待时举证 (R20)，支持一键试算修正。',
+    summaryEn:
+      'Showcases R18 unauthorized late penalty, R19 BAF+EBS double fuel-dip + 52.8% surcharge stuffing + 0.85% insurance markup, and R20 non-USWC PierPass + elevated drop-off/exam receipt & waiting proof, ready for 1-click Quick-Fix.',
+    quoteItems: [],
+    shipment: {
+      shipmentRef: 'SHA-RTM-20260822',
+      forwarderName: 'EuroBridge Global Freight',
+      incoterm: 'CIF',
+      userRole: 'seller',
+      transportMode: 'FCL',
+      containerSize: '40HQ',
+      containerCount: 2,
+      blCount: 1,
+      originPortCode: 'CNSHA',
+      destinationRegion: 'EUROPE',
+      settlementCurrency: 'CNY',
+      benchmarkFxRates: { USD: 7.15, EUR: 7.75 },
+      fxMarkupThresholdBps: 150,
+    },
+    billItems: [
+      {
+        id: 'eu-1',
+        rawName: 'Ocean Freight 海运费',
+        currency: 'USD',
+        unitPrice: 1800,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 3600,
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-2',
+        rawName: 'BAF 燃油附加费',
+        currency: 'USD',
+        unitPrice: 420,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 840,
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-3',
+        rawName: 'EBS 紧急燃油附加费',
+        currency: 'USD',
+        unitPrice: 280,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 560, // Stacked with BAF -> R19 hard error (1-click Quick-Fix!)
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-4',
+        rawName: 'PSS 旺季附加费',
+        currency: 'USD',
+        unitPrice: 250,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 500, // Combined surcharges = $1900 / $3600 = 52.8% > 45% -> R19a!
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-5',
+        rawName: 'Marine Cargo Insurance 海运货运险',
+        currency: 'CNY',
+        unitPrice: 0.85,
+        quantity: 1,
+        unit: 'percentage',
+        billedAmount: 5100, // 0.85% > 0.50% ceiling -> R19c!
+      },
+      {
+        id: 'eu-6',
+        rawName: 'PierPass TMF 拥堵费',
+        currency: 'USD',
+        unitPrice: 75,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 150, // LA/LB-only fee on EUROPE lane -> R20a hard error (1-click Quick-Fix!)
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-7',
+        rawName: 'Container Drop-Off Fee 落箱费',
+        currency: 'USD',
+        unitPrice: 210,
+        quantity: 2,
+        unit: 'per_container',
+        billedAmount: 420, // > $120/cntr ceiling -> R20b warning!
+        billedFxRate: 7.15,
+      },
+      {
+        id: 'eu-8',
+        rawName: 'Customs Exam Fee 海关查验费',
+        currency: 'CNY',
+        unitPrice: 8600,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 8600, // > $450 * 2 * 7.15 = CNY 6,435 -> R20c receipt warning!
+      },
+      {
+        id: 'eu-9',
+        rawName: '拖车压车费 Waiting Time',
+        currency: 'CNY',
+        unitPrice: 900,
+        quantity: 1,
+        unit: 'per_container',
+        billedAmount: 900, // -> R20d GPS/gate-timestamp proof warning!
+      },
+      {
+        id: 'eu-10',
+        rawName: 'Late Payment Interest 逾期滞纳金',
+        currency: 'CNY',
+        unitPrice: 650,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 650, // -> R18a unauthorized penalty hard error (1-click Quick-Fix!)
+      },
+    ],
+  },
+  {
+    id: 'demo-express-dhl-courier',
+    badgeZh: '跨境快递 DHL',
+    badgeEn: 'Express DHL/FedEx',
+    titleZh: '跨境商业快递（DHL 0.48 CBM / 72kg）泡重虚报、燃油超标与零代垫关税手续费',
+    titleEn: 'Cross-Border Express (DHL 0.48 CBM / 72kg): Volumetric Overweight, >30% FSC & Phantom Fees',
+    summaryZh:
+      '涵盖：快递 ÷5000 泡重应为 96kg 却按 115kg 计费 (R7)、燃油附加费 34.5% 超 30% 上限 (R17a)、无税款代垫却收关税垫付费 (R17b)、误套海运码头操作费 THC (R17c) 及偏远地区派送费邮编举证 (R17d)。',
+    summaryEn:
+      'Showcases Express ÷5000 chargeable weight audit (115kg vs 96kg, R7), 34.5% FSC (>30% ceiling), zero-duty disbursement fee blocker, maritime THC spillover (R17), and Remote Area postcode proof.',
+    quoteItems: [],
+    shipment: {
+      shipmentRef: 'DHL-US-20260914',
+      forwarderName: 'SwiftExpress Global Courier',
+      incoterm: 'DDP',
+      userRole: 'seller',
+      transportMode: 'EXPRESS',
+      containerCount: 0,
+      blCount: 1,
+      volumeCbm: 0.48,
+      actualGrossWeightKg: 72,
+      volumetricRatioKgPerCbm: 200,
+      destinationRegion: 'US_WEST',
+      settlementCurrency: 'CNY',
+      benchmarkFxRates: { USD: 7.15, EUR: 7.75 },
+      fxMarkupThresholdBps: 150,
+    },
+    billItems: [
+      {
+        id: 'exp-1',
+        rawName: 'Express Courier Freight 国际快递运费',
+        currency: 'CNY',
+        unitPrice: 62,
+        quantity: 115, // Standard Express ÷5000 = 0.48 * 200 = 96 kg -> 19kg overcharge (R7)!
+        unit: 'per_kg',
+        billedAmount: 7130,
+      },
+      {
+        id: 'exp-2',
+        rawName: 'Express Fuel Surcharge (FSC) 快递燃油附加费',
+        currency: 'CNY',
+        unitPrice: 34.5, // > 30% ceiling -> R17a warning (no R1 false positive on percentage!)
+        quantity: 1,
+        unit: 'percentage',
+        billedAmount: 2459.85,
+      },
+      {
+        id: 'exp-3',
+        rawName: 'Duty Disbursement Fee 关税垫付手续费',
+        currency: 'CNY',
+        unitPrice: 260,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 260, // Zero import duty line -> R17b hard error (1-click Quick-Fix!)
+      },
+      {
+        id: 'exp-4',
+        rawName: 'Origin THC 起运港码头操作费',
+        currency: 'CNY',
+        unitPrice: 850,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 850, // Maritime port fee on courier bill -> R17c hard error (1-click Quick-Fix!)
+      },
+      {
+        id: 'exp-5',
+        rawName: 'Remote Area Delivery (RAS) 偏远地区派送费',
+        currency: 'CNY',
+        unitPrice: 320,
+        quantity: 1,
+        unit: 'per_bl',
+        billedAmount: 320, // Postcode proof verification -> R17d warning!
+      },
+    ],
+  },
 ]
 
 export const BLANK_SHIPMENT_CONTEXT: ShipmentContext = {

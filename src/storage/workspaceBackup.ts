@@ -6,6 +6,11 @@ import {
 } from '@/rules/rulePackValidator'
 import type { SavedMappingPreset } from '@/importers/tabularTypes'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import {
+  resolveRuleThresholds,
+  RULE_CATALOG,
+  type AuditRuleConfig,
+} from '@/domain/audit/ruleConfig'
 import type { CustomPolicyRule } from '@/domain/audit/types'
 import {
   decryptVaultPayload,
@@ -29,6 +34,34 @@ import {
   loadCustomPolicies,
   saveCustomPolicies,
 } from './customPolicies'
+import { loadAuditRuleConfig, saveAuditRuleConfig } from './ruleConfig'
+
+const VALID_RULE_IDS = new Set(RULE_CATALOG.map((r) => r.ruleId))
+
+function sanitizeRuleConfig(raw: unknown): AuditRuleConfig | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Partial<AuditRuleConfig>
+  const disabledRuleIds = Array.isArray(obj.disabledRuleIds)
+    ? Array.from(
+        new Set(
+          obj.disabledRuleIds.filter(
+            (id): id is string => typeof id === 'string' && VALID_RULE_IDS.has(id),
+          ),
+        ),
+      )
+    : []
+  const rawThresholds =
+    obj.thresholds && typeof obj.thresholds === 'object' ? obj.thresholds : {}
+  const resolved = resolveRuleThresholds({ disabledRuleIds, thresholds: rawThresholds })
+  const sanitizedThresholds: AuditRuleConfig['thresholds'] = {}
+  for (const [k, v] of Object.entries(rawThresholds)) {
+    if (k in resolved && typeof v === 'number' && Number.isFinite(v)) {
+      const key = k as keyof typeof resolved
+      sanitizedThresholds[key] = resolved[key]
+    }
+  }
+  return { disabledRuleIds, thresholds: sanitizedThresholds }
+}
 
 export interface WorkspaceBackupSnapshot {
   schema: 'freightlint-workspace-backup'
@@ -39,6 +72,7 @@ export interface WorkspaceBackupSnapshot {
   customRuleOverrides: Partial<RulesPack>
   contractRateCards?: ContractRateCard[]
   customPolicies?: CustomPolicyRule[]
+  auditRuleConfig?: AuditRuleConfig
 }
 
 export interface WorkspaceRestoreSummary {
@@ -51,6 +85,7 @@ export interface WorkspaceRestoreSummary {
   ledgerRecords: LedgerRecord[]
   contractRateCards: ContractRateCard[]
   customPolicies: CustomPolicyRule[]
+  auditRuleConfig: AuditRuleConfig
 }
 
 /**
@@ -64,6 +99,7 @@ export async function buildWorkspaceBackup(
   const mappingPresets = loadMappingPresets()
   const contractRateCards = loadContractRateCards()
   const customPolicies = loadCustomPolicies()
+  const auditRuleConfig = loadAuditRuleConfig()
   return {
     schema: 'freightlint-workspace-backup',
     version: 1,
@@ -73,6 +109,7 @@ export async function buildWorkspaceBackup(
     customRuleOverrides,
     contractRateCards,
     customPolicies,
+    auditRuleConfig,
   }
 }
 
@@ -150,6 +187,13 @@ export async function restoreWorkspaceBackup(
     customPolicies = saveCustomPolicies(validPolicies)
   }
 
+  // Validate and restore R1-R20 rule engine toggles & thresholds safely
+  let auditRuleConfig = loadAuditRuleConfig()
+  const sanitizedCfg = sanitizeRuleConfig(parsed.auditRuleConfig)
+  if (sanitizedCfg) {
+    auditRuleConfig = saveAuditRuleConfig(sanitizedCfg)
+  }
+
   return {
     ledgerCount: ledgerRecords.length,
     presetCount: presets.length,
@@ -160,6 +204,7 @@ export async function restoreWorkspaceBackup(
     ledgerRecords,
     contractRateCards,
     customPolicies,
+    auditRuleConfig,
   }
 }
 

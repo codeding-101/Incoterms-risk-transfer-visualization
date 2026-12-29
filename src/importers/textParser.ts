@@ -33,11 +33,12 @@ const CURRENCY_PATTERNS: Array<{ code: CurrencyCode; re: RegExp }> = [
 
 const UNIT_PATTERNS: Array<{ unit: BillingUnit; re: RegExp }> = [
   { unit: 'per_bl', re: /(?:\/\s*(?:BL|B\/L|BILL|SET|DOC|票|提单)|PER\s*B\/?L|按票|每票)/i },
-  { unit: 'per_container', re: /(?:\/\s*(?:CNTR|CTR|CONT|TEU|FEU|20GP|40GP|40HQ|BOX|柜|箱)|PER\s*C(?:NTR|ONTAINER)|按柜|每柜|按箱)/i },
+  { unit: 'per_container', re: /(?:\/\s*(?:CNTR|CTR|CONT|TEU|FEU|20GP|40GP|40HQ|40RF|45HQ|BOX|柜|箱)|PER\s*C(?:NTR|ONTAINER)|按柜|每柜|按箱)/i },
   { unit: 'per_cbm', re: /(?:\/\s*(?:CBM|RT|W\/M|方|立方)|PER\s*(?:CBM|RT)|按方|每方)/i },
   { unit: 'per_kg', re: /(?:\/\s*(?:KG|KGS|公斤)|PER\s*KG|按公斤)/i },
   { unit: 'per_day', re: /(?:\/\s*(?:DAY|D|天)|PER\s*DAY|按天|每天)/i },
   { unit: 'per_shipment', re: /(?:\/\s*(?:SHPT|SHIPMENT|批)|PER\s*SHIPMENT|按整票)/i },
+  { unit: 'percentage', re: /(?:\d+(?:\.\d+)?\s*%|按比例|费率)/i },
 ]
 
 function detectCurrency(text: string, fallback: CurrencyCode): CurrencyCode {
@@ -55,8 +56,11 @@ function detectUnit(text: string): BillingUnit | null {
 }
 
 function parseNumberToken(token: string): number | null {
-  const cleaned = token.replaceAll(',', '').trim()
+  let cleaned = token.replaceAll(',', '').trim()
   if (!cleaned) return null
+  if (/^\([\d.]+\)$/.test(cleaned)) {
+    cleaned = `-${cleaned.slice(1, -1)}`
+  }
   const num = Number(cleaned)
   return Number.isFinite(num) ? num : null
 }
@@ -116,15 +120,43 @@ function parseTsvLine(
   const explicitUnit = detectUnit(joinedRest)
 
   const numbers: number[] = []
+  let pctRate: number | null = null
   for (const cell of rest) {
-    // Strip currency symbols / unit suffixes to inspect pure numbers
+    const pctCell = /^(\d+(?:\.\d+)?)\s*%$/.exec(cell.trim())
+    if (pctCell && pctRate === null) {
+      pctRate = parseNumberToken(pctCell[1]!)
+      continue
+    }
+    // Strip currency symbols / unit suffixes to inspect pure numbers (including accounting negatives `(250.00)`)
     const stripped = cell
       .replace(/(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥|元|刀|美金)/gi, '')
       .replace(/\/.*$/, '')
       .trim()
-    if (/^-?[\d,]+(?:\.\d+)?$/.test(stripped)) {
+    if (/^(?:-?[\d,]+(?:\.\d+)?|\([\d,]+(?:\.\d+)?\))$/.test(stripped)) {
       const n = parseNumberToken(stripped)
       if (n !== null) numbers.push(n)
+    }
+  }
+
+  if (pctRate !== null && numbers.length > 0) {
+    const normalized = normalizer.normalize(rawName)
+    return {
+      id: `paste-${index + 1}`,
+      rawName,
+      canonicalId: normalized.canonicalId,
+      currency,
+      unitPrice: pctRate,
+      quantity: 1,
+      unit: 'percentage',
+      billedAmount: numbers[0]!,
+      billedFxRate:
+        numbers.length >= 2 &&
+        numbers[1]! > 0 &&
+        numbers[1]! < 30 &&
+        currency !== (options.shipment?.settlementCurrency ?? 'CNY')
+          ? numbers[1]
+          : undefined,
+      sourceLine: line,
     }
   }
 
@@ -207,9 +239,20 @@ function parseFreeformSegment(
     work = work.replace(fxMatch[0], ' ')
   }
 
+  // Extract optional percentage rate (e.g. "0.85%" insurance, "25%" FSC, "6%" VAT)
+  let pctRate: number | null = null
+  const pctMatch = /(\d+(?:\.\d+)?)\s*%/.exec(work)
+  if (pctMatch) {
+    const parsedPct = parseNumberToken(pctMatch[1]!)
+    if (parsedPct !== null && parsedPct > 0) {
+      pctRate = parsedPct
+      work = work.replace(pctMatch[0], ' ')
+    }
+  }
+
   // Extract explicit billed total if "= 3450" appears
   let explicitTotal: number | null = null
-  const eqMatch = /=\s*(?:US\$|USD|CNY|RMB|EUR|GBP|¥|￥|\$|€|£)?\s*([\d,]+(?:\.\d+)?)/i.exec(work)
+  const eqMatch = /=\s*(?:US\$|USD|CNY|RMB|EUR|GBP|¥|￥|\$|€|£)?\s*(-?[\d,]+(?:\.\d+)?|\([\d,]+(?:\.\d+)?\))/i.exec(work)
   if (eqMatch) {
     explicitTotal = parseNumberToken(eqMatch[1]!)
     work = work.replace(eqMatch[0], ' ')
@@ -223,25 +266,24 @@ function parseFreeformSegment(
     work = work.replace(qtyMatch[0], ' ')
   }
 
-  const currency = detectCurrency(work, defaultCurrency)
-  const explicitUnit = detectUnit(work)
+  const currency = detectCurrency(trimmed, defaultCurrency)
+  const explicitUnit = pctRate !== null ? 'percentage' : detectUnit(work)
 
-  // Find price number (skipping container size tokens like 40HQ, 20GP, 10+2)
+  // Find price number (skipping container size tokens like 40HQ, 20GP, 10+2; supports negative/parenthesized credit lines)
   const sanitizedForPrice = work
     .replace(/\b(?:20GP|40GP|40HQ|40HC|40RF|45HQ)\b/gi, ' ')
     .replace(/10\+2/g, ' ')
 
-  const priceMatch = /(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥)?\s*([\d,]+(?:\.\d+)?)\s*(?:元|刀|美金|美元|欧元|RMB|CNY|USD|EUR)?/i.exec(
+  const priceMatch = /(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥)?\s*(\([\d,]+(?:\.\d+)?\)|(?<!\w)-[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?)\s*(?:元|刀|美金|美元|欧元|RMB|CNY|USD|EUR)?/i.exec(
     sanitizedForPrice,
   )
-  if (!priceMatch) return null
+  if (!priceMatch && !(pctRate !== null && explicitTotal !== null)) return null
 
-  const unitPrice = parseNumberToken(priceMatch[1]!)
-  if (unitPrice === null || unitPrice <= 0) return null
+  const parsedAmountOrPrice = priceMatch ? parseNumberToken(priceMatch[1]!) : explicitTotal
+  if (parsedAmountOrPrice === null || parsedAmountOrPrice === 0) return null
 
   // Extract charge name by removing price, currency, and unit markers
-  let rawName = sanitizedForPrice
-    .replace(priceMatch[0], ' ')
+  let rawName = (priceMatch ? sanitizedForPrice.replace(priceMatch[0], ' ') : sanitizedForPrice)
     .replace(/(?:\/\s*(?:BL|B\/L|CNTR|CTR|CONT|CBM|RT|KG|DAY|票|提单|柜|箱|方|天)|PER\s*(?:B\/?L|CNTR|CONTAINER|CBM|KG|DAY|SHIPMENT))/gi, ' ')
     .replace(/(?:US\$|USD|EUR|GBP|HKD|JPY|CNY|RMB|\$|€|£|¥|￥|美金|美元|人民币|元|刀)/gi, ' ')
     .replace(/^[\d一二三四五六七八九十]+[.、)\s]+/, '')
@@ -258,6 +300,23 @@ function parseFreeformSegment(
   }
 
   const normalized = normalizer.normalize(rawName)
+  if (pctRate !== null) {
+    const totalAmt = explicitTotal ?? parsedAmountOrPrice
+    return {
+      id: `paste-${index + 1}`,
+      rawName,
+      canonicalId: normalized.canonicalId,
+      currency,
+      unitPrice: pctRate,
+      quantity: 1,
+      unit: 'percentage',
+      billedAmount: totalAmt,
+      billedFxRate,
+      sourceLine: trimmed,
+    }
+  }
+
+  const unitPrice = parsedAmountOrPrice
   const { unit, quantity } = inferDefaultUnitAndQty(
     normalized.entry?.expectedUnitFcl,
     normalized.entry?.expectedUnitLcl,

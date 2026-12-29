@@ -5,11 +5,47 @@ import {
   type RuleValidationIssue,
 } from '@/rules/rulePackValidator'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import {
+  countCustomizedThresholds,
+  resolveRuleThresholds,
+  RULE_CATALOG,
+  type AuditRuleConfig,
+} from '@/domain/audit/ruleConfig'
 import type { CustomPolicyRule } from '@/domain/audit/types'
 import { isValidContractRateCard } from './contractRateCards'
 import { isValidCustomPolicyRule } from './customPolicies'
 
 export const SHARE_HASH_PREFIX = '#fl-rules='
+
+const VALID_RULE_IDS = new Set(RULE_CATALOG.map((r) => r.ruleId))
+
+function sanitizeSharedRuleConfig(raw: unknown): AuditRuleConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const obj = raw as Partial<AuditRuleConfig>
+  const disabledRuleIds = Array.isArray(obj.disabledRuleIds)
+    ? Array.from(
+        new Set(
+          obj.disabledRuleIds.filter(
+            (id): id is string => typeof id === 'string' && VALID_RULE_IDS.has(id),
+          ),
+        ),
+      )
+    : []
+  const rawThresholds =
+    obj.thresholds && typeof obj.thresholds === 'object' ? obj.thresholds : {}
+  const resolved = resolveRuleThresholds({ disabledRuleIds, thresholds: rawThresholds })
+  const thresholds: AuditRuleConfig['thresholds'] = {}
+  for (const [k, v] of Object.entries(rawThresholds)) {
+    if (k in resolved && typeof v === 'number' && Number.isFinite(v)) {
+      const key = k as keyof typeof resolved
+      thresholds[key] = resolved[key]
+    }
+  }
+  if (disabledRuleIds.length === 0 && countCustomizedThresholds({ disabledRuleIds, thresholds }) === 0) {
+    return undefined
+  }
+  return { disabledRuleIds, thresholds }
+}
 
 export interface SharedRulePackBundle {
   v: 1
@@ -18,6 +54,7 @@ export interface SharedRulePackBundle {
   overrides: Partial<RulesPack>
   contractRateCards?: ContractRateCard[]
   customPolicies?: CustomPolicyRule[]
+  auditRuleConfig?: AuditRuleConfig
 }
 
 export interface DecodedRuleShareResult {
@@ -26,6 +63,7 @@ export interface DecodedRuleShareResult {
   validOverrides: Partial<RulesPack>
   validRateCards: ContractRateCard[]
   validCustomPolicies: CustomPolicyRule[]
+  validRuleConfig?: AuditRuleConfig
   includedKinds: RulePackKind[]
   issues: RuleValidationIssue[]
 }
@@ -76,7 +114,9 @@ export async function encodeRuleShareHash(
   teamNote?: string,
   contractRateCards?: ContractRateCard[],
   customPolicies?: CustomPolicyRule[],
+  auditRuleConfig?: AuditRuleConfig,
 ): Promise<string> {
+  const sanitizedCfg = sanitizeSharedRuleConfig(auditRuleConfig)
   const payload: SharedRulePackBundle = {
     v: 1,
     teamNote: teamNote?.trim() || undefined,
@@ -86,6 +126,7 @@ export async function encodeRuleShareHash(
       contractRateCards && contractRateCards.length > 0 ? contractRateCards : undefined,
     customPolicies:
       customPolicies && customPolicies.length > 0 ? customPolicies : undefined,
+    auditRuleConfig: sanitizedCfg,
   }
   const utf8 = new TextEncoder().encode(JSON.stringify(payload))
 
@@ -180,23 +221,23 @@ export async function decodeRuleShareHash(
       ? parsed.customPolicies.filter(isValidCustomPolicyRule)
       : []
 
-    if (
-      includedKinds.length === 0 &&
-      validRateCards.length === 0 &&
-      validCustomPolicies.length === 0 &&
-      issues.length === 0
-    ) {
+    const validRuleConfig = sanitizeSharedRuleConfig(parsed.auditRuleConfig)
+    const hasAnyContent =
+      includedKinds.length > 0 ||
+      validRateCards.length > 0 ||
+      validCustomPolicies.length > 0 ||
+      Boolean(validRuleConfig)
+
+    if (!hasAnyContent && issues.length === 0) {
       issues.push({
         path: '$.overrides',
-        messageZh: '分享链接中未包含任何自定义规则包、协议价目表或企业红线内容。',
-        messageEn: 'Share link contains no rule packs, contract rate cards, or company policies.',
+        messageZh: '分享链接中未包含任何自定义规则包、协议价目表、企业红线或规则配置内容。',
+        messageEn: 'Share link contains no rule packs, contract rate cards, company policies, or rule config.',
       })
     }
 
     return {
-      valid:
-        issues.length === 0 &&
-        (includedKinds.length > 0 || validRateCards.length > 0 || validCustomPolicies.length > 0),
+      valid: issues.length === 0 && hasAnyContent,
       bundle: {
         v: 1,
         teamNote: typeof parsed.teamNote === 'string' ? parsed.teamNote : undefined,
@@ -204,10 +245,12 @@ export async function decodeRuleShareHash(
         overrides: validOverrides,
         contractRateCards: validRateCards.length > 0 ? validRateCards : undefined,
         customPolicies: validCustomPolicies.length > 0 ? validCustomPolicies : undefined,
+        auditRuleConfig: validRuleConfig,
       },
       validOverrides,
       validRateCards,
       validCustomPolicies,
+      validRuleConfig,
       includedKinds,
       issues,
     }
