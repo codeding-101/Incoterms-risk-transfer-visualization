@@ -16,15 +16,24 @@ import {
   SearchCheck,
   ShieldAlert,
   ShieldCheck,
+  Sliders,
   Upload,
   X,
 } from 'lucide-react'
-import type { RulesPack } from '@/rules/types'
+import { DEFAULT_RULES_PACK, type RulesPack } from '@/rules'
 import { evaluateRulesPackFreshness } from '@/domain/rules/benchmarkFreshness'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
-import type { CustomPolicyRule } from '@/domain/audit/types'
+import {
+  DEFAULT_AUDIT_RULE_CONFIG,
+  RULE_CATALOG,
+  type AuditRuleConfig,
+  type AuditRuleThresholds,
+} from '@/domain/audit/ruleConfig'
+import type { AuditReport, CustomPolicyRule } from '@/domain/audit/types'
+import { listLearnedAliases } from '@/domain/normalizer/aliasLearner'
 import { ContractRateCardManager } from './ContractRateCardManager'
 import { CustomPolicyManager } from './CustomPolicyManager'
+import { RuleEngineConfigPanel } from './RuleEngineConfigPanel'
 import {
   validateRulePackJson,
   type RulePackKind,
@@ -60,12 +69,18 @@ import { UNIT_LABELS, type Locale } from '../i18n'
 
 interface SettingsAndExtensionsModalProps {
   locale: Locale
-  initialTab?: 'rules' | 'contracts' | 'policies' | 'ai'
+  initialTab?: 'engine' | 'rules' | 'contracts' | 'policies' | 'ai'
   activeRulesPack: RulesPack
   customOverrides: Partial<RulesPack>
   contractRateCards?: ContractRateCard[]
   customPolicies?: CustomPolicyRule[]
+  ruleConfig?: AuditRuleConfig
+  currentReport?: AuditReport
   shipment: ShipmentContext
+  onToggleRule?: (ruleId: string) => void
+  onUpdateRuleThreshold?: <K extends keyof AuditRuleThresholds>(key: K, value: number) => void
+  onResetRuleConfig?: () => void
+  onRemoveLearnedAlias?: (canonicalId: string, alias: string) => void
   onApplyRuleOverride: (kind: RulePackKind, data: RulesPack[RulePackKind]) => void
   onResetRuleOverride: (kind?: RulePackKind) => void
   onUpsertRateCard?: (card: Omit<ContractRateCard, 'id' | 'updatedAt'> & { id?: string }) => void
@@ -129,7 +144,13 @@ export function SettingsAndExtensionsModal({
   customOverrides,
   contractRateCards = [],
   customPolicies = [],
+  ruleConfig = DEFAULT_AUDIT_RULE_CONFIG,
+  currentReport,
   shipment,
+  onToggleRule,
+  onUpdateRuleThreshold,
+  onResetRuleConfig,
+  onRemoveLearnedAlias,
   onApplyRuleOverride,
   onResetRuleOverride,
   onUpsertRateCard,
@@ -143,8 +164,15 @@ export function SettingsAndExtensionsModal({
   onApplyAiDrafts,
   onClose,
 }: SettingsAndExtensionsModalProps) {
-  const [activeTab, setActiveTab] = useState<'rules' | 'contracts' | 'policies' | 'ai'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'engine' | 'rules' | 'contracts' | 'policies' | 'ai'>(
+    initialTab,
+  )
   const activePolicyCount = customPolicies.filter((p) => p.enabled).length
+  const enabledRulesCount = RULE_CATALOG.length - ruleConfig.disabledRuleIds.length
+  const learnedAliases = useMemo(
+    () => listLearnedAliases(activeRulesPack.taxonomy, DEFAULT_RULES_PACK.taxonomy),
+    [activeRulesPack.taxonomy],
+  )
 
   // Rule Pack Manager state
   const ruleFileRef = useRef<HTMLInputElement>(null)
@@ -308,7 +336,13 @@ export function SettingsAndExtensionsModal({
         ? customOverrides
         : { [shareFallbackKind]: activeRulesPack[shareFallbackKind] }
 
-    const hash = await encodeRuleShareHash(payloadToShare, teamNote)
+    const hash = await encodeRuleShareHash(
+      payloadToShare,
+      teamNote,
+      contractRateCards.length > 0 ? contractRateCards : undefined,
+      customPolicies.length > 0 ? customPolicies : undefined,
+      ruleConfig,
+    )
     const baseUrl = `${window.location.origin}${window.location.pathname}`
     const fullUrl = `${baseUrl}${hash}`
     setGeneratedShareUrl(fullUrl)
@@ -448,6 +482,28 @@ export function SettingsAndExtensionsModal({
         <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-zinc-50 px-5 py-2.5">
           <button
             type="button"
+            onClick={() => setActiveTab('engine')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              activeTab === 'engine'
+                ? 'bg-zinc-950 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            {locale === 'zh' ? '规则详情与阈值 (R1–R20)' : 'Rules & Thresholds (R1–R20)'}
+            <span
+              className={`num-tabular rounded px-1.5 text-[10px] ${
+                activeTab === 'engine'
+                  ? 'bg-zinc-700 text-zinc-100'
+                  : 'bg-zinc-100 text-zinc-600'
+              }`}
+            >
+              {enabledRulesCount}/{RULE_CATALOG.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('rules')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === 'rules'
@@ -524,6 +580,21 @@ export function SettingsAndExtensionsModal({
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {activeTab === 'engine' && (
+            <RuleEngineConfigPanel
+              locale={locale}
+              ruleConfig={ruleConfig}
+              currentReport={currentReport}
+              activePolicyCount={activePolicyCount}
+              learnedAliases={learnedAliases}
+              onRemoveLearnedAlias={onRemoveLearnedAlias}
+              onToggleRule={(id) => onToggleRule?.(id)}
+              onUpdateThreshold={(key, val) => onUpdateRuleThreshold?.(key, val)}
+              onResetConfig={() => onResetRuleConfig?.()}
+              onJumpToPolicies={() => setActiveTab('policies')}
+            />
+          )}
+
           {activeTab === 'rules' && (
             <>
               <input

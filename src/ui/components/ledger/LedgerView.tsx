@@ -30,11 +30,14 @@ import {
   type LedgerRecord,
 } from '@/storage/auditLedger'
 import { formatMoney, fromMinor, toMinor } from '@/domain/primitives/money'
+import { computeLedgerVisualAnalytics } from '@/domain/analytics/ledgerTrends'
 import { computeSpendIntelligence } from '@/domain/analytics/spendIntelligence'
 import { buildLedgerManagementWorkbook } from '@/exporters/ledgerAnalyticsExport'
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
 import { ExecutiveAuditReportModal } from './ExecutiveAuditReportModal'
+import { LedgerAnalyticsCharts } from './LedgerAnalyticsCharts'
+import { MonthEndAccrualPanel } from './MonthEndAccrualPanel'
 
 function getGradeBadgeClass(grade: ForwarderGrade): string {
   if (grade === 'A+' || grade === 'A') return 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -146,6 +149,7 @@ export function LedgerView({
     () => computeSpendIntelligence(records, analytics.forwarderStats),
     [records, analytics.forwarderStats],
   )
+  const visualAnalytics = useMemo(() => computeLedgerVisualAnalytics(records), [records])
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return records.filter((rec) => {
@@ -581,6 +585,12 @@ export function LedgerView({
             </div>
           </section>
 
+          {/* R1-R20 Rule Savings Pareto & Per-Lane Unit Cost Benchmarks */}
+          <LedgerAnalyticsCharts locale={locale} analytics={visualAnalytics} />
+
+          {/* Month-End Freight Accrual & Open Dispute Aging Center */}
+          <MonthEndAccrualPanel locale={locale} records={records} />
+
           {/* Historical Lane Rate-Creep Intelligence (R16) */}
           {spendIntel.chargeCreepTrends.length > 0 && (
             <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
@@ -898,6 +908,8 @@ export function LedgerView({
           locale={locale}
           analytics={analytics}
           intelligence={spendIntel}
+          visualAnalytics={visualAnalytics}
+          records={records}
           onClose={() => setCfoReportOpen(false)}
         />
       )}

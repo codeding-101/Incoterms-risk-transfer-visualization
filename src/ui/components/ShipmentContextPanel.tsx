@@ -1,5 +1,13 @@
-import { useState } from 'react'
-import { Box, ChevronDown, ChevronUp, FileCheck2, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  Box,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react'
 import {
   DEFAULT_RULES_PACK,
   type ContainerSizeMode,
@@ -9,6 +17,12 @@ import {
   type TradeParty,
   type TransportMode,
 } from '@/rules'
+import {
+  clampSafeNumber,
+  EXTREME_LIMITS,
+  getPlausibleFxBand,
+  validateShipmentGuardrails,
+} from '@/domain/audit/inputGuardrails'
 import type { BillLineItem, DestinationRegion, ShipmentContext } from '@/domain/audit/types'
 import { computeChargeableMetrics } from '@/domain/audit/rules/chargeableWeightRule'
 import { fetchPublicBenchmarkFxRates } from '@/importers/fxFetcher'
@@ -59,6 +73,9 @@ export function ShipmentContextPanel({
   const originPorts = allPorts.filter(([, entry]) => entry.role !== 'destination')
   const destPorts = allPorts.filter(([, entry]) => entry.role === 'destination')
   const cwMetrics = computeChargeableMetrics(shipment)
+  const shipmentGuardrails = useMemo(() => validateShipmentGuardrails(shipment), [shipment])
+  const fxIssueFor = (ccy: CurrencyCode) =>
+    shipmentGuardrails.find((g) => g.field === 'fx' && g.currency === ccy)
 
   const update = <K extends keyof ShipmentContext>(key: K, value: ShipmentContext[K]) => {
     onChange({ ...shipment, [key]: value })
@@ -67,10 +84,13 @@ export function ShipmentContextPanel({
   const updateFx = (ccy: CurrencyCode, raw: string) => {
     const parsed = Number(raw)
     const nextRates = { ...shipment.benchmarkFxRates }
-    if (raw.trim() === '' || !Number.isFinite(parsed) || parsed <= 0) {
+    if (raw.trim() === '' || !Number.isFinite(parsed)) {
       delete nextRates[ccy]
     } else {
-      nextRates[ccy] = parsed
+      nextRates[ccy] = clampSafeNumber(parsed, {
+        min: 0,
+        max: EXTREME_LIMITS.MAX_FX_RATE,
+      })
     }
     onChange({ ...shipment, benchmarkFxRates: nextRates })
   }
@@ -457,7 +477,13 @@ export function ShipmentContextPanel({
                 value={shipment.benchmarkFxRates.USD ?? ''}
                 placeholder="7.15"
                 onChange={(e) => updateFx('USD', e.target.value)}
-                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                className={`num-tabular rounded-md border px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none ${
+                  fxIssueFor('USD')
+                    ? fxIssueFor('USD')?.severity === 'error'
+                      ? 'border-red-400 bg-red-50/50'
+                      : 'border-amber-400 bg-amber-50/40'
+                    : 'border-zinc-200'
+                }`}
               />
             </label>
 
@@ -470,7 +496,13 @@ export function ShipmentContextPanel({
                 value={shipment.benchmarkFxRates.EUR ?? ''}
                 placeholder="7.75"
                 onChange={(e) => updateFx('EUR', e.target.value)}
-                className="num-tabular rounded-md border border-zinc-200 px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                className={`num-tabular rounded-md border px-2 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none ${
+                  fxIssueFor('EUR')
+                    ? fxIssueFor('EUR')?.severity === 'error'
+                      ? 'border-red-400 bg-red-50/50'
+                      : 'border-amber-400 bg-amber-50/40'
+                    : 'border-zinc-200'
+                }`}
               />
             </label>
           </div>
@@ -481,13 +513,11 @@ export function ShipmentContextPanel({
               type="number"
               step="0.1"
               min="0"
-              value={((shipment.fxMarkupThresholdBps ?? 150) / 100).toFixed(1)}
+              max="50"
+              value={Number(((shipment.fxMarkupThresholdBps ?? 150) / 100).toFixed(2))}
               onChange={(e) => {
-                const pct = Number(e.target.value)
-                update(
-                  'fxMarkupThresholdBps',
-                  Number.isFinite(pct) && pct >= 0 ? Math.round(pct * 100) : 150,
-                )
+                const pct = clampSafeNumber(Number(e.target.value), { min: 0, max: 50, fallback: 1.5 })
+                update('fxMarkupThresholdBps', Math.round(pct * 100))
               }}
               className="num-tabular rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
             />
@@ -524,6 +554,43 @@ export function ShipmentContextPanel({
               {locale === 'zh' ? '参考汇率状态：' : 'FX status: '}
               {fxNote}
             </p>
+          )}
+
+          {shipmentGuardrails.length > 0 && (
+            <div className="col-span-2 flex flex-col gap-1.5 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 sm:col-span-3 lg:col-span-6">
+              {shipmentGuardrails.map((g, idx) => {
+                const band =
+                  g.field === 'fx' && g.currency
+                    ? getPlausibleFxBand(g.currency, shipment.settlementCurrency)
+                    : null
+                return (
+                  <div
+                    key={`ship-guard-${g.code}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <AlertTriangle
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          g.severity === 'error' ? 'text-red-600' : 'text-amber-600'
+                        }`}
+                      />
+                      {locale === 'zh' ? g.messageZh : g.messageEn}
+                    </span>
+                    {band && g.currency && (
+                      <button
+                        type="button"
+                        onClick={() => updateFx(g.currency!, String(band.typical))}
+                        className="cursor-pointer rounded border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        {locale === 'zh'
+                          ? `重置 ${g.currency} 为 ${band.typical}`
+                          : `Reset ${g.currency} to ${band.typical}`}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           )}
 
           {/* R7 LCL/AIR/EXPRESS Actual Volume & Gross Weight Verification Strip */}

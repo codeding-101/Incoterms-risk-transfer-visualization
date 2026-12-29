@@ -13,6 +13,16 @@ import {
   type QuoteBaselineItem,
   type ShipmentContext,
 } from '@/domain/audit/auditPipeline'
+import {
+  countCustomizedThresholds,
+  type AuditRuleConfig,
+  type AuditRuleThresholds,
+} from '@/domain/audit/ruleConfig'
+import {
+  learnChargeAlias,
+  mergeTaxonomyWithDefaults,
+  removeLearnedAlias,
+} from '@/domain/normalizer/aliasLearner'
 import { applyAllQuickFixes, applyQuickFix } from '@/domain/audit/quickFix'
 import {
   applyFindingDecisions,
@@ -62,6 +72,13 @@ import {
   toggleCustomPolicy,
   upsertCustomPolicy,
 } from '@/storage/customPolicies'
+import {
+  loadAuditRuleConfig,
+  resetAuditRuleConfig,
+  saveAuditRuleConfig,
+  toggleRuleEnabledInConfig,
+  updateRuleThresholdInConfig,
+} from '@/storage/ruleConfig'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type { WorkspaceRestoreSummary } from '@/storage/workspaceBackup'
 import type { DDSingleBillSyncPayload } from './ui/components/dd/DDWorkbench'
@@ -140,6 +157,11 @@ export function App() {
   const [customPolicies, setCustomPolicies] = useState<CustomPolicyRule[]>(() =>
     loadCustomPolicies(),
   )
+  const [ruleConfig, setRuleConfig] = useState<AuditRuleConfig>(() => loadAuditRuleConfig())
+  const customThresholdCount = useMemo(
+    () => countCustomizedThresholds(ruleConfig),
+    [ruleConfig],
+  )
   const activePolicyCount = useMemo(
     () => customPolicies.filter((p) => p.enabled).length,
     [customPolicies],
@@ -148,6 +170,9 @@ export function App() {
     () => ({
       ...DEFAULT_RULES_PACK,
       ...customRuleOverrides,
+      taxonomy: customRuleOverrides.taxonomy
+        ? mergeTaxonomyWithDefaults(customRuleOverrides.taxonomy, DEFAULT_RULES_PACK.taxonomy)
+        : DEFAULT_RULES_PACK.taxonomy,
     }),
     [customRuleOverrides],
   )
@@ -165,8 +190,8 @@ export function App() {
   const [extensionsModalOpen, setExtensionsModalOpen] = useState(false)
   const [referenceModalOpen, setReferenceModalOpen] = useState(false)
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<
-    'rules' | 'contracts' | 'policies' | 'ai'
-  >('rules')
+    'engine' | 'rules' | 'contracts' | 'policies' | 'ai'
+  >('engine')
   const [bypassSingleBillR8, setBypassSingleBillR8] = useState(true)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
 
@@ -321,7 +346,81 @@ export function App() {
         return merged
       })
     }
+    if (pendingSharedRules.validRuleConfig) {
+      const saved = saveAuditRuleConfig(pendingSharedRules.validRuleConfig)
+      setRuleConfig(saved)
+      if (saved.thresholds.fxMarkupThresholdBps !== undefined) {
+        setShipment((prev) => ({
+          ...prev,
+          fxMarkupThresholdBps: saved.thresholds.fxMarkupThresholdBps,
+        }))
+      }
+    }
     clearShareHash()
+  }
+
+  const handleLearnChargeAlias = (canonicalId: string, rawAlias: string) => {
+    const res = learnChargeAlias(activeRulesPack.taxonomy, canonicalId, rawAlias)
+    if (!res.added) return
+    handleApplyRuleOverride('taxonomy', res.taxonomy)
+    const targetEntry = res.taxonomy.charges.find((c) => c.id === canonicalId)
+    showToast(
+      locale === 'zh'
+        ? `已永久归类学习：「${res.normalizedAlias}」→ ${targetEntry?.nameZh ?? canonicalId}，R1–R20 已即时重算`
+        : `Learned alias "${res.normalizedAlias}" → ${targetEntry?.nameEn ?? canonicalId}; R1–R20 re-evaluated`,
+    )
+  }
+
+  const handleRemoveLearnedAlias = (canonicalId: string, alias: string) => {
+    const res = removeLearnedAlias(
+      activeRulesPack.taxonomy,
+      DEFAULT_RULES_PACK.taxonomy,
+      canonicalId,
+      alias,
+    )
+    if (!res.removed) return
+    handleApplyRuleOverride('taxonomy', res.taxonomy)
+  }
+
+  const handleToggleRuleEnabled = (ruleId: string) => {
+    setRuleConfig((prev) => toggleRuleEnabledInConfig(prev, ruleId))
+  }
+
+  const handleUpdateRuleThreshold = <K extends keyof AuditRuleThresholds>(
+    key: K,
+    value: number,
+  ) => {
+    setRuleConfig((prev) => updateRuleThresholdInConfig(prev, key, value))
+    if (key === 'fxMarkupThresholdBps') {
+      setShipment((prev) => ({ ...prev, fxMarkupThresholdBps: Math.round(value) }))
+    }
+  }
+
+  const handleResetRuleConfig = () => {
+    setRuleConfig(resetAuditRuleConfig())
+    setShipment((prev) => ({ ...prev, fxMarkupThresholdBps: 150 }))
+  }
+
+  const handleShipmentChange = (next: ShipmentContext) => {
+    // When settlement currency changes, clear stale imported billedSettlementAmount so all rows recompute cleanly
+    if (next.settlementCurrency !== shipment.settlementCurrency) {
+      setBillItems((prev) =>
+        prev.map((item) => ({
+          ...item,
+          billedSettlementAmount: undefined,
+          billedFxRate: item.currency === next.settlementCurrency ? undefined : item.billedFxRate,
+        })),
+      )
+    }
+    if (
+      next.fxMarkupThresholdBps !== undefined &&
+      next.fxMarkupThresholdBps !== shipment.fxMarkupThresholdBps
+    ) {
+      setRuleConfig((prev) =>
+        updateRuleThresholdInConfig(prev, 'fxMarkupThresholdBps', next.fxMarkupThresholdBps!),
+      )
+    }
+    setShipment(next)
   }
 
   const handleUpsertPolicy = (
@@ -366,6 +465,13 @@ export function App() {
     setLedgerRecords(summary.ledgerRecords)
     setContractRateCards(summary.contractRateCards)
     setCustomPolicies(summary.customPolicies)
+    setRuleConfig(summary.auditRuleConfig)
+    if (summary.auditRuleConfig.thresholds.fxMarkupThresholdBps !== undefined) {
+      setShipment((prev) => ({
+        ...prev,
+        fxMarkupThresholdBps: summary.auditRuleConfig.thresholds.fxMarkupThresholdBps,
+      }))
+    }
   }
 
   const handleSaveContractRateCard = (
@@ -415,10 +521,20 @@ export function App() {
           quoteItems,
           priorLedgerRefs: bypassSingleBillR8 ? [] : singleBillPriorRefs,
           customPolicies,
+          ruleConfig,
         },
         { rulesPack: activeRulesPack },
       ),
-    [shipment, billItems, quoteItems, bypassSingleBillR8, singleBillPriorRefs, customPolicies, activeRulesPack],
+    [
+      shipment,
+      billItems,
+      quoteItems,
+      bypassSingleBillR8,
+      singleBillPriorRefs,
+      customPolicies,
+      ruleConfig,
+      activeRulesPack,
+    ],
   )
 
   const resolvedAudit = useMemo(
@@ -929,13 +1045,18 @@ export function App() {
         locale={locale}
         activeView={activeView}
         ledgerCount={ledgerRecords.length}
-        customRuleCount={Object.keys(customRuleOverrides).length + activePolicyCount}
+        customRuleCount={
+          Object.keys(customRuleOverrides).length +
+          activePolicyCount +
+          ruleConfig.disabledRuleIds.length +
+          customThresholdCount
+        }
         justSaved={justSaved}
         onSwitchView={setActiveView}
         onSaveToLedger={() => void handleSaveToLedger()}
         onOpenDisputeExport={() => setExportModalOpen(true)}
         onOpenExtensions={() => {
-          setExtensionsInitialTab('rules')
+          setExtensionsInitialTab('engine')
           setExtensionsModalOpen(true)
         }}
         onOpenReference={() => setReferenceModalOpen(true)}
@@ -1044,7 +1165,7 @@ export function App() {
               shipment={shipment}
               billItems={billItems}
               rulesPack={activeRulesPack}
-              onChange={setShipment}
+              onChange={handleShipmentChange}
             />
 
             <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
@@ -1069,6 +1190,7 @@ export function App() {
                     handleSaveContractRateCard(name, items, shipment)
                   }
                   onQuickBlockLine={handleQuickBlockLine}
+                  onLearnChargeAlias={handleLearnChargeAlias}
                   revisionBaseline={revisionBaseline}
                   ledgerRecords={ledgerRecords}
                   onLockCurrentAsBaseline={handleLockCurrentAsRevisionBaseline}
@@ -1106,6 +1228,12 @@ export function App() {
                     setExtensionsInitialTab('policies')
                     setExtensionsModalOpen(true)
                   }}
+                  disabledRuleIds={ruleConfig.disabledRuleIds}
+                  customThresholdCount={customThresholdCount}
+                  onOpenRuleEngine={() => {
+                    setExtensionsInitialTab('engine')
+                    setExtensionsModalOpen(true)
+                  }}
                 />
               </div>
             </div>
@@ -1130,6 +1258,7 @@ export function App() {
                 priorLedgerRefs={priorLedgerRefs}
                 contractRateCards={contractRateCards}
                 customPolicies={customPolicies}
+                ruleConfig={ruleConfig}
                 rulesPack={activeRulesPack}
                 onLoadDemo={handleLoadSoaDemo}
                 onOpenImportModal={() => setFileImportTarget('soa')}
@@ -1238,7 +1367,13 @@ export function App() {
             customOverrides={customRuleOverrides}
             contractRateCards={contractRateCards}
             customPolicies={customPolicies}
+            ruleConfig={ruleConfig}
+            currentReport={rawReport}
             shipment={shipment}
+            onToggleRule={handleToggleRuleEnabled}
+            onUpdateRuleThreshold={handleUpdateRuleThreshold}
+            onResetRuleConfig={handleResetRuleConfig}
+            onRemoveLearnedAlias={handleRemoveLearnedAlias}
             onApplyRuleOverride={handleApplyRuleOverride}
             onResetRuleOverride={handleResetRuleOverride}
             onUpsertRateCard={handleUpsertRateCard}

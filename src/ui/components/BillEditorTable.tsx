@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
@@ -12,11 +12,20 @@ import {
   Info,
   Plus,
   ScrollText,
+  ShieldAlert,
   ShieldBan,
+  Tag,
   Trash2,
+  Wand2,
 } from 'lucide-react'
 import { DEFAULT_RULES_PACK, type BillingUnit, type CurrencyCode, type RulesPack } from '@/rules'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
+import {
+  clampSafeNumber,
+  EXTREME_LIMITS,
+  validateBillLineGuardrails,
+  type InputGuardrailIssue,
+} from '@/domain/audit/inputGuardrails'
 import type {
   AuditReport,
   BillLineItem,
@@ -60,6 +69,7 @@ interface BillEditorTableProps {
   contractRateCards?: ContractRateCard[]
   onSaveAsRateCard?: (name: string, items: QuoteBaselineItem[]) => void
   onQuickBlockLine?: (item: BillLineItem, canonicalId: string | null) => void
+  onLearnChargeAlias?: (canonicalId: string, rawAlias: string) => void
   revisionBaseline?: RevisionBaselineSnapshot | null
   ledgerRecords?: LedgerRecord[]
   onLockCurrentAsBaseline?: () => void
@@ -93,6 +103,7 @@ export function BillEditorTable({
   contractRateCards = [],
   onSaveAsRateCard,
   onQuickBlockLine,
+  onLearnChargeAlias,
   revisionBaseline = null,
   ledgerRecords = [],
   onLockCurrentAsBaseline,
@@ -105,6 +116,7 @@ export function BillEditorTable({
   const normalizer = useMemo(() => new ChargeNormalizer(taxonomy), [taxonomy])
   const [savedCardNotice, setSavedCardNotice] = useState(false)
   const [blockedLineId, setBlockedLineId] = useState<string | null>(null)
+  const [learningLineId, setLearningLineId] = useState<string | null>(null)
   const [onlyFlagged, setOnlyFlagged] = useState(false)
 
   const summaryByLineId = useMemo(
@@ -131,17 +143,81 @@ export function BillEditorTable({
     return Array.from(set)
   }, [taxonomy.charges, locale])
 
+  const lineGuardrailsById = useMemo(() => {
+    const map = new Map<string, InputGuardrailIssue[]>()
+    for (const item of billItems) {
+      const list = validateBillLineGuardrails(item, shipment, rulesPack ?? DEFAULT_RULES_PACK)
+      if (list.length > 0) map.set(item.id, list)
+    }
+    return map
+  }, [billItems, shipment, rulesPack])
+
+  const guardrailAlertCount = useMemo(() => {
+    let count = 0
+    for (const list of lineGuardrailsById.values()) {
+      count += list.filter((i) => i.severity === 'error' || i.severity === 'warning').length
+    }
+    return count
+  }, [lineGuardrailsById])
+
   const handleUpdateBill = (id: string, patch: Partial<BillLineItem>, autoRecalcOrig = false) => {
     onChangeBillItems(
       billItems.map((item) => {
         if (item.id !== id) return item
-        const next = { ...item, ...patch }
-        if (autoRecalcOrig) {
+        const next: BillLineItem = { ...item, ...patch }
+
+        // Safe clamping against NaN / Infinity / catastrophic magnitudes so BigInt math never throws
+        if ('unitPrice' in patch) {
+          next.unitPrice = clampSafeNumber(patch.unitPrice ?? 0, {
+            min: -EXTREME_LIMITS.MAX_SAFE_AMOUNT,
+            max: EXTREME_LIMITS.MAX_SAFE_AMOUNT,
+          })
+        }
+        if ('quantity' in patch) {
+          next.quantity = clampSafeNumber(patch.quantity ?? 0, {
+            min: -EXTREME_LIMITS.MAX_SAFE_QUANTITY,
+            max: EXTREME_LIMITS.MAX_SAFE_QUANTITY * 10,
+          })
+        }
+        if ('billedAmount' in patch) {
+          next.billedAmount = clampSafeNumber(patch.billedAmount ?? 0, {
+            min: -EXTREME_LIMITS.MAX_SAFE_AMOUNT * 10,
+            max: EXTREME_LIMITS.MAX_SAFE_AMOUNT * 10,
+          })
+        }
+        if ('billedFxRate' in patch && patch.billedFxRate !== undefined) {
+          next.billedFxRate = clampSafeNumber(patch.billedFxRate, {
+            min: 0,
+            max: EXTREME_LIMITS.MAX_FX_RATE,
+          })
+        }
+
+        // Clear stale FX when switched back to settlement currency
+        if (next.currency === shipment.settlementCurrency) {
+          next.billedFxRate = undefined
+        }
+
+        // Recalculate original billed amount when price/qty/currency changes (skip percentage rates where unitPrice is %)
+        if (autoRecalcOrig && next.unit !== 'percentage') {
           next.billedAmount = fromMinor(
             multiplyMinorByQuantity(toMinor(next.unitPrice || 0, next.currency), next.quantity || 0),
             next.currency,
           )
         }
+
+        // Critical reactivity fix: whenever ANY financial/unit/FX field is edited, clear any stale
+        // imported `billedSettlementAmount` so auditPipeline immediately recomputes live totals & findings.
+        const affectsSettlement =
+          'unitPrice' in patch ||
+          'quantity' in patch ||
+          'currency' in patch ||
+          'billedAmount' in patch ||
+          'billedFxRate' in patch ||
+          'unit' in patch
+        if (affectsSettlement && !('billedSettlementAmount' in patch)) {
+          next.billedSettlementAmount = undefined
+        }
+
         return next
       }),
     )
@@ -256,6 +332,15 @@ export function BillEditorTable({
                 {flaggedBillCount}
               </span>
             </button>
+          )}
+
+          {activeTab === 'bill' && guardrailAlertCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1 text-[11px] font-medium text-amber-800">
+              <ShieldAlert className="h-3 w-3 text-amber-600" />
+              {locale === 'zh'
+                ? `录入边界提示 ${guardrailAlertCount} 项`
+                : `${guardrailAlertCount} input check${guardrailAlertCount > 1 ? 's' : ''}`}
+            </span>
           )}
         </div>
 
@@ -392,6 +477,14 @@ export function BillEditorTable({
                   const summary = summaryByLineId.get(item.id)
                   const severity = getWorstSeverity(summary)
                   const isSelected = selectedLineId === item.id
+                  const rowGuardrails = lineGuardrailsById.get(item.id) ?? []
+                  const fieldTone = (field: InputGuardrailIssue['field']) => {
+                    const hit = rowGuardrails.find((g) => g.field === field)
+                    if (!hit) return 'border-zinc-200 bg-white'
+                    if (hit.severity === 'error') return 'border-red-400 bg-red-50/50'
+                    if (hit.severity === 'warning') return 'border-amber-400 bg-amber-50/40'
+                    return 'border-zinc-200 bg-white'
+                  }
 
                   const borderClass =
                     severity === 'error'
@@ -403,14 +496,14 @@ export function BillEditorTable({
                           : 'border-l-2 border-l-transparent'
 
                   return (
-                    <tr
-                      key={item.id}
-                      id={`bill-row-${item.id}`}
-                      onClick={() => onSelectLine(item.id)}
-                      className={`cursor-pointer transition ${borderClass} ${
-                        isSelected ? 'bg-zinc-100/80' : 'bg-white hover:bg-zinc-50/70'
-                      }`}
-                    >
+                    <Fragment key={item.id}>
+                      <tr
+                        id={`bill-row-${item.id}`}
+                        onClick={() => onSelectLine(item.id)}
+                        className={`cursor-pointer transition ${borderClass} ${
+                          isSelected ? 'bg-zinc-100/80' : 'bg-white hover:bg-zinc-50/70'
+                        }`}
+                      >
                       <td className="px-2.5 py-2">
                         <input
                           type="text"
@@ -424,13 +517,57 @@ export function BillEditorTable({
                           onChange={(e) => handleUpdateBill(item.id, { rawName: e.target.value })}
                           className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 font-medium text-zinc-900 hover:border-zinc-200 focus:border-zinc-900 focus:bg-white focus:outline-none"
                         />
-                        <div className="mt-0.5 px-1">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 px-1">
                           {summary?.canonicalId ? (
                             <span className="inline-block whitespace-nowrap rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
                               {locale === 'zh' ? summary.canonicalNameZh : summary.canonicalNameEn}
                             </span>
+                          ) : learningLineId === item.id && onLearnChargeAlias ? (
+                            <select
+                              autoFocus
+                              defaultValue=""
+                              onClick={(e) => e.stopPropagation()}
+                              onBlur={() => setLearningLineId(null)}
+                              onChange={(e) => {
+                                const cid = e.target.value
+                                if (cid) {
+                                  onLearnChargeAlias(cid, item.rawName)
+                                }
+                                setLearningLineId(null)
+                              }}
+                              className="max-w-[200px] rounded border border-zinc-900 bg-white px-1 py-0.5 text-[10px] font-medium text-zinc-900 focus:outline-none"
+                            >
+                              <option value="">
+                                {locale === 'zh' ? '选择归类标准科目...' : 'Map to canonical charge...'}
+                              </option>
+                              {taxonomy.charges.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {locale === 'zh' ? `${c.nameZh} (${c.id})` : `${c.nameEn} (${c.id})`}
+                                </option>
+                              ))}
+                            </select>
                           ) : (
-                            <span className="text-[10px] text-zinc-400">{t.unrecognized}</span>
+                            <>
+                              <span className="text-[10px] text-zinc-400">{t.unrecognized}</span>
+                              {onLearnChargeAlias && item.rawName.trim().length >= 2 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setLearningLineId(item.id)
+                                  }}
+                                  title={
+                                    locale === 'zh'
+                                      ? '将此货代自定义费名永久归类到标准科目，即时解锁 R2/R3/R4/R6 与 ERP 科目映射'
+                                      : 'Learn this custom charge name into a canonical taxonomy entry'
+                                  }
+                                  className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.2 text-[10px] font-medium text-zinc-600 transition hover:border-zinc-900 hover:bg-zinc-900 hover:text-white"
+                                >
+                                  <Tag className="h-2.5 w-2.5" />
+                                  {locale === 'zh' ? '归类学习' : 'Map Alias'}
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -467,7 +604,7 @@ export function BillEditorTable({
                               true,
                             )
                           }
-                          className="num-tabular w-full min-w-[68px] rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                          className={`num-tabular w-full min-w-[68px] rounded border px-1.5 py-1 text-right text-zinc-900 focus:border-zinc-900 focus:outline-none ${fieldTone('unitPrice')}`}
                         />
                       </td>
 
@@ -475,6 +612,7 @@ export function BillEditorTable({
                         <input
                           type="number"
                           step="any"
+                          min={0}
                           value={item.quantity}
                           onChange={(e) =>
                             handleUpdateBill(
@@ -483,7 +621,7 @@ export function BillEditorTable({
                               true,
                             )
                           }
-                          className="num-tabular w-full min-w-[44px] rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                          className={`num-tabular w-full min-w-[44px] rounded border px-1.5 py-1 text-right text-zinc-900 focus:border-zinc-900 focus:outline-none ${fieldTone('quantity')}`}
                         />
                       </td>
 
@@ -493,7 +631,7 @@ export function BillEditorTable({
                           onChange={(e) =>
                             handleUpdateBill(item.id, { unit: e.target.value as BillingUnit })
                           }
-                          className="w-full rounded border border-zinc-200 bg-white px-1 py-1 text-[11px] text-zinc-700 focus:border-zinc-900 focus:outline-none"
+                          className={`w-full rounded border px-1 py-1 text-[11px] text-zinc-700 focus:border-zinc-900 focus:outline-none ${fieldTone('unit')}`}
                         >
                           {UNITS.map((u) => (
                             <option key={u} value={u}>
@@ -511,7 +649,7 @@ export function BillEditorTable({
                           onChange={(e) =>
                             handleUpdateBill(item.id, { billedAmount: Number(e.target.value) || 0 })
                           }
-                          className="num-tabular w-full min-w-[68px] rounded border border-zinc-200 bg-white px-1.5 py-1 text-right font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                          className={`num-tabular w-full min-w-[68px] rounded border px-1.5 py-1 text-right font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none ${fieldTone('billedAmount')}`}
                         />
                       </td>
 
@@ -522,6 +660,7 @@ export function BillEditorTable({
                           <input
                             type="number"
                             step="0.01"
+                            min={0}
                             value={item.billedFxRate ?? ''}
                             placeholder={String(shipment.benchmarkFxRates[item.currency] ?? 1)}
                             onChange={(e) => {
@@ -531,7 +670,7 @@ export function BillEditorTable({
                                   e.target.value === '' || !Number.isFinite(v) ? undefined : v,
                               })
                             }}
-                            className="num-tabular w-full min-w-[52px] rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-zinc-800 focus:border-zinc-900 focus:outline-none"
+                            className={`num-tabular w-full min-w-[52px] rounded border px-1.5 py-1 text-right text-zinc-800 focus:border-zinc-900 focus:outline-none ${fieldTone('fx')}`}
                           />
                         )}
                       </td>
@@ -637,7 +776,58 @@ export function BillEditorTable({
                           </button>
                         </div>
                       </td>
-                    </tr>
+                      </tr>
+
+                      {rowGuardrails.length > 0 && (
+                        <tr className="bg-zinc-50/70">
+                          <td colSpan={10} className="px-3 py-1.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                              {rowGuardrails.map((g, gIdx) => (
+                                <div
+                                  key={`${item.id}-guard-${g.code}-${gIdx}`}
+                                  className={`inline-flex flex-wrap items-center gap-1.5 ${
+                                    g.severity === 'error'
+                                      ? 'font-medium text-red-700'
+                                      : g.severity === 'warning'
+                                        ? 'font-medium text-amber-800'
+                                        : 'text-zinc-600'
+                                  }`}
+                                >
+                                  {g.severity === 'error' ? (
+                                    <AlertOctagon className="h-3 w-3 shrink-0" />
+                                  ) : g.severity === 'warning' ? (
+                                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                                  ) : (
+                                    <Info className="h-3 w-3 shrink-0 text-zinc-400" />
+                                  )}
+                                  <span>{locale === 'zh' ? g.messageZh : g.messageEn}</span>
+                                  {g.quickFixPatch && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        const needsOrigRecalc =
+                                          'quantity' in g.quickFixPatch! ||
+                                          'unitPrice' in g.quickFixPatch!
+                                        handleUpdateBill(
+                                          item.id,
+                                          g.quickFixPatch!,
+                                          needsOrigRecalc,
+                                        )
+                                      }}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-800 transition hover:border-zinc-900 hover:bg-zinc-900 hover:text-white"
+                                    >
+                                      <Wand2 className="h-2.5 w-2.5" />
+                                      {locale === 'zh' ? g.quickFixLabelZh : g.quickFixLabelEn}
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>

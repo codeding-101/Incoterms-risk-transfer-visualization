@@ -177,6 +177,24 @@ const RULE_REFERENCE_ITEMS: Array<{
     catchesZh: '账单异议期内未经授权加收逾期利息/滞纳金、将单笔费用拆分为多行规避 R14 单行封顶、以及 >14 天未核验按日计费项',
     catchesEn: 'Unauthorized late-payment interest/penalties, multi-line split-billing evading R14 line caps, and unverified >14d per-day charges',
   },
+  {
+    code: 'R19',
+    nameZh: '附加费倒挂、双燃油叠收与货运险溢价',
+    nameEn: 'Surcharge Ratio, BAF+EBS Double-Dip & Insurance Guard',
+    basisZh: '海运燃油单轨计收惯例 + ICC(A) 海运货运一切险市场费率（0.15%–0.35%）',
+    basisEn: 'Single-track ocean bunker practice & ICC(A) cargo insurance benchmark',
+    catchesZh: '非全包单中同时叠加 BAF 与 EBS 双重燃油费、海运附加费合计超基础运费 45% 倒挂，以及费率 >0.5% 的高价货运险',
+    catchesEn: 'Simultaneous BAF+EBS fuel double-dip, ocean surcharges >45% of base freight, and cargo insurance >0.5% rate',
+  },
+  {
+    code: 'R20',
+    nameZh: '拖车落箱/压车、查验水单与美西 PierPass 防线',
+    nameEn: 'Trucking Drop-Off/Waiting, Exam Receipt & PierPass Firewall',
+    basisZh: '洛杉矶/长滩 PierPass 适用范围 + 实报实销查验水单核验与拖车免费装卸窗口惯例',
+    basisEn: 'LA/LB PierPass geographic scope, pass-through customs receipt audit & drayage free loading window',
+    catchesZh: '非美西航线错收 PierPass、拼箱/空运错收整柜落箱或车架费、超上限落箱/查验/熏蒸无官方水单及压车待时无 GPS 证明',
+    catchesEn: 'Non-US_WEST PierPass, LCL/AIR billed container drop-off/chassis, high exam/fumigation fees without receipts & unproven waiting time',
+  },
 ]
 
 export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProps) {
@@ -199,8 +217,8 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
             <div>
               <h2 id="audit-ref-title" className="text-sm font-semibold tracking-tight text-zinc-950">
                 {isZh
-                  ? 'FreightLint 审计规则标准手册（R1–R18 依据 · 工作流 · 快捷键）'
-                  : 'FreightLint Audit Reference Manual (R1–R18 Basis & Quick Guide)'}
+                  ? 'FreightLint 审计规则标准手册（R1–R20 依据 · 工作流 · 快捷键）'
+                  : 'FreightLint Audit Reference Manual (R1–R20 Basis & Quick Guide)'}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
                 {isZh
@@ -232,13 +250,13 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
                 ? [
                     ['1. 导入或拖拽', '把货代 Excel / CSV / 文字型 PDF 直接拖进浏览器任意位置，或粘贴报价文本；系统自动识别单头与合并提单号。'],
                     ['2. 核对条款参数', '确认 Incoterms 2020、起运港/目的航线与基准汇率（可拉取免 Key ECB 汇率或使用装箱精算器复核 CBM/泡重）。'],
-                    ['3. 审定分级告警', '在右侧 R1–R18 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
+                    ['3. 审定分级告警', '在右侧 R1–R20 检查器逐项核验，支持一键批量试算修正或点击费用行盾牌图标加入企业永久红线。'],
                     ['4. 导出确认函与归档', '生成带公司抬头的正式 A4《Credit Note 核减确认函》或审定 Excel，并存入本地台账开启次月 R8 跨月防重。'],
                   ]
                 : [
                     ['1. Drop or Paste', 'Drag any .xlsx/.csv/.pdf Debit Note anywhere onto the window or paste raw WeChat/email lines; headers & merged B/Ls auto-extract.'],
                     ['2. Verify Context', 'Confirm Incoterms 2020, POL/POD/Lane, ETD, and benchmark FX (1-click ECB mid-rate or carton CBM/chargeable weight calculator).'],
-                    ['3. Inspect R1–R18', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
+                    ['3. Inspect R1–R20', 'Review deterministic findings, run 1-click Quick-Fix simulations, or block junk fees permanently via R14 policies.'],
                     ['4. Export & Archive', 'Print formal A4 Credit Note Claim Letters or styled .xlsx sheets, then archive into IndexedDB for R8 cross-month protection.'],
                   ]
               ).map(([title, desc]) => (

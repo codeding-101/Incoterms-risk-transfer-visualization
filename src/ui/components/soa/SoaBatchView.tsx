@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileCode2,
   FileSpreadsheet,
   FileText,
   Layers,
@@ -25,7 +26,9 @@ import {
   type AccountingStandardId,
 } from '@/domain/accounting/glVoucherExporter'
 import { runBatchSoaAudit, type BatchShipmentAuditItem } from '@/domain/audit/batchAudit'
+import { buildSoaBatchHtmlReport } from '@/domain/audit/htmlReportExporter'
 import { buildSoaBatchPaymentInstruction } from '@/domain/audit/paymentInstruction'
+import type { AuditRuleConfig } from '@/domain/audit/ruleConfig'
 import type { ContractRateCard } from '@/domain/contracts/rateCardMatcher'
 import type {
   BillLineItem,
@@ -53,6 +56,7 @@ interface SoaBatchViewProps {
   priorLedgerRefs: PriorLedgerReference[]
   contractRateCards: ContractRateCard[]
   customPolicies?: CustomPolicyRule[]
+  ruleConfig?: AuditRuleConfig
   rulesPack: RulesPack
   onLoadDemo: () => void
   onOpenImportModal: () => void
@@ -71,6 +75,7 @@ export function SoaBatchView({
   priorLedgerRefs,
   contractRateCards,
   customPolicies = [],
+  ruleConfig,
   rulesPack,
   onLoadDemo,
   onOpenImportModal,
@@ -110,6 +115,7 @@ export function SoaBatchView({
         forcedRateCardId:
           rateCardMode !== 'auto' && rateCardMode !== 'off' ? rateCardMode : undefined,
         customPolicies,
+        ruleConfig,
         rulesPack,
       }),
     [
@@ -120,6 +126,7 @@ export function SoaBatchView({
       contractRateCards,
       rateCardMode,
       customPolicies,
+      ruleConfig,
       rulesPack,
     ],
   )
@@ -221,6 +228,21 @@ export function SoaBatchView({
     }
   }
 
+  const handleDownloadSoaHtml = () => {
+    const html = buildSoaBatchHtmlReport({
+      batch: batchReport,
+      forwarderName,
+      locale,
+      glStandard,
+      wireFeeMajor: Math.max(0, Number(wireFeeInput) || 0),
+    })
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    triggerLocalDownload(
+      blob,
+      `FreightLint-SOA-Report-${new Date().toISOString().slice(0, 10)}.html`,
+    )
+  }
+
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
@@ -237,7 +259,7 @@ export function SoaBatchView({
                   : 'Monthly Statement of Account (SOA) Batch Auditor'}
               </h1>
               <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
-                R1–R18
+                R1–R20
               </span>
               {activePolicyCount > 0 && (
                 <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800">
@@ -249,8 +271,8 @@ export function SoaBatchView({
             </div>
             <p className="mt-0.5 text-xs text-zinc-500">
               {locale === 'zh'
-                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R18 确定性审计规则（含 R4 协议价、R8 跨月防重、R14 红线、R15 柜型箱号、R16 暗涨、R17 快铁与 R18 账期/拆行防规避）。'
-                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 18 deterministic audit rules (R1–R18 including R4 contracts, R8 prior-ledger, R14 policies, R15–R18 equipment, drift, Express/Rail & split evasion).'}
+                ? '按提单号 / 业务单号自动拆分月结表，逐票运行 R1–R20 确定性审计规则（含 R4 协议价、R8 跨月防重、R14 红线、R15 柜型箱号、R16 暗涨、R17 快铁、R18 账期拆行、R19 附加费/货运险与 R20 拖车/查验/PierPass）。'
+                : 'Auto-splits multi-shipment Monthly SOAs by B/L No. and runs all 20 deterministic audit rules (R1–R20 including R4 contracts, R8 prior-ledger, R14 policies, R15–R20 equipment, drift, Express/Rail, split evasion, surcharge/insurance & trucking/exam).'}
             </p>
           </div>
         </div>
@@ -330,6 +352,16 @@ export function SoaBatchView({
           >
             <Building2 className="h-3.5 w-3.5 text-zinc-400" />
             {locale === 'zh' ? '付汇指令 (A4)' : 'Wire Slip (A4)'}
+          </button>
+
+          <button
+            type="button"
+            disabled={batchReport.totalShipments === 0}
+            onClick={handleDownloadSoaHtml}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+          >
+            <FileCode2 className="h-3.5 w-3.5 text-zinc-400" />
+            {locale === 'zh' ? '离线 HTML 报告' : 'Offline HTML'}
           </button>
 
           <button
@@ -680,8 +712,8 @@ export function SoaBatchView({
                     {s.report.findings.length === 0 ? (
                       <p className="text-xs text-emerald-700">
                         {locale === 'zh'
-                          ? '该提单所有费用均通过 R1–R18 校验，未发现多收或重复计费。'
-                          : 'All charges on this B/L passed R1–R18 deterministic audit checks.'}
+                          ? '该提单所有费用均通过 R1–R20 校验，未发现多收或重复计费。'
+                          : 'All charges on this B/L passed R1–R20 deterministic audit checks.'}
                       </p>
                     ) : (
                       <ul className="space-y-2">

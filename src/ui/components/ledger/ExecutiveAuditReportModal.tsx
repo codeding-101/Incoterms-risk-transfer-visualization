@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Check, Copy, FileText, Printer, ShieldCheck, X } from 'lucide-react'
+import { Check, Copy, Download, FileText, Printer, ShieldCheck, X } from 'lucide-react'
+import { computeMonthEndAccrual } from '@/domain/accounting/monthEndAccrual'
+import { buildExecutiveCfoHtmlReport } from '@/domain/analytics/executiveHtmlReportExporter'
+import type { LedgerVisualAnalytics } from '@/domain/analytics/ledgerTrends'
 import {
   buildExecutiveMarkdownBrief,
   type SpendIntelligenceReport,
 } from '@/domain/analytics/spendIntelligence'
-import type { LedgerAnalytics } from '@/storage/auditLedger'
+import type { LedgerAnalytics, LedgerRecord } from '@/storage/auditLedger'
 import { formatMoney } from '@/domain/primitives/money'
+import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { CATEGORY_LABELS, type Locale } from '../../i18n'
 
 const PROFILE_STORAGE_KEY = 'freightlint:cfo-report-profile:v1'
@@ -54,6 +58,8 @@ interface ExecutiveAuditReportModalProps {
   locale: Locale
   analytics: LedgerAnalytics
   intelligence: SpendIntelligenceReport
+  visualAnalytics?: LedgerVisualAnalytics
+  records?: LedgerRecord[]
   onClose: () => void
 }
 
@@ -61,6 +67,8 @@ export function ExecutiveAuditReportModal({
   locale,
   analytics,
   intelligence,
+  visualAnalytics,
+  records,
   onClose,
 }: ExecutiveAuditReportModalProps) {
   const isZh = locale === 'zh'
@@ -98,6 +106,37 @@ export function ExecutiveAuditReportModal({
   }
 
   const todayIso = new Date().toISOString().slice(0, 10)
+
+  const handleDownloadHtml = () => {
+    const accrualReport =
+      records && records.length > 0
+        ? computeMonthEndAccrual(records, {
+            period: profile.periodLabel,
+            asOfDate: todayIso,
+            standard: isZh ? 'CAS_CN' : 'IFRS_GAAP',
+          })
+        : undefined
+    const html = buildExecutiveCfoHtmlReport({
+      companyName: profile.companyName,
+      periodLabel: profile.periodLabel,
+      preparedBy: profile.preparedBy,
+      locale,
+      generatedDate: todayIso,
+      savingsByCurrency: analytics.savingsByCurrency.map((c) => ({
+        currency: c.currency,
+        billedMinor: c.totalBilledMinor,
+        savedMinor: c.totalHardSavedMinor,
+        realizedRecoveredMinor: c.realizedSavedMinor,
+        auditCount: c.auditCount,
+      })),
+      intelligence,
+      visualAnalytics,
+      accrualReport,
+    })
+    const safePeriod = profile.periodLabel.replace(/[^0-9A-Za-z_-]+/g, '_') || todayIso
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    triggerLocalDownload(blob, `FreightLint-CFO-Audit-${safePeriod}.html`)
+  }
 
   const tierLabel = (tier: 'preferred' | 'watchlist' | 'rebid') => {
     if (tier === 'preferred') return isZh ? '优先续约' : 'PREFERRED'
@@ -144,6 +183,14 @@ export function ExecutiveAuditReportModal({
                 : isZh
                   ? '复制 Markdown 简报'
                   : 'Copy Markdown Brief'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadHtml}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              <Download className="h-3.5 w-3.5 text-zinc-500" />
+              {isZh ? '导出离线 HTML' : 'Export HTML'}
             </button>
             <button
               type="button"

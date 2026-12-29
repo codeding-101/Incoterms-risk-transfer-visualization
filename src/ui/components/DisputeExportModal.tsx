@@ -3,6 +3,7 @@ import {
   Check,
   CheckSquare,
   Copy,
+  FileCode2,
   FileSpreadsheet,
   FileText,
   Printer,
@@ -17,6 +18,8 @@ import {
   buildSingleBillGlVoucher,
   type AccountingStandardId,
 } from '@/domain/accounting/glVoucherExporter'
+import { buildSingleBillHtmlReport } from '@/domain/audit/htmlReportExporter'
+import { buildNegotiationPlaybook } from '@/domain/audit/negotiationPlaybook'
 import { buildSingleBillPaymentInstruction } from '@/domain/audit/paymentInstruction'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import {
@@ -27,6 +30,7 @@ import {
 import { triggerLocalDownload } from '@/importers/sampleFiles'
 import { formatMoney } from '@/domain/primitives/money'
 import { FormalClaimLetterView } from './FormalClaimLetterView'
+import { NegotiationPlaybookView } from './NegotiationPlaybookView'
 import { PaymentInstructionView } from './PaymentInstructionView'
 import { CATEGORY_LABELS, type Locale } from '../i18n'
 
@@ -70,7 +74,7 @@ export function DisputeExportModal({
   onClose,
 }: DisputeExportModalProps) {
   const [exportLang, setExportLang] = useState<ExportLanguage>(locale === 'en' ? 'en' : 'zh')
-  const [previewMode, setPreviewMode] = useState<'letter' | 'payment' | 'text'>('letter')
+  const [previewMode, setPreviewMode] = useState<'letter' | 'payment' | 'negotiate' | 'text'>('letter')
   const [glStandard, setGlStandard] = useState<AccountingStandardId>(
     locale === 'zh' ? 'CAS_CN' : 'IFRS_GAAP',
   )
@@ -104,6 +108,11 @@ export function DisputeExportModal({
   const filteredReport = useMemo(
     () => filterAuditReportByFindingIds(report, selectedFindingIds),
     [report, selectedFindingIds],
+  )
+
+  const negotiationPlaybook = useMemo(
+    () => buildNegotiationPlaybook(filteredReport, shipment),
+    [filteredReport, shipment],
   )
 
   const paymentInstruction = useMemo(
@@ -195,6 +204,21 @@ export function DisputeExportModal({
     window.print()
   }
 
+  const handleDownloadHtml = () => {
+    const html = buildSingleBillHtmlReport({
+      shipment,
+      billItems,
+      report: filteredReport,
+      locale: exportLang === 'en' ? 'en' : 'zh',
+      glStandard,
+      wireFeeMajor: Math.max(0, Number(wireFeeInput) || 0),
+      companyName: letterhead.companyName.trim() || undefined,
+    })
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const safeRef = (shipment.shipmentRef || 'audit').replace(/[^a-zA-Z0-9_-]+/g, '-')
+    triggerLocalDownload(blob, `FreightLint-Audit-Report-${safeRef}.html`)
+  }
+
   const ccy = report.settlementCurrency
 
   return (
@@ -243,6 +267,7 @@ export function DisputeExportModal({
                 [
                   { id: 'letter', zh: '正式 A4 核减函', en: 'Formal A4 Letter' },
                   { id: 'payment', zh: '财务付汇核准单', en: 'Treasury Wire Slip' },
+                  { id: 'negotiate', zh: '谈判底线/还价', en: 'Negotiation' },
                   { id: 'text', zh: '邮件 / 文本格式', en: 'Chat / Email Text' },
                 ] as const
               ).map((mode) => (
@@ -441,6 +466,8 @@ export function DisputeExportModal({
               wireFeeInput={wireFeeInput}
               onChangeWireFeeInput={setWireFeeInput}
             />
+          ) : previewMode === 'negotiate' ? (
+            <NegotiationPlaybookView locale={locale} playbook={negotiationPlaybook} />
           ) : previewMode === 'letter' ? (
             <FormalClaimLetterView
               shipment={shipment}
@@ -509,6 +536,15 @@ export function DisputeExportModal({
                 {locale === 'zh' ? '复制核减文本' : 'Copy Text for Email / Chat'}
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadHtml}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+          >
+            <FileCode2 className="h-3.5 w-3.5 text-zinc-500" />
+            {locale === 'zh' ? '导出离线 HTML' : 'Export Offline HTML'}
           </button>
 
           <button

@@ -6,6 +6,7 @@ import {
   Check,
   ClipboardPaste,
   Copy,
+  Download,
   FileSpreadsheet,
   FileText,
   Plus,
@@ -19,6 +20,7 @@ import {
   type EvaluatedQuoteOffer,
   type ForwarderQuoteOffer,
 } from '@/domain/quote/quoteComparator'
+import { buildQuoteCompareHtmlReport } from '@/domain/quote/quoteHtmlReportExporter'
 import { formatMoney } from '@/domain/primitives/money'
 import { draftsToQuoteItems, parseFreightText } from '@/importers/textParser'
 import {
@@ -155,6 +157,18 @@ export function QuoteCompareView({
     }
   }
 
+  const handleExportCompareHtml = () => {
+    const today = new Date().toISOString().slice(0, 10)
+    const html = buildQuoteCompareHtmlReport({
+      result,
+      shipment,
+      locale,
+      generatedDate: today,
+    })
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    triggerLocalDownload(blob, `FreightLint-Quote-Award-${today}.html`)
+  }
+
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
@@ -220,6 +234,14 @@ export function QuoteCompareView({
           </button>
           <button
             type="button"
+            onClick={handleExportCompareHtml}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+          >
+            <Download className="h-3.5 w-3.5 text-zinc-500" />
+            {locale === 'zh' ? '导出离线 HTML' : 'Export HTML'}
+          </button>
+          <button
+            type="button"
             disabled={offers.length >= 4}
             onClick={handleAddOffer}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
@@ -260,16 +282,33 @@ export function QuoteCompareView({
               onChangeShipment({
                 ...shipment,
                 transportMode: mode,
-                containerSize: mode === 'LCL' ? 'LCL' : mode === 'AIR' ? undefined : '40HQ',
+                containerSize:
+                  mode === 'LCL'
+                    ? 'LCL'
+                    : mode === 'AIR' || mode === 'EXPRESS'
+                      ? undefined
+                      : '40HQ',
                 actualGrossWeightKg:
-                  mode === 'AIR' ? (shipment.actualGrossWeightKg ?? 300) : shipment.actualGrossWeightKg,
+                  mode === 'AIR' || mode === 'EXPRESS'
+                    ? (shipment.actualGrossWeightKg ?? (mode === 'EXPRESS' ? 120 : 300))
+                    : shipment.actualGrossWeightKg,
+                volumetricRatioKgPerCbm:
+                  mode === 'EXPRESS'
+                    ? 200
+                    : mode === 'AIR'
+                      ? 167
+                      : mode === 'LCL'
+                        ? 1000
+                        : shipment.volumetricRatioKgPerCbm,
               })
             }}
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
           >
-            <option value="FCL">FCL</option>
-            <option value="LCL">LCL</option>
-            <option value="AIR">AIR</option>
+            <option value="FCL">FCL ({locale === 'zh' ? '海运整柜' : 'Ocean FCL'})</option>
+            <option value="LCL">LCL ({locale === 'zh' ? '海运拼箱' : 'Ocean LCL'})</option>
+            <option value="AIR">AIR ({locale === 'zh' ? '国际空运' : 'Air Freight'})</option>
+            <option value="EXPRESS">EXPRESS ({locale === 'zh' ? '国际快递' : 'Courier'})</option>
+            <option value="RAIL">RAIL ({locale === 'zh' ? '中欧班列' : 'CR Express'})</option>
           </select>
         </label>
 
@@ -277,7 +316,7 @@ export function QuoteCompareView({
           <span className="font-medium text-slate-500">{locale === 'zh' ? '柜型' : 'Size'}</span>
           <select
             value={shipment.containerSize ?? '40HQ'}
-            disabled={shipment.transportMode !== 'FCL'}
+            disabled={shipment.transportMode !== 'FCL' && shipment.transportMode !== 'RAIL'}
             onChange={(e) =>
               onChangeShipment({ ...shipment, containerSize: e.target.value as ContainerSizeMode })
             }
@@ -285,6 +324,7 @@ export function QuoteCompareView({
           >
             <option value="20GP">20GP</option>
             <option value="40HQ">40HQ / 40GP</option>
+            <option value="40RF">{locale === 'zh' ? '40RF (冷柜)' : '40RF (Reefer)'}</option>
             <option value="LCL">LCL</option>
           </select>
         </label>
@@ -295,7 +335,7 @@ export function QuoteCompareView({
               ? locale === 'zh'
                 ? '货量 (CBM)'
                 : 'Volume (CBM)'
-              : shipment.transportMode === 'AIR'
+              : shipment.transportMode === 'AIR' || shipment.transportMode === 'EXPRESS'
                 ? locale === 'zh'
                   ? '计费重 (KG)'
                   : 'Chg Wt (KG)'
@@ -310,7 +350,7 @@ export function QuoteCompareView({
             value={
               shipment.transportMode === 'LCL'
                 ? (shipment.volumeCbm ?? 1)
-                : shipment.transportMode === 'AIR'
+                : shipment.transportMode === 'AIR' || shipment.transportMode === 'EXPRESS'
                   ? (shipment.actualGrossWeightKg ?? 300)
                   : shipment.containerCount
             }
@@ -319,7 +359,7 @@ export function QuoteCompareView({
               onChangeShipment(
                 shipment.transportMode === 'LCL'
                   ? { ...shipment, volumeCbm: v }
-                  : shipment.transportMode === 'AIR'
+                  : shipment.transportMode === 'AIR' || shipment.transportMode === 'EXPRESS'
                     ? { ...shipment, actualGrossWeightKg: v }
                     : { ...shipment, containerCount: Math.max(1, Math.trunc(v)) },
               )

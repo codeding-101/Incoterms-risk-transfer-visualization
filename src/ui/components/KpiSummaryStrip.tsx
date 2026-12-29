@@ -218,7 +218,7 @@ export function KpiSummaryStrip({
             </div>
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-400">
-            {locale === 'zh' ? '18 项确定性规则实时校验' : '18 deterministic rules evaluated'}
+            {locale === 'zh' ? '20 项确定性规则实时校验' : '20 deterministic rules evaluated'}
           </p>
         </div>
       </section>

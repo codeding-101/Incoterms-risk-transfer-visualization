@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Copy, FileText, Printer, ShieldCheck, X } from 'lucide-react'
+import { Check, Copy, Download, FileText, Printer, ShieldCheck, X } from 'lucide-react'
 import type { DDCalculationInput, DDCalculationResult } from '@/domain/dd/ddCalculator'
 import type { DDBatchSummary } from '@/domain/dd/ddBatchCalculator'
+import {
+  buildBatchDDHtmlReport,
+  buildSingleDDHtmlReport,
+} from '@/domain/dd/ddHtmlReportExporter'
 import { getDisputeReasonMeta } from '@/domain/dd/ddTemplates'
 import type { FmcComplianceReport } from '@/domain/dd/fmcCompliance'
 import { computeAuditEvidenceStamp } from '@/domain/primitives/auditFingerprint'
@@ -10,6 +14,7 @@ import { validateIsoContainerNo } from '@/domain/primitives/isoContainer'
 import { formatMoney } from '@/domain/primitives/money'
 import type { ExportLanguage } from '@/exporters/disputeSheet'
 import { buildDDClaimLetterText } from '@/exporters/ddClaimExport'
+import { triggerLocalDownload } from '@/importers/sampleFiles'
 import type { Locale } from '../../i18n'
 
 const LETTERHEAD_KEY = 'freightlint.letterhead.v1'
@@ -143,6 +148,39 @@ export function DDClaimPrintModal({
     }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleDownloadHtml = () => {
+    const htmlLocale: 'zh' | 'en' = isEn ? 'en' : 'zh'
+    const safeRef = (referenceNo.trim() || 'DD-Waiver').replace(/[^a-zA-Z0-9_-]+/g, '_')
+    let html: string
+    if (workMode === 'batch' && batchSummary) {
+      html = buildBatchDDHtmlReport({
+        summary: batchSummary,
+        locale: htmlLocale,
+        referenceNo: referenceNo.trim() || undefined,
+        carrierName: carrierName.trim() || undefined,
+        companyName: letterhead.companyName,
+        templateName: activeTemplateName,
+        generatedDate: today,
+      })
+    } else if (singleResult) {
+      html = buildSingleDDHtmlReport({
+        input,
+        result: singleResult,
+        fmcReport,
+        locale: htmlLocale,
+        referenceNo: referenceNo.trim() || undefined,
+        carrierName: carrierName.trim() || undefined,
+        companyName: letterhead.companyName,
+        templateName: activeTemplateName,
+        generatedDate: today,
+      })
+    } else {
+      return
+    }
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    triggerLocalDownload(blob, `FreightLint-DD-Dossier-${safeRef}-${today}.html`)
   }
 
   const modalContent = (
@@ -644,7 +682,15 @@ export function DDClaimPrintModal({
                 : 'Copy Waiver Email'}
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadHtml}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950"
+            >
+              <Download className="h-3.5 w-3.5 text-zinc-500" />
+              {locale === 'zh' ? '导出离线 HTML' : 'Export Offline HTML'}
+            </button>
             <button
               type="button"
               onClick={onClose}

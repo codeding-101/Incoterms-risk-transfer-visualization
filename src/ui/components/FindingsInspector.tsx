@@ -9,6 +9,7 @@ import {
   Info,
   RotateCcw,
   ShieldCheck,
+  Sliders,
   Wrench,
 } from 'lucide-react'
 import type {
@@ -47,6 +48,8 @@ const RULE_MATRIX = [
   { code: 'R16', id: 'R16_HISTORICAL_PRICE_DRIFT', zh: '暗涨', en: 'Drift' },
   { code: 'R17', id: 'R17_EXPRESS_AND_RAIL_AUDIT', zh: '快铁', en: 'Exp/Rail' },
   { code: 'R18', id: 'R18_BILLING_COMPLIANCE_AUDIT', zh: '合规', en: 'Split' },
+  { code: 'R19', id: 'R19_SURCHARGE_AND_INSURANCE_AUDIT', zh: '附加费', en: 'Surchg' },
+  { code: 'R20', id: 'R20_TRUCKING_EXAM_AND_PORT_FEE_AUDIT', zh: '拖查验', en: 'Truck/Exam' },
 ] as const
 
 interface FindingsInspectorProps {
@@ -73,6 +76,9 @@ interface FindingsInspectorProps {
   onOpenDDWorkbench?: () => void
   activePolicyCount?: number
   onOpenPolicies?: () => void
+  disabledRuleIds?: string[]
+  customThresholdCount?: number
+  onOpenRuleEngine?: () => void
 }
 
 export function FindingsInspector({
@@ -99,11 +105,15 @@ export function FindingsInspector({
   onOpenDDWorkbench,
   activePolicyCount = 0,
   onOpenPolicies,
+  disabledRuleIds = [],
+  customThresholdCount = 0,
+  onOpenRuleEngine,
 }: FindingsInspectorProps) {
   const t = UI_TEXT[locale]
   const [severityFilter, setSeverityFilter] = useState<'all' | AuditSeverity>('all')
   const [ruleFilter, setRuleFilter] = useState<string | null>(null)
   const [showMatrix, setShowMatrix] = useState(true)
+  const disabledRuleSet = useMemo(() => new Set(disabledRuleIds), [disabledRuleIds])
 
   const ruleHitMap = useMemo(() => {
     const map = new Map<string, { count: number; worst: AuditSeverity }>()
@@ -163,9 +173,23 @@ export function FindingsInspector({
               >
                 <ShieldCheck className="h-3 w-3 text-zinc-500" />
                 {locale === 'zh'
-                  ? `R1–R18 (${ruleHitMap.size} 命中)`
-                  : `R1–R18 (${ruleHitMap.size} hit)`}
+                  ? `R1–R20 (${ruleHitMap.size} 命中)`
+                  : `R1–R20 (${ruleHitMap.size} hit)`}
               </button>
+              {onOpenRuleEngine && (
+                <button
+                  type="button"
+                  onClick={onOpenRuleEngine}
+                  className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-medium transition ${
+                    disabledRuleIds.length > 0 || customThresholdCount > 0
+                      ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                  }`}
+                >
+                  <Sliders className="h-3 w-3" />
+                  {locale === 'zh' ? '规则与阈值' : 'Tune Rules'}
+                </button>
+              )}
               {onOpenPolicies && (
                 <button
                   type="button"
@@ -201,25 +225,28 @@ export function FindingsInspector({
             </div>
           </div>
 
-          {/* Deterministic Live R1-R18 Rule Coverage Matrix */}
+          {/* Deterministic Live R1-R20 Rule Coverage Matrix */}
           {showMatrix && (
             <div className="mt-2.5 flex flex-wrap gap-1">
               {RULE_MATRIX.map((r) => {
-                const hit = ruleHitMap.get(r.id)
+                const isDisabled = disabledRuleSet.has(r.id)
+                const hit = isDisabled ? undefined : ruleHitMap.get(r.id)
                 const selected = ruleFilter === r.id
-                const cls = hit
-                  ? hit.worst === 'error'
-                    ? selected
-                      ? 'border-red-700 bg-red-700 text-white'
-                      : 'border-red-200 bg-red-50/80 text-red-700 hover:bg-red-100'
-                    : hit.worst === 'warning'
+                const cls = isDisabled
+                  ? 'border-dashed border-zinc-200 bg-zinc-50/40 text-zinc-400 line-through'
+                  : hit
+                    ? hit.worst === 'error'
                       ? selected
-                        ? 'border-amber-700 bg-amber-700 text-white'
-                        : 'border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100'
-                      : selected
-                        ? 'border-zinc-800 bg-zinc-800 text-white'
-                        : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                  : 'border-zinc-200/70 bg-zinc-50/60 text-zinc-400'
+                        ? 'border-red-700 bg-red-700 text-white'
+                        : 'border-red-200 bg-red-50/80 text-red-700 hover:bg-red-100'
+                      : hit.worst === 'warning'
+                        ? selected
+                          ? 'border-amber-700 bg-amber-700 text-white'
+                          : 'border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100'
+                        : selected
+                          ? 'border-zinc-800 bg-zinc-800 text-white'
+                          : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                    : 'border-zinc-200/70 bg-zinc-50/60 text-zinc-400'
 
                 return (
                   <button
@@ -228,9 +255,11 @@ export function FindingsInspector({
                     disabled={!hit}
                     onClick={() => setRuleFilter((prev) => (prev === r.id ? null : r.id))}
                     title={
-                      hit
-                        ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit.count} hit(s)`
-                        : `${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`
+                      isDisabled
+                        ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${locale === 'zh' ? '已停用' : 'Disabled'}`
+                        : hit
+                          ? `${r.code} (${locale === 'zh' ? r.zh : r.en}): ${hit.count} hit(s)`
+                          : `${r.code} (${locale === 'zh' ? r.zh : r.en}): PASS`
                     }
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition ${
                       hit ? 'cursor-pointer' : 'cursor-default'
@@ -240,7 +269,7 @@ export function FindingsInspector({
                       {r.code}·{locale === 'zh' ? r.zh : r.en}
                     </span>
                     <span className={hit ? 'font-semibold' : 'text-zinc-300'}>
-                      {hit ? hit.count : '✓'}
+                      {isDisabled ? (locale === 'zh' ? '关' : 'OFF') : hit ? hit.count : '✓'}
                     </span>
                   </button>
                 )
