@@ -119,6 +119,17 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
   assert(rulesJson.valid === true, 'Built-in rule packs failed CLI validate-rules')
   assert(rulesJson.results.length === 4, 'Expected 4 validated built-in rule packs')
 
+  const { stdout: doctorOut } = await execFileAsync(process.execPath, [
+    CLI_PATH,
+    'doctor',
+    '--format',
+    'json',
+  ])
+  const doctorJson = JSON.parse(doctorOut)
+  assert(doctorJson.healthy === true, 'Compiled CLI doctor reported unhealthy status')
+  assert(doctorJson.checks.length === 5, `Expected 5 doctor checks, got ${doctorJson.checks.length}`)
+  assert(doctorJson.ruleCount === 20, `Expected 20 audit rules in doctor, got ${doctorJson.ruleCount}`)
+
   // End-to-end audit on a synthetic CSV Debit Note with --fail-on-error
   const tempDir = await mkdtemp(join(tmpdir(), 'freightlint-smoke-'))
   try {
@@ -136,6 +147,7 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
 
     const glCsvOut = join(tempDir, 'smoke-gl.csv')
     const payOut = join(tempDir, 'smoke-payment.md')
+    const htmlOut = join(tempDir, 'smoke-report.html')
     let failedAsExpected = false
     try {
       await execFileAsync(process.execPath, [
@@ -152,6 +164,8 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
         glCsvOut,
         '--payment-out',
         payOut,
+        '--html-out',
+        htmlOut,
         '--format',
         'json',
         '--fail-on-error',
@@ -170,13 +184,174 @@ async function verifyCompiledCliEndToEnd(pkgVersion) {
         typeof parsed.paymentInstructionFile === 'string',
         'Missing paymentInstructionFile in CLI output',
       )
+      assert(typeof parsed.htmlReportFile === 'string', 'Missing htmlReportFile in CLI output')
       const glCsvText = await readFile(glCsvOut, 'utf8')
       assert(glCsvText.startsWith('\uFEFF'), 'CLI --gl-out CSV missing UTF-8 BOM')
       const payText = await readFile(payOut, 'utf8')
       assert(payText.includes('SHA-256'), 'CLI --payment-out missing SHA-256 stamp')
+      const htmlText = await readFile(htmlOut, 'utf8')
+      assert(htmlText.startsWith('<!DOCTYPE html>'), 'CLI --html-out missing HTML5 doctype')
+      assert(htmlText.includes('SHA-256'), 'CLI --html-out missing SHA-256 stamp')
       failedAsExpected = true
     }
     assert(failedAsExpected, 'CLI --fail-on-error did not return exit code 1 on disputed CSV')
+
+    // End-to-end D&D batch CSV -> offline HTML5 dossier smoke verification
+    const ddCsvFile = join(tempDir, 'smoke-dd-batch.csv')
+    const ddHtmlOut = join(tempDir, 'smoke-dd-dossier.html')
+    await writeFile(
+      ddCsvFile,
+      [
+        'Container No,Discharge Date,Gate Out Full,Empty Return,Invoice Issue Date,Billed Amount',
+        'MSCU5284925,2026-05-01,2026-05-12,2026-05-20,2026-07-05,2400',
+      ].join('\n'),
+      'utf8',
+    )
+    const { stdout: ddOut } = await execFileAsync(process.execPath, [
+      CLI_PATH,
+      'dd',
+      ddCsvFile,
+      '--template',
+      'USLAX_IMPORT_40HQ_SEPARATE',
+      '--html-out',
+      ddHtmlOut,
+      '--format',
+      'json',
+    ])
+    const ddParsed = JSON.parse(ddOut)
+    assert(ddParsed.mode === 'batch_dd', `Unexpected CLI dd mode: ${ddParsed.mode}`)
+    assert(typeof ddParsed.htmlReportFile === 'string', 'Missing htmlReportFile in CLI dd output')
+    const ddHtmlText = await readFile(ddHtmlOut, 'utf8')
+    assert(ddHtmlText.startsWith('<!DOCTYPE html>'), 'CLI dd --html-out missing HTML5 doctype')
+    assert(ddHtmlText.includes('MSCU5284925'), 'CLI dd --html-out missing container number')
+    assert(ddHtmlText.includes('SHA-256'), 'CLI dd --html-out missing SHA-256 stamp')
+
+    // End-to-end Month-End Accrual CLI -> balanced GL CSV smoke verification
+    const backupJsonFile = join(tempDir, 'smoke-backup.json')
+    const accrualCsvOut = join(tempDir, 'smoke-accrual.csv')
+    await writeFile(
+      backupJsonFile,
+      JSON.stringify({
+        ledgerRecords: [
+          {
+            id: 'acc-1',
+            savedAt: '2026-12-10T08:00:00Z',
+            shipmentRef: 'NGB-ACCRUE-01',
+            forwarderName: 'Pacific Link Freight',
+            settlementCurrency: 'CNY',
+            totalBilledMinor: 6818175,
+            totalHardDisputedMinor: 1215100,
+            auditedPayableMinor: 5603075,
+            disputeStatus: 'disputing',
+          },
+          {
+            id: 'acc-2',
+            savedAt: '2026-12-12T08:00:00Z',
+            shipmentRef: 'NGB-SETTLED-02',
+            forwarderName: 'Pacific Link Freight',
+            settlementCurrency: 'CNY',
+            totalBilledMinor: 2000000,
+            totalHardDisputedMinor: 0,
+            auditedPayableMinor: 2000000,
+            disputeStatus: 'settled',
+          },
+        ],
+      }),
+      'utf8',
+    )
+    const { stdout: accrueOut } = await execFileAsync(process.execPath, [
+      CLI_PATH,
+      'accrue',
+      backupJsonFile,
+      '--period',
+      '2026-12',
+      '--as-of',
+      '2026-12-29',
+      '--standard',
+      'CAS_CN',
+      '--out',
+      accrualCsvOut,
+      '--format',
+      'json',
+    ])
+    const accrueParsed = JSON.parse(accrueOut)
+    assert(accrueParsed.mode === 'accrue', `Unexpected CLI accrue mode: ${accrueParsed.mode}`)
+    assert(accrueParsed.report?.openShipments?.length === 1, 'Expected 1 open accrual shipment')
+    assert(accrueParsed.report?.isBalancedByCurrency?.CNY === true, 'Accrual GL not balanced')
+    const accrualCsvText = await readFile(accrualCsvOut, 'utf8')
+    assert(accrualCsvText.startsWith('\uFEFF'), 'CLI accrue CSV missing UTF-8 BOM')
+    assert(accrualCsvText.includes('56030.75'), 'CLI accrue CSV missing expected payable accrual')
+
+    // End-to-end Executive CFO Offline HTML5 Dossier CLI verification
+    const cfoHtmlOut = join(tempDir, 'smoke-cfo.html')
+    const cfoBackupFile = join(tempDir, 'smoke-cfo-backup.json')
+    await writeFile(
+      cfoBackupFile,
+      JSON.stringify({
+        ledgerRecords: [
+          {
+            id: 'cfo-1',
+            savedAt: '2026-12-10T08:00:00Z',
+            shipmentRef: 'NGB-CFO-01',
+            forwarderName: 'Pacific Link Freight',
+            settlementCurrency: 'CNY',
+            totalBilledMinor: 6818175,
+            totalHardDisputedMinor: 1215100,
+            auditedPayableMinor: 5603075,
+            disputeStatus: 'disputing',
+            counts: { error: 4, warning: 2, advisory: 0 },
+            categoryCounts: { duplicate: 2, fx: 2 },
+            shipment: {
+              shipmentRef: 'NGB-CFO-01',
+              incoterm: 'CIF',
+              userRole: 'seller',
+              transportMode: 'FCL',
+              containerSize: '40HQ',
+              containerCount: 3,
+              blCount: 1,
+              originPortCode: 'CNNGB',
+              settlementCurrency: 'CNY',
+              benchmarkFxRates: { USD: 7.15 },
+              fxMarkupThresholdBps: 150,
+            },
+            billItems: [
+              {
+                id: 'b1',
+                rawName: 'Ocean Freight All-In',
+                currency: 'USD',
+                unitPrice: 2400,
+                quantity: 3,
+                unit: 'per_container',
+                billedAmount: 7200,
+                billedFxRate: 7.45,
+              },
+            ],
+            quoteItems: [],
+          },
+        ],
+      }),
+      'utf8',
+    )
+    const { stdout: reportOut } = await execFileAsync(process.execPath, [
+      CLI_PATH,
+      'report',
+      cfoBackupFile,
+      '--period',
+      '2026-12',
+      '--company',
+      'Smoke Export Corp',
+      '--out',
+      cfoHtmlOut,
+      '--format',
+      'json',
+    ])
+    const reportParsed = JSON.parse(reportOut)
+    assert(reportParsed.mode === 'report', `Unexpected CLI report mode: ${reportParsed.mode}`)
+    assert(reportParsed.totalAudits === 1, 'Expected 1 audit in CLI report')
+    const cfoHtmlText = await readFile(cfoHtmlOut, 'utf8')
+    assert(cfoHtmlText.startsWith('<!DOCTYPE html>'), 'CLI report missing HTML5 doctype')
+    assert(cfoHtmlText.includes('Smoke Export Corp'), 'CLI report missing company name')
+    assert(cfoHtmlText.includes('SHA-256'), 'CLI report missing SHA-256 seal')
   } finally {
     await rm(tempDir, { recursive: true, force: true })
   }

@@ -56,7 +56,7 @@ describe('Phase 27: v3.0.0 Open-Source Governance, CI Gate & Version Synchroniza
       scripts: Record<string, string>
       bin?: Record<string, string>
     }
-    expect(pkg.version).toMatch(/^[34]\.\d+\.\d+$/)
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(CLI_VERSION).toBe(pkg.version)
     expect(pkg.bin?.freightlint).toBe('./dist-cli/freightlint.mjs')
     expect(pkg.scripts['validate:rules']).toBeTruthy()

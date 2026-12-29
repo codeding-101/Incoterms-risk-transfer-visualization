@@ -2,6 +2,109 @@
 
 All notable releases of **FreightLint** (local-first open-source international freight bill auditor & D&D verifier).
 
+## [5.0.0] — 2026-12-29
+
+### FreightLint v5.0 Enterprise Local-First Milestone: Offline HTML5 Executive CFO Dossier, CLI `report` & Pure-Domain Integrity Gate (Phase 47)
+- **Standalone XSS-Hardened Offline HTML5 Executive CFO & Forwarder Renewal Dossier (`src/domain/analytics/executiveHtmlReportExporter.ts`)**:
+  - Completes **100% 5-Workbench Offline HTML5 Dossier Parity** across Single-Bill, Monthly SOA, Quote Award, D&D/FMC, and Executive CFO Ledger Reports.
+  - Synthesizes Multi-Currency Spend & Realized CN Recovery, Forwarder Renewal Grading (`PREFERRED` / `WATCHLIST` / `REBID`), `R1–R20` Rule Savings Pareto, `R16` Historical Rate-Creep Trends, Month-End Open Accruals & Aging, 3-Tier Executive Sign-Off, and FIPS `SHA-256` Seal into a single zero-dependency mobile/A4-print `.html` artifact.
+  - Wired into `ExecutiveAuditReportModal.tsx` (`导出离线 HTML` / `Export HTML`) and Headless CLI **`freightlint report <backup.json|vault.flvault> [--out cfo-dossier.html] [--period YYYY-MM] [--company Name] [--passphrase P]`** (`src/cli/runner.ts`) + end-to-end verified in `scripts/smoke-release.mjs`.
+- **Complete `@/domain` Public Barrel Export & Automated Pure-Domain Architecture Gate (`src/domain/index.ts` & `phase47` tests)**:
+  - Exported the entire `v4.1–v5.0` deterministic domain engine (`R1–R20`, `ruleConfig`, `inputGuardrails`, `aliasLearner`, `negotiationPlaybook`, `monthEndAccrual`, `skuFreightAllocator`, `glVoucherExporter`, `ledgerTrends`, `budgetControl`, and all 4 HTML5 dossier builders) from `src/domain/index.ts`.
+  - Added a static CI test scanning every `.ts` file under `src/domain/` to mechanically guarantee zero UI, browser DOM, or storage coupling across all 5.0 modules.
+
+## [4.9.0] — 2026-12-29
+
+### 3-Tier Dispute Negotiation Playbook & Counter-Offer Evaluator + Demo 8 Cross-Border Express + `rules-pack` Chunk Split (Phase 46)
+- **3-Tier Negotiation Playbook & Counter-Offer Evaluator (`src/domain/audit/negotiationPlaybook.ts` & `NegotiationPlaybookView.tsx`)**:
+  - Pure line-capped domain engine separating every audited invoice into **Mandatory Floor** (non-negotiable `error` findings), **Recommended Target** (`totalHardDisputedMinor`), and **Opening Anchor / Stretch** (`hard + advisory` market benchmarks) with zero double-counting and FIPS `SHA-256` stamp.
+  - Interactive Counter-Offer Evaluator grades any forwarder Credit Note offer (`accept_excellent`, `accept_above_floor` with exact midpoint counter, `reject_below_floor` with exact floor shortfall, or `clean_bill`) and synthesizes ready-to-paste bilingual counter-offer replies inside the new **`谈判底线/还价` (`Negotiation`)** tab of `DisputeExportModal.tsx`.
+- **Built-In Demo 8 (`跨境快递 DHL`, `demo-express-dhl-courier`)**: Completes 100% 5-mode scenario coverage (`FCL`, `LCL`, `AIR`, `EXPRESS`, `RAIL`) by showcasing `R7` Express `÷5000` volumetric overweight (`115kg` vs `96kg`), `R17a` `34.5%` FSC (`>30%`), `R17b` zero-duty disbursement fee blocker, `R17c` maritime THC spillover, and `R17d` Remote Area postcode verification with 1-click Quick-Fix.
+- **Vite Production Chunk Optimization (`vite.config.ts`)**: Isolated static JSON rule packs (`src/rules/*.json`) into a dedicated independently cacheable `rules-pack` chunk, trimming main SPA bundle size and improving PWA cache longevity.
+
+## [4.8.0] — 2026-12-29
+
+### 4 Emerging Global Hub Ports & D&D Templates (AEJEA / CAVAN / MXZLO / JPTYO) + Offline HTML5 Quote Award Dossier (Phase 45)
+- **Global Emerging Trade-Lane Rule Pack Expansion (`src/rules/port-benchmarks.json` & `src/rules/dd-tariffs.json`)**:
+  - Added 4 major global destination import port benchmarks (**23 ports total**: 13 APAC origin + 10 global import hubs): **Dubai Jebel Ali (`AEJEA`)**, **Vancouver (`CAVAN` incl. ACI)**, **Manzanillo Mexico (`MXZLO`)**, and **Tokyo (`JPTYO` in zero-decimal `JPY` incl. AFR)** — immediately active in buyer-side `R6` benchmark auditing.
+  - Added 4 matching carrier D&D templates (**16 templates total**): `AEJEA_IMPORT_40HQ_COMBINED`, `CAVAN_IMPORT_40HQ_SEPARATE`, `MXZLO_IMPORT_40HQ_COMBINED`, and `JPTYO_IMPORT_40HQ_COMBINED` (JPY), plus 8 new **2026–2027** holiday calendars (`AE_PORT`, `CA_PORT`, `MX_PORT`, `JP_PORT` — 23 holiday presets across 12 countries).
+- **Standalone XSS-Hardened Offline HTML5 Quote Comparison & Bid Award Dossier (`src/domain/quote/quoteHtmlReportExporter.ts` & `QuoteCompareView.tsx`)**:
+  - Pure domain generator (`buildQuoteCompareHtmlReport`) emitting a mobile- & A4-print-ready offline `.html` procurement award approval dossier with ranked bids, low-ball omission bait flags, FX markup breakdown, side-by-side canonical charge matrix, 3-tier sign-off block, and `SHA-256` seal — wired as **`导出离线 HTML`** in `QuoteCompareView.tsx`.
+
+## [4.7.0] — 2026-12-29
+
+### Month-End Freight Accrual & Dispute Aging Center + CLI `accrue` + Percentage / 40RF / Credit-Reversal Text Parser (Phase 44)
+- **Month-End Freight Accrual & Dispute Aging Engine (`src/domain/accounting/monthEndAccrual.ts` & `MonthEndAccrualPanel.tsx`)**:
+  - Pure deterministic accounting engine separating open archived shipments (`pending` / `disputing`) from settled/recovered bills by accounting period (`YYYY-MM` or `ALL`), computing exact per-currency `openAccrualPayableMinor` (conservative accrual baseline), `openDisputedReserveMinor` (contingent Credit Note reserve), and UTC aging buckets (`0–7d`, `8–30d`, `>30d`).
+  - Generates strictly balanced double-entry Month-End Accrual GL Journal Lines (`CAS_CN` `6601.08 / 2202.99` and `IFRS_GAAP` `5110.90 / 2110.90`) with UTF-8 BOM, CSV formula-injection neutralization, JPY zero-decimal awareness, FIPS `SHA-256` evidence seal, and 1-click bilingual Overdue Credit Note Chase List (`buildOverdueFollowUpDigest`).
+  - Integrated into `LedgerView.tsx` (`月末运费暂估与异议账龄中心`) and as Headless CLI **`freightlint accrue <backup.json|vault.flvault> [--period YYYY-MM] [--standard CAS_CN|IFRS_GAAP] [--out accrual-gl.csv] [--passphrase P]`** (`src/cli/runner.ts`) + verified in `scripts/smoke-release.mjs`.
+- **Upgraded WeChat/Email Freight Paste Parser (`src/importers/textParser.ts`)**: Added native parsing for percentage-billed lines (`0.85%` marine insurance, `25%` FSC, `6%` VAT across both freeform text and Excel TSV), `40RF`/`45HQ` container units, and negative / parenthesized credit reversals (`-1150`, `(250.00)`).
+
+## [4.6.0] — 2026-12-29
+
+### Expanded 10-Rule ESLint Quick-Fix Engine, Built-In R18–R20 Showcase Scenario & Offline HTML5 D&D / FMC Dossier (Phase 43)
+- **Expanded Deterministic Quick-Fix Engine (`src/domain/audit/quickFix.ts`)**:
+  - Extended 1-click & atomic batch remediation (`applyAllQuickFixes`) from `R1/R2/R3/R5` to 10 deterministic rule families by adding zero-ambiguity hard-error fixes for: `R12` (remove wrong-lane filings/EU ETS/ORC), `R15` (remove dry-cargo reefer fees & fix mixed-container over-billed quantities), `R17` (remove maritime surcharges on Rail & Express zero-duty disbursement fees), `R18` (remove unauthorized late-payment penalties), `R19` (remove stacked `EBS` double fuel-dip), and `R20` (remove non-`US_WEST` `PierPass` & non-FCL `Drop-Off/Chassis`) — all fully reversible via `Undo Fix`.
+  - Fixed `R1_ARITHMETIC`, `Quick-Fix`, and `BillEditorTable` so `percentage`-billed lines (e.g., marine insurance `0.85%`, air/express FSC `25%`, freight VAT `6%`) never falsely trigger `unitPrice × quantity ≠ billedAmount` or overwrite premium amounts while still validating FX settlement conversion (`R1_SETTLE_*`).
+  - Added forward-compatible `mergeTaxonomyWithDefaults` (`src/domain/normalizer/aliasLearner.ts`) so returning users with saved `localStorage` custom taxonomy overrides (e.g., from `Map Alias`) automatically inherit newly shipped built-in charges (`trucking_waiting`) and aliases (`DROP-OFF`) on upgrade without losing custom learned aliases.
+- **Built-In Demo 7 (`欧线附加费/拖查验`, `src/demos/scenarios.ts`)**: Added a 7th realistic one-click audit scenario (`SHA-RTM-20260822`, Shanghai → Rotterdam `2×40HQ` CIF) showcasing `R18` late-payment penalty, `R19` (`BAF+EBS` double fuel-dip, `52.8%` surcharge distortion, `0.85%` marine insurance markup), and `R20` (non-`US_WEST` `PierPass`, elevated drop-off, high customs exam receipt gate, and trucking waiting time) with instant batch Quick-Fix remediation.
+- **Standalone XSS-Hardened Offline HTML5 D&D & FMC 46 CFR Part 541 Dossier (`src/domain/dd/ddHtmlReportExporter.ts`)**:
+  - Pure domain generators (`buildSingleDDHtmlReport` & `buildBatchDDHtmlReport`) creating self-contained, mobile- & A4-print-ready offline `.html` D&D evidence reports with color-coded UTC day-by-day calendar schedules, FMC `§ 541.5`/`§ 541.7` statutory findings, ISO 6346 container checks, and `SHA-256` seals.
+  - Wired into `DDClaimPrintModal.tsx` (`导出离线 HTML` / `Export Offline HTML`), Headless CLI `freightlint dd --html-out <file.html>` (`src/cli/runner.ts`), and `scripts/smoke-release.mjs`.
+
+## [4.5.0] — 2026-12-29
+
+### Rule R20 Trucking Drop-Off/Waiting, Customs Exam Pass-Through Receipt & LA/LB PierPass Firewall + CLI `doctor` Self-Check (Phase 42)
+- **Rule `R20_TRUCKING_EXAM_AND_PORT_FEE_AUDIT` (`src/domain/audit/rules/truckingExamAndPortFeeRule.ts`) & `trucking_waiting` Taxonomy Charge (69 Canonical Charges)**:
+  - **20a · US-West-Only PierPass / TMF Firewall**: Hard-blocks LA/LB-only `PierPass` / Traffic Mitigation Fees erroneously billed on non-`US_WEST` trade lanes (`100%` disputable).
+  - **20b · Non-FCL Container Drop-Off / Chassis Blocker & Elevated FCL Drop-Off Guard**: Hard-blocks full-container `Drop-Off` and `Chassis` charges on `LCL` / `AIR` / `EXPRESS` shipments (`100%` disputable), and flags elevated `FCL` / `RAIL` drop-off charges exceeding the configurable cap (`$120/cntr` default).
+  - **20c · Pass-Through Customs Exam / Inspection / Fumigation Receipt Gate**: Flags high-value `customs_exam_fee`, `export_inspection`, and `fumigation_fee` charges above the configurable ceiling (`$450` default) to verify official customs exam notices and terminal/CIQ receipts before payment.
+  - **20d · Trucking Waiting / Layover GPS & Gate Timestamp Proof**: Prompts driver GPS logs and factory/terminal in-out gate timestamps against standard 3–4h free loading time whenever `trucking_waiting` (`压车费 / 待时费`) is billed.
+  - Registered across `DEFAULT_AUDIT_RULES` and `RULE_CATALOG` (`R1–R20`, 16 configurable thresholds), Findings Inspector, KPI strip, Audit Reference Manual, Monthly SOA, Ledger Pareto, and Offline HTML5 Dossier.
+- **Headless CLI `freightlint doctor [--format table|json]` (`src/cli/runner.ts` & `scripts/smoke-release.mjs`)**: Added a 5-point zero-network offline diagnostic command verifying Node WebCrypto AES-256-GCM readiness, all 4 built-in JSON rule packs, live synthetic `R1–R20` rule probe triggers (`R2`/`R5`/`R19`/`R20`), `HALF_UP` fixed-point currency + UTC DST calendar immunity, and the NIST FIPS 180-4 `SHA-256("abc")` vector — enforced automatically in `npm run smoke:release`.
+
+## [4.4.0] — 2026-12-29
+
+### Rule R19 Surcharge Distortion, BAF+EBS Double-Dip & Marine Insurance Guard + Monthly Freight Budget Control (Phase 41)
+- **Rule `R19_SURCHARGE_AND_INSURANCE_AUDIT` (`src/domain/audit/rules/surchargeAndInsuranceRule.ts`)**:
+  - **19a · Ocean Surcharge-to-Base-Freight Ratio Guard**: Alerts when stacked non-All-In ocean surcharges (`BAF`/`LSS`/`PSS`/`GRI`/`CIC`/`EBS`/`CAF`/`WRS`, excluding statutory `EU ETS`) exceed the configurable ceiling (`45%` default) of base ocean freight.
+  - **19b · Simultaneous BAF + EBS Double Fuel-Dip Blocker**: Hard-blocks overlapping `BAF` + `EBS` fuel surcharges on the same non-All-In bill (100% EBS credit) with linked `relatedLineItemIds`.
+  - **19c · Marine Cargo Insurance Rate Markup Guard**: Flags percentage-billed marine insurance above the configurable ICC(A) market ceiling (`0.50%` default) and computes exact premium excess.
+  - Registered in `DEFAULT_AUDIT_RULES` and `RULE_CATALOG` (`R1–R19`, 14 configurable thresholds) across Single-Bill, Monthly SOA, Findings Inspector, KPI strip, Audit Reference Manual, HTML Dossier, and CLI help.
+- **Monthly Freight Budget Control & Audit ROI Engine (`src/domain/analytics/budgetControl.ts` & `LedgerAnalyticsCharts.tsx`)**: Compares monthly gross invoiced spend and audited payable against a configurable local monthly freight budget (`localStorage`), spotlighting **`saved_by_audit`** months where FreightLint deductions brought over-budget invoices back under budget, plus annualized freight spend and savings run-rate projections.
+
+## [4.3.0] — 2026-12-29
+
+### Ledger Rule-Savings Pareto & Lane Unit-Cost Benchmarks + Standalone Offline HTML5 Audit Dossier (Phase 40)
+- **Ledger Visual Intelligence Engine (`src/domain/analytics/ledgerTrends.ts` & `LedgerAnalyticsCharts.tsx`)**:
+  - **R1–R18 Rule Savings Attribution Pareto**: Attributes exact disputable savings per rule (`R1–R18`) across archived IndexedDB records, ranking which audit rules protect the most freight spend (`hitCount`, `totalDisputedMinor`, `% share`) with zero third-party charting bloat.
+  - **Per-Lane & Transport-Mode Normalized Unit Cost Benchmarks**: Normalizes audited payables into `/40HQ`, `/20GP`, `/CBM`, or `/KG` unit freight baselines across archived lanes, computing `min / median / max` corridors and flagging `>= +20%` outlier shipments, stamped with offline `SHA-256`.
+- **Self-Contained XSS-Hardened Offline HTML5 Audit Dossier (`src/domain/audit/htmlReportExporter.ts`)**:
+  - Pure domain generator (`buildSingleBillHtmlReport` & `buildSoaBatchHtmlReport`) producing mobile-friendly, `@media print` A4-ready single-file `.html` reports embedding KPIs, itemized audit status, R1–R18 findings, Treasury Multi-Currency Wire breakdown, balanced CAS/IFRS ERP GL Journal Voucher, and `SHA-256` seal — strictly HTML-escaped against XSS payloads.
+  - Integrated as 1-click **`导出离线 HTML`** in `DisputeExportModal` & `SoaBatchView`, and as **`--html-out <file.html>`** across Single-Bill and `--soa` runs in the Headless CLI (`src/cli/runner.ts`) + end-to-end verified in `scripts/smoke-release.mjs`.
+
+## [4.2.0] — 2026-12-29
+
+### Deterministic Charge Alias Learning, Full `AuditRuleConfig` Portability & 5-Mode Quote Comparator (Phase 39)
+- **Zero-JSON Charge Alias Learner (`src/domain/normalizer/aliasLearner.ts`)**: Pure immutable domain helper (`learnChargeAlias`, `listLearnedAliases`, `removeLearnedAlias`) allowing auditors to click **`归类学习` (`Map Alias`)** directly next to any `未识别科目` row in `BillEditorTable.tsx` and permanently map quirky forwarder fee names to any of the 68 canonical charges — immediately unlocking R2 duplicate detection, R3 unit checks, R4 contract matching, R6 benchmarks, and ERP GL mapping while protecting built-in aliases from deletion. Learned custom aliases are inspectable and removable inside `RuleEngineConfigPanel.tsx`.
+- **Portable `AuditRuleConfig` Across Backup, `.flvault`, `#fl-rules=` Team Share Links & Headless CLI**:
+  - `src/storage/workspaceBackup.ts`: Persists and restores sanitized `auditRuleConfig` (R1–R18 toggles & 12 thresholds) in plaintext JSON backups and `AES-256-GCM` `.flvault` vaults (100% backwards-compatible with prior snapshots).
+  - `src/storage/shareLink.ts` & `SettingsAndExtensionsModal.tsx`: Embeds validated `auditRuleConfig`, contract rate cards, and R14 policies into zero-server `#fl-rules=gz...` share links.
+  - `src/cli/runner.ts`: Added `--rule-config <file.json>` supporting both standalone config JSON and workspace backup snapshots across Single-Bill and `--soa` CLI audits.
+- **5-Mode Quote Comparator (`quoteComparator.ts` & `QuoteCompareView.tsx`)**: Extended forwarder quote normalization & omission estimation from 3 modes to all 5 supported modes (`FCL`, `LCL`, `AIR`, `EXPRESS` with `1:200` volumetric factor & FSC/customs alignment, and `RAIL` with `SMGS`/`DOC` alignment & `40RF` reefer support).
+
+## [4.1.0] — 2026-12-27
+
+### Real-Time Reactivity Fix, Input Boundary Guardrails & R1–R18 Rule Explainability / Threshold Configurator (Phase 38)
+- **Full Real-Time Calculation & State Sync (`BillEditorTable.tsx`, `ShipmentContextPanel.tsx`, `App.tsx`)**: Fixed stale `billedSettlementAmount` freezing totals and findings when users edited `billedFxRate`, `quantity`, `unitPrice`, `currency`, or `unit` on imported/pre-populated invoices; cleared stale FX & settlement amounts automatically on settlement currency switches; fixed `.toFixed(1)` mid-typing interference on FX threshold input; added `clampSafeNumber` protection so `NaN` / `Infinity` / catastrophic magnitudes never break `BigInt` calculations.
+- **Deterministic Input Guardrails Engine (`src/domain/audit/inputGuardrails.ts`)**:
+  - **Plausible FX Corridors**: Validates both Shipment benchmark FX and per-line invoice FX against realistic commercial ranges (e.g. `USD/CNY` `6.50–8.50`, `EUR/CNY` `7.00–9.20`, `GBP/CNY` `8.00–10.80`, plus symmetric inverse & cross-currency corridors) with instant amber/red inline alerts and 1-click benchmark reset.
+  - **Unit × Quantity Semantic Conflict Alerts**: Immediately detects `per_bl`/`per_shipment` rows populated with container counts, `per_container` rows exceeding `containerCount`, and standard per-B/L charges (`DOC`/`AMS`/`ENS`/`Customs`) billed per-container, offering 1-click inline correction pills.
+  - **Extreme Value Interception**: Friendly inline alerts for negative quantities, zero-value rows, credit-reversal lines (`冲红/减免行`), and extreme single-line magnitudes (`> 10M` unit / `> 100M` amount / `> 500` containers).
+- **R1–R18 Rule Explainability, Toggle & Threshold Configurator (`src/domain/audit/ruleConfig.ts`, `src/storage/ruleConfig.ts`, `RuleEngineConfigPanel.tsx`)**:
+  - Added full bilingual trigger logic & legal/industry citations for all 18 rules (`R1–R18`), per-rule ON/OFF toggles, and 12 live configurable thresholds (`arithmeticToleranceMinor`, `fxMarkupThresholdBps`, `fxSevereMarkupBps`, `chargeableWeightTolerancePct`, `lclDestHealthyUsdPerCbm`, `catchAllMinSharePct`, `airFscMaxPct`, `maxLogisticsVatPct`, `historicalLocalDriftPct`, `historicalMainDriftPct`, `expressFscMaxPct`, `longPerDayThresholdDays`) wired across both Single-Bill and Monthly SOA pipelines.
+  - Added direct **`规则与阈值`** entry button in `FindingsInspector` (showing disabled rules clearly in the `R1–R18` matrix) and a dedicated first-class **`规则详情与阈值 (R1–R18)`** tab inside `SettingsAndExtensionsModal` linked straight to **`自定义红线 (R14)`**.
+
 ## [4.0.0] — 2026-12-27 (Major Milestone Release)
 
 ### Multi-SKU Zero-Drift Landed Cost Allocation & Headless CLI Enterprise Settlement Suite (Phase 37)
