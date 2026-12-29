@@ -194,6 +194,7 @@ export function DDConfigPanel({
             step="any"
             value={input.billedAmount ?? ''}
             placeholder="2200"
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
               const raw = e.target.value.trim()
               update('billedAmount', raw === '' ? undefined : Math.max(0, Number(raw) || 0))
@@ -223,6 +224,7 @@ export function DDConfigPanel({
               type="number"
               min={1}
               value={input.containerCount}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) =>
                 update('containerCount', Math.max(1, Math.trunc(Number(e.target.value) || 1)))
               }
@@ -330,6 +332,12 @@ export function DDConfigPanel({
               type="date"
               value={customHoliday}
               onChange={(e) => setCustomHoliday(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && customHoliday.trim()) {
+                  e.preventDefault()
+                  handleAddCustomHoliday()
+                }
+              }}
               className="num-tabular w-32 rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-800 focus:border-zinc-900 focus:outline-none"
               aria-label="Add custom holiday date"
             />
@@ -368,6 +376,15 @@ export function DDConfigPanel({
               </button>
             </span>
           ))}
+          {(input.holidays?.length ?? 0) >= 2 && (
+            <button
+              type="button"
+              onClick={() => update('holidays', [])}
+              className="cursor-pointer rounded px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-500 underline underline-offset-2 hover:text-red-700"
+            >
+              {locale === 'zh' ? '清空假日' : 'Clear all'}
+            </button>
+          )}
         </div>
       )}
     </section>

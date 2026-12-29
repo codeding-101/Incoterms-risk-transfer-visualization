@@ -100,6 +100,9 @@ export function SettingsAndExtensionsModal({
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-3 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"

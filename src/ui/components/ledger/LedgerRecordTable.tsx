@@ -120,8 +120,8 @@ export function LedgerRecordTable({
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
@@ -129,8 +129,19 @@ export function LedgerRecordTable({
               placeholder={
                 locale === 'zh' ? '搜索单号 / 货代 / 术语...' : 'Search Ref / Forwarder...'
               }
-              className="w-48 rounded-md border border-zinc-200 bg-zinc-50 py-1 pl-8 pr-2.5 text-xs text-zinc-800 focus:border-zinc-900 focus:bg-white focus:outline-none"
+              aria-label={locale === 'zh' ? '搜索本地审计台账' : 'Search local audit ledger'}
+              className="h-7 w-48 rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-6 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
             />
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={locale === 'zh' ? '清空搜索' : 'Clear search'}
+                className="absolute right-1.5 cursor-pointer rounded p-0.5 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1">
             {(['all', 'disputing', 'recovered', 'settled'] as const).map((st) => (
@@ -188,6 +199,27 @@ export function LedgerRecordTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
+            {filteredRecords.length === 0 && records.length > 0 && (
+              <tr>
+                <td colSpan={8} className="px-4 py-10 text-center text-xs text-zinc-500">
+                  <span>
+                    {locale === 'zh'
+                      ? '当前筛选条件下暂无匹配的归档记录。'
+                      : 'No archived records match the current filter.'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('')
+                      setStatusFilter('all')
+                    }}
+                    className="ml-2 cursor-pointer font-semibold text-zinc-900 underline underline-offset-2 hover:text-zinc-700"
+                  >
+                    {locale === 'zh' ? '清除筛选' : 'Clear filters'}
+                  </button>
+                </td>
+              </tr>
+            )}
             {filteredRecords.map((rec) => {
               const status = getEffectiveDisputeStatus(rec)
               const meta = STATUS_META[status]
@@ -230,11 +262,22 @@ export function LedgerRecordTable({
                       <div className="inline-flex flex-col items-end gap-1">
                         <div className="flex items-center gap-1">
                           <input
+                            autoFocus
                             type="number"
                             min={0}
                             step="0.01"
                             value={editRecoveredMajor}
+                            onFocus={(e) => e.currentTarget.select()}
                             onChange={(e) => setEditRecoveredMajor(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                saveEditSettlement(rec)
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault()
+                                setEditingRecId(null)
+                              }
+                            }}
                             placeholder={locale === 'zh' ? '实收追回额' : 'Recovered'}
                             className="num-tabular w-24 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-right text-[11px] text-zinc-900 focus:border-zinc-900 focus:outline-none"
                           />
@@ -259,6 +302,15 @@ export function LedgerRecordTable({
                           type="text"
                           value={editCnRef}
                           onChange={(e) => setEditCnRef(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              saveEditSettlement(rec)
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault()
+                              setEditingRecId(null)
+                            }
+                          }}
                           placeholder={locale === 'zh' ? 'CN / 更正单号' : 'Credit Note #'}
                           className="w-36 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 focus:border-zinc-900 focus:outline-none"
                         />

@@ -19,6 +19,7 @@ import {
   ScrollText,
   Search,
   ShieldAlert,
+  X,
 } from 'lucide-react'
 import type { RulesPack } from '@/rules/types'
 import {
@@ -531,23 +532,34 @@ export function SoaBatchView({
       </section>
 
       {/* Per-Shipment Accordion Audit Table */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-xs font-bold text-slate-900">
+      <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 px-4 py-3">
+          <h2 className="text-xs font-semibold text-zinc-950">
             {locale === 'zh'
               ? `按提单号拆分审计清单（显示 ${filteredShipments.length} / ${batchReport.shipments.length} 票 · 点击展开明细）`
               : `Per-Shipment Audit Breakdown (${filteredShipments.length} / ${batchReport.shipments.length} B/Ls)`}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
               <input
                 type="text"
                 value={blQuery}
                 onChange={(e) => setBlQuery(e.target.value)}
                 placeholder={locale === 'zh' ? '搜提单号 / 港口...' : 'Filter B/L / Port...'}
-                className="w-44 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-2 text-xs text-slate-800 focus:border-teal-500 focus:bg-white focus:outline-none"
+                aria-label={locale === 'zh' ? '筛选月结提单号' : 'Filter SOA B/L shipments'}
+                className="h-7 w-44 rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-6 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
               />
+              {blQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setBlQuery('')}
+                  aria-label={locale === 'zh' ? '清空搜索' : 'Clear search'}
+                  className="absolute right-1.5 cursor-pointer rounded p-0.5 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {(
@@ -562,10 +574,10 @@ export function SoaBatchView({
                   key={tab.id}
                   type="button"
                   onClick={() => setBlFilter(tab.id)}
-                  className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                  className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-medium transition ${
                     blFilter === tab.id
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-zinc-950 bg-zinc-950 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'
                   }`}
                 >
                   {locale === 'zh' ? tab.zh : tab.en}
@@ -575,7 +587,26 @@ export function SoaBatchView({
           </div>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-zinc-100">
+          {filteredShipments.length === 0 && batchReport.shipments.length > 0 && (
+            <div className="px-4 py-10 text-center text-xs text-zinc-500">
+              <span>
+                {locale === 'zh'
+                  ? '当前筛选条件下暂无匹配的提单记录。'
+                  : 'No B/L shipments match the current filter.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setBlQuery('')
+                  setBlFilter('all')
+                }}
+                className="ml-2 cursor-pointer font-semibold text-zinc-900 underline underline-offset-2 hover:text-zinc-700"
+              >
+                {locale === 'zh' ? '清除筛选' : 'Clear filters'}
+              </button>
+            </div>
+          )}
           {filteredShipments.map((s) => {
             const isOpen = expandedBl === s.blNo
             const hasHardError = s.report.counts.error > 0

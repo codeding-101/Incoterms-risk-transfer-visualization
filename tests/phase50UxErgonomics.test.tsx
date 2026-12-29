@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DEFAULT_SINGLE_BILL_DEMO } from '@/demos/defaultScenario'
+import { MONTHLY_SOA_DEMO } from '@/demos/soaDemo'
 import { runFreightAudit } from '@/domain/audit/auditPipeline'
+import { DEFAULT_RULES_PACK } from '@/rules'
 import {
   clearWorkspaceDraft,
   loadSavedLocale,
@@ -11,11 +13,14 @@ import {
 } from '@/storage/workspaceDraft'
 import { AuditReferenceModal } from '@/ui/components/AuditReferenceModal'
 import { BillEditorTable } from '@/ui/components/BillEditorTable'
+import { DDConfigPanel } from '@/ui/components/dd/DDConfigPanel'
 import { DisputeExportModal } from '@/ui/components/DisputeExportModal'
 import {
   FindingsInspector,
   formatSingleFindingDisputeSnippet,
 } from '@/ui/components/FindingsInspector'
+import { LedgerRecordTable } from '@/ui/components/ledger/LedgerRecordTable'
+import { SoaBatchView } from '@/ui/components/soa/SoaBatchView'
 import { TextPasteModal } from '@/ui/components/TextPasteModal'
 import { WorkspaceDraftBanner } from '@/ui/components/WorkspaceDraftBanner'
 import { WorkspaceFooter } from '@/ui/components/WorkspaceFooter'
@@ -282,5 +287,56 @@ describe('Phase 50 — Operator UX Ergonomics Regression Suite', () => {
       />,
     )
     expect(exportHtml).toContain('生成《物流费用核减异议单》')
+
+    const soaHtml = renderToStaticMarkup(
+      <SoaBatchView
+        locale="zh"
+        forwarderName={MONTHLY_SOA_DEMO.forwarderName}
+        defaultShipment={MONTHLY_SOA_DEMO.defaultShipment}
+        billItems={MONTHLY_SOA_DEMO.billItems}
+        perBlOverrides={MONTHLY_SOA_DEMO.perBlOverrides}
+        priorLedgerRefs={[]}
+        contractRateCards={[]}
+        rulesPack={DEFAULT_RULES_PACK}
+        onLoadDemo={() => {}}
+        onOpenImportModal={() => {}}
+        onDrillIntoShipment={() => {}}
+      />,
+    )
+    expect(soaHtml).toContain('筛选月结提单号')
+
+    const ddConfigHtml = renderToStaticMarkup(
+      <DDConfigPanel
+        locale="zh"
+        activeTemplateId={null}
+        input={{
+          mode: 'separate',
+          dischargeDate: '2026-05-01',
+          gateOutFullDate: '2026-05-08',
+          emptyReturnDate: '2026-05-15',
+          currency: 'USD',
+          containerCount: 1,
+          freeTimeDayType: 'working',
+          chargeableDayType: 'calendar',
+          startDayInclusive: false,
+          demurrageSchedule: DEFAULT_RULES_PACK.ddTariffs.templates[0]!.demurrage,
+          detentionSchedule: DEFAULT_RULES_PACK.ddTariffs.templates[0]!.detention,
+          holidays: ['2026-05-01', '2026-05-25'],
+        }}
+        onSelectTemplate={() => {}}
+        onChange={() => {}}
+      />,
+    )
+    expect(ddConfigHtml).toContain('清空假日')
+
+    const ledgerTableHtml = renderToStaticMarkup(
+      <LedgerRecordTable
+        locale="zh"
+        records={[]}
+        onReopenRecord={() => {}}
+        onDeleteRecord={() => {}}
+      />,
+    )
+    expect(ledgerTableHtml).toContain('搜索本地审计台账')
   })
 })

@@ -354,6 +354,7 @@ export function QuoteCompareView({
                   ? (shipment.actualGrossWeightKg ?? 300)
                   : shipment.containerCount
             }
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
               const v = Math.max(0.5, Number(e.target.value) || 1)
               onChangeShipment(
@@ -364,18 +365,18 @@ export function QuoteCompareView({
                     : { ...shipment, containerCount: Math.max(1, Math.trunc(v)) },
               )
             }}
-            className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+            className="num-tabular rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
           />
         </label>
 
         <label className="flex flex-col gap-1 text-xs">
-          <span className="font-medium text-slate-500">{locale === 'zh' ? '拉齐结算币种' : 'Compare CCY'}</span>
+          <span className="font-medium text-zinc-500">{locale === 'zh' ? '拉齐结算币种' : 'Compare CCY'}</span>
           <select
             value={shipment.settlementCurrency}
             onChange={(e) =>
               onChangeShipment({ ...shipment, settlementCurrency: e.target.value as CurrencyCode })
             }
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
           >
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
@@ -386,13 +387,14 @@ export function QuoteCompareView({
         </label>
 
         <label className="flex flex-col gap-1 text-xs">
-          <span className="font-medium text-slate-500">
+          <span className="font-medium text-zinc-500">
             {locale === 'zh' ? 'USD 市场基准汇率' : 'Benchmark USD FX'}
           </span>
           <input
             type="number"
             step="0.01"
             value={shipment.benchmarkFxRates.USD ?? 7.15}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) =>
               onChangeShipment({
                 ...shipment,
@@ -402,7 +404,7 @@ export function QuoteCompareView({
                 },
               })
             }
-            className="num-tabular rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+            className="num-tabular rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
           />
         </label>
       </section>
@@ -516,11 +518,12 @@ export function QuoteCompareView({
                 {/* Editable Forwarder FX & Terms */}
                 <div className="mt-2.5 grid grid-cols-3 gap-2 text-[11px]">
                   <label className="flex flex-col gap-0.5">
-                    <span className="text-slate-500">{locale === 'zh' ? '报价汇率 USD' : 'Quote FX'}</span>
+                    <span className="text-zinc-500">{locale === 'zh' ? '报价汇率 USD' : 'Quote FX'}</span>
                     <input
                       type="number"
                       step="0.01"
                       value={rawOffer.quotedFxRates?.USD ?? shipment.benchmarkFxRates.USD ?? 7.15}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         handleUpdateOffer(ev.offerId, {
                           quotedFxRates: {
@@ -529,73 +532,86 @@ export function QuoteCompareView({
                           },
                         })
                       }
-                      className="num-tabular rounded border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                      className="num-tabular rounded border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-0.5">
-                    <span className="text-slate-500">{locale === 'zh' ? '航程 (天)' : 'Transit (d)'}</span>
+                    <span className="text-zinc-500">{locale === 'zh' ? '航程 (天)' : 'Transit (d)'}</span>
                     <input
                       type="number"
                       min={0}
                       value={rawOffer.transitDays ?? ''}
                       placeholder="16"
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         handleUpdateOffer(ev.offerId, {
                           transitDays: e.target.value === '' ? undefined : Number(e.target.value),
                         })
                       }
-                      className="num-tabular rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
+                      className="num-tabular rounded border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-0.5">
-                    <span className="text-slate-500">{locale === 'zh' ? '免箱期 (天)' : 'Free (d)'}</span>
+                    <span className="text-zinc-500">{locale === 'zh' ? '免箱期 (天)' : 'Free (d)'}</span>
                     <input
                       type="number"
                       min={0}
                       value={rawOffer.freeTimeDays ?? ''}
                       placeholder="14"
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         handleUpdateOffer(ev.offerId, {
                           freeTimeDays: e.target.value === '' ? undefined : Number(e.target.value),
                         })
                       }
-                      className="num-tabular rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
+                      className="num-tabular rounded border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                   </label>
                 </div>
 
                 {/* Inline WeChat Paste Box */}
                 {isPasting && (
-                  <div className="mt-2.5 space-y-2 rounded-lg border border-teal-200 bg-white p-2.5">
+                  <div className="mt-2.5 space-y-2 rounded-lg border border-zinc-300 bg-zinc-50/70 p-2.5">
                     <textarea
+                      autoFocus
                       rows={3}
                       value={pasteBuffer}
                       onChange={(e) => setPasteBuffer(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && pasteBuffer.trim()) {
+                          e.preventDefault()
+                          handleApplyWechatPaste(ev.offerId)
+                        }
+                      }}
                       placeholder={
                         locale === 'zh'
-                          ? '粘贴此货代微信报价，如：O/F $2350 x2 @7.25, THC 1150 x2, DOC 450'
-                          : 'Paste quote text: O/F $2350 x2 @7.25, THC 1150 x2, DOC 450'
+                          ? '粘贴此货代微信报价，如：O/F $2350 x2 @7.25, THC 1150 x2, DOC 450（Ctrl+Enter 直接解析）'
+                          : 'Paste quote text: O/F $2350 x2 @7.25, THC 1150 x2, DOC 450 (Ctrl+Enter to apply)'
                       }
-                      className="w-full rounded border border-slate-200 p-2 font-mono text-[11px] focus:border-teal-600 focus:outline-none"
+                      className="w-full rounded border border-zinc-200 bg-white p-2 font-mono text-[11px] focus:border-zinc-900 focus:outline-none"
                     />
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPasteOfferId(null)
-                          setPasteBuffer('')
-                        }}
-                        className="cursor-pointer rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600"
-                      >
-                        {locale === 'zh' ? '取消' : 'Cancel'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApplyWechatPaste(ev.offerId)}
-                        className="cursor-pointer rounded bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800"
-                      >
-                        {locale === 'zh' ? '解析并替换报价' : 'Parse & Apply'}
-                      </button>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] text-zinc-400">Ctrl / ⌘ + Enter</span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPasteOfferId(null)
+                            setPasteBuffer('')
+                          }}
+                          className="cursor-pointer rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-100"
+                        >
+                          {locale === 'zh' ? '取消' : 'Cancel'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!pasteBuffer.trim()}
+                          onClick={() => handleApplyWechatPaste(ev.offerId)}
+                          className="cursor-pointer rounded bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
+                        >
+                          {locale === 'zh' ? '解析并替换报价' : 'Parse & Apply'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
