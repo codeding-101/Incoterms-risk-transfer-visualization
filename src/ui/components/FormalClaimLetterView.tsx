@@ -389,8 +389,8 @@ export function FormalClaimLetterView({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-[10px] text-zinc-400">
         <span>
           {isEn
-            ? 'Generated locally by FreightLint (Zero-Server Deterministic Audit Engine). Subject to executed contracts & B/L terms.'
-            : '本确认函由 FreightLint 纯本地确定性审计引擎生成（数据不出本机），正式结算以合同与提单约定为准。'}
+            ? 'Generated locally by FreightLint (Zero-Server Audit Engine). For commercial review only — not legal/tax advice; subject to executed contracts & B/L terms.'
+            : '本确认函由 FreightLint 纯本地引擎生成（仅供商务对账参考，不构成法律/财税意见），正式结算以双方合同与提单约定为准。'}
         </span>
         <span
           className="font-mono text-zinc-500"

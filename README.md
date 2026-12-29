@@ -96,6 +96,9 @@ npm run smoke:release  # 静态包体积、零追踪器、HTTP 服务与 CLI 烟
 - **Privacy & Security**: 零服务器架构与漏洞披露流程见 [SECURITY.md](SECURITY.md)。
 - **Release History & LTS Policy**: 自 `v5.2.0` 起进入精益维护态（专注真实脏单修复与年度假日 JSON 更新），详见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/RELEASE_NOTES_v5.2.0.md](docs/RELEASE_NOTES_v5.2.0.md)。
 
-> **Disclaimer**: FreightLint is provided for operational auditing, cost benchmarking, and dispute preparation; final commercial settlement always follows your executed contracts, service agreements, and Bills of Lading.
+## Disclaimer / 免责声明
+
+- **中文**：FreightLint 为纯本地开源辅助工具（MIT 协议按“现状”提供），其 `R1–R20` 审计结论、港口费率基准、D&D 计费、US FMC 46 CFR Part 541 校验及关务/税务拆分仅供企业内部对账与商务核查参考，**不构成法律、财税、报关或海商专业意见**；最终结算请严格以双方签署的合同、协议价目表、提单（B/L）及官方税单为准。作者与贡献者不对因依赖本工具输出产生的商业争议或经济损益承担责任。
+- **English**: FreightLint is provided open-source under the MIT License on an **"AS IS"** basis for internal operational auditing, cost benchmarking, and dispute preparation only. It does **not** constitute legal, tax, customs, or maritime advice; final commercial settlement always follows your executed contracts, service agreements, Bills of Lading, and official regulatory notices.
 
 Licensed under the [MIT License](LICENSE).

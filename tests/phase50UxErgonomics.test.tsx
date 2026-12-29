@@ -18,6 +18,7 @@ import {
 } from '@/ui/components/FindingsInspector'
 import { TextPasteModal } from '@/ui/components/TextPasteModal'
 import { WorkspaceDraftBanner } from '@/ui/components/WorkspaceDraftBanner'
+import { WorkspaceFooter } from '@/ui/components/WorkspaceFooter'
 
 function installMockWindowStorage() {
   const store = new Map<string, string>()
@@ -216,7 +217,19 @@ describe('Phase 50 — Operator UX Ergonomics Regression Suite', () => {
     expect(refZh).toContain('R1–R20')
     expect(refZh).toContain('Ctrl / ⌘ + S')
     expect(refZh).toContain('Alt + E')
+    expect(refZh).toContain('免责声明与使用边界')
     expect(refZh).not.toContain('R1–R15')
+
+    const footerZh = renderToStaticMarkup(
+      <WorkspaceFooter locale="zh" onOpenDisclaimer={() => {}} />,
+    )
+    expect(footerZh).toContain('免责声明')
+    expect(footerZh).toContain('完整免责与隐私条款')
+    const footerEn = renderToStaticMarkup(
+      <WorkspaceFooter locale="en" onOpenDisclaimer={() => {}} />,
+    )
+    expect(footerEn).toContain('Disclaimer:')
+    expect(footerEn).toContain('Full Disclaimer &amp; Privacy')
   })
 
   it('renders quote quick-clone onboarding, TextPasteModal shortcut hint, and SSR-safe DisputeExportModal', () => {

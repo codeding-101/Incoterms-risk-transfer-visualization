@@ -10,6 +10,7 @@ import { BillEditorTable } from './ui/components/BillEditorTable'
 import { FindingsInspector } from './ui/components/FindingsInspector'
 import { SharedRulesBanner } from './ui/components/SharedRulesBanner'
 import { WorkspaceDraftBanner } from './ui/components/WorkspaceDraftBanner'
+import { WorkspaceFooter } from './ui/components/WorkspaceFooter'
 import { WorkspaceOverlays } from './ui/components/WorkspaceOverlays'
 import { useWorkspaceGovernance } from './ui/hooks/useWorkspaceGovernance'
 import { useLedgerController } from './ui/hooks/useLedgerController'
@@ -57,7 +58,7 @@ export function App() {
   const [droppedImportFile, setDroppedImportFile] = useState<File | null>(null)
   const [exportModalOpen, setExportModalOpen] = useState(false)
   const [extensionsModalOpen, setExtensionsModalOpen] = useState(false)
-  const [referenceModalOpen, setReferenceModalOpen] = useState(false)
+  const [referenceModalMode, setReferenceModalMode] = useState<'closed' | 'guide' | 'disclaimer'>('closed')
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<
     'engine' | 'rules' | 'contracts' | 'policies' | 'ai'
   >('engine')
@@ -141,7 +142,7 @@ export function App() {
     hasFileImportModal: Boolean(fileImportTarget),
     hasExportModal: exportModalOpen,
     hasExtensionsModal: extensionsModalOpen,
-    hasReferenceModal: referenceModalOpen,
+    hasReferenceModal: referenceModalMode !== 'closed',
     onCloseTopModal: () => {
       if (pasteTarget) setPasteTarget(null)
       else if (fileImportTarget) {
@@ -149,9 +150,10 @@ export function App() {
         setDroppedImportFile(null)
       } else if (exportModalOpen) setExportModalOpen(false)
       else if (extensionsModalOpen) setExtensionsModalOpen(false)
-      else if (referenceModalOpen) setReferenceModalOpen(false)
+      else if (referenceModalMode !== 'closed') setReferenceModalMode('closed')
     },
-    onToggleReferenceModal: () => setReferenceModalOpen((v) => !v),
+    onToggleReferenceModal: () =>
+      setReferenceModalMode((m) => (m === 'closed' ? 'guide' : 'closed')),
     onSaveToLedger: triggerSaveToLedger,
     onOpenDisputeExport: () => setExportModalOpen(true),
     onSwitchView: setActiveView,
@@ -182,7 +184,7 @@ export function App() {
           setExtensionsInitialTab('engine')
           setExtensionsModalOpen(true)
         }}
-        onOpenReference={() => setReferenceModalOpen(true)}
+        onOpenReference={() => setReferenceModalMode('guide')}
         onToggleLocale={() =>
           setLocale((prev) => {
             const next: Locale = prev === 'zh' ? 'en' : 'zh'
@@ -391,6 +393,8 @@ export function App() {
         )}
       </main>
 
+      <WorkspaceFooter locale={locale} onOpenDisclaimer={() => setReferenceModalMode('disclaimer')} />
+
       <Suspense fallback={null}>
         {pasteTarget && (
           <TextPasteModal
@@ -471,8 +475,12 @@ export function App() {
           />
         )}
 
-        {referenceModalOpen && (
-          <AuditReferenceModal locale={locale} onClose={() => setReferenceModalOpen(false)} />
+        {referenceModalMode !== 'closed' && (
+          <AuditReferenceModal
+            locale={locale}
+            focusDisclaimer={referenceModalMode === 'disclaimer'}
+            onClose={() => setReferenceModalMode('closed')}
+          />
         )}
       </Suspense>
 

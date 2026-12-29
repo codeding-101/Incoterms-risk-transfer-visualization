@@ -1,8 +1,10 @@
-import { BookOpen, Keyboard, ListChecks, Scale, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { AlertTriangle, BookOpen, Keyboard, ListChecks, Scale, ShieldCheck, X } from 'lucide-react'
 import type { Locale } from '../i18n'
 
 interface AuditReferenceModalProps {
   locale: Locale
+  focusDisclaimer?: boolean
   onClose: () => void
 }
 
@@ -197,11 +199,25 @@ const RULE_REFERENCE_ITEMS: Array<{
   },
 ]
 
-export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProps) {
+export function AuditReferenceModal({
+  locale,
+  focusDisclaimer = false,
+  onClose,
+}: AuditReferenceModalProps) {
   const isZh = locale === 'zh'
+  const disclaimerRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (focusDisclaimer && disclaimerRef.current) {
+      disclaimerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [focusDisclaimer])
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-3 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
@@ -356,6 +372,52 @@ export function AuditReferenceModal({ locale, onClose }: AuditReferenceModalProp
                   : 'Your freight rates, B/L numbers, contract rate cards, policies, and ledger stay 100% inside your local browser (IndexedDB / localStorage) with zero backend servers. Team sharing uses fragment-only #hash gzip URLs never sent over HTTP.'}
               </p>
             </div>
+          </section>
+
+          {/* Formal Legal & Operational Disclaimer */}
+          <section
+            id="freightlint-disclaimer"
+            ref={disclaimerRef}
+            className="rounded-lg border border-amber-200/90 bg-amber-50/50 p-4"
+          >
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              {isZh ? '免责声明与使用边界（Disclaimer & Limitations）' : 'Legal & Operational Disclaimer'}
+            </h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[11px] leading-relaxed text-zinc-700">
+              <li>
+                <strong className="text-zinc-900">
+                  {isZh ? '非法律、财税或报关专业意见：' : 'Not Legal, Tax, or Customs Advice: '}
+                </strong>
+                {isZh
+                  ? '本工具内置的 R1–R20 审计规则、Incoterms 2020 费用归属映射、US FMC 46 CFR Part 541 校验、关务完税拆分与总账凭证模板仅用于企业内部费用核查与对账准备，不替代执业律师、注册会计师、报关行或海商顾问的专业意见。'
+                  : 'Built-in R1–R20 rules, Incoterms 2020 mappings, US FMC 46 CFR Part 541 checks, customs valuation splits, and GL voucher exports are for internal operational auditing only and do not substitute for licensed legal, accounting, customs brokerage, or maritime counsel.'}
+              </li>
+              <li>
+                <strong className="text-zinc-900">
+                  {isZh ? '基准数据实效性与商业合约优先：' : 'Benchmarks vs. Executed Contracts: '}
+                </strong>
+                {isZh
+                  ? '内置 23 港口费率基准、16 套 D&D 模板、12 国法定节假日及公开参考汇率来源于开源社区维护的公开资料，港口附加费、免箱期与船东政策可能随时调整；最终费用核减与财务结算请严格以双方签署的正式合同、报价确认单、提单（B/L）条款及官方税单为准。'
+                  : 'Port benchmarks (23 ports), D&D tariff templates (16), holiday calendars (12 countries), and public FX references are community-maintained estimates subject to carrier/terminal changes; final billing settlement always follows executed contracts, rate confirmations, Bills of Lading, and official customs notices.'}
+              </li>
+              <li>
+                <strong className="text-zinc-900">
+                  {isZh ? '本机数据留存责任：' : 'Local Data Retention: '}
+                </strong>
+                {isZh
+                  ? '因采用纯本地零服务器架构，清理浏览器缓存或更换设备可能导致本地台账丢失，请定期使用「工作区全量备份（.json / .flvault）」妥善存档。'
+                  : 'Because all records remain strictly on your device, clearing browser storage or switching devices may erase local ledger data; please export periodic .json or encrypted .flvault backups.'}
+              </li>
+              <li>
+                <strong className="text-zinc-900">
+                  {isZh ? '开源协议（MIT · 按现状提供）：' : 'Open-Source Warranty (MIT — AS IS): '}
+                </strong>
+                {isZh
+                  ? '本软件依据 MIT 协议以“现状（AS IS）”免费开源提供，不附带任何明示或暗示的适用性或无差错担保；作者与贡献者不对因使用本工具输出内容引发的商业争议、谈判结果或直接/间接经济损益承担责任。'
+                  : 'Provided open-source under the MIT License on an "AS IS" basis without warranty of any kind; the authors and contributors accept no liability for commercial disputes, negotiation outcomes, or financial losses arising from reliance on its outputs.'}
+              </li>
+            </ul>
           </section>
         </div>
       </div>
