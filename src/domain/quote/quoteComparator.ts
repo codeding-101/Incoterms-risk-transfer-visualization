@@ -79,7 +79,8 @@ function resolveOfferQty(item: QuoteBaselineItem, shipment: ShipmentContext): nu
   if (item.unit === 'per_cbm') return Math.max(1, shipment.volumeCbm ?? 1)
   if (item.unit === 'per_kg') {
     const gross = shipment.actualGrossWeightKg ?? 0
-    const volKg = (shipment.volumeCbm ?? 0) * (shipment.volumetricRatioKgPerCbm ?? 167)
+    const defaultRatio = shipment.transportMode === 'EXPRESS' ? 200 : 167
+    const volKg = (shipment.volumeCbm ?? 0) * (shipment.volumetricRatioKgPerCbm ?? defaultRatio)
     const cw = Math.ceil(Math.max(gross, volKg, 1) * 2) / 2
     return cw
   }
@@ -93,6 +94,10 @@ function getMandatoryChargeIds(shipment: ShipmentContext): string[] {
     mandatory.push('lcl_cfs_origin', 'doc_fee')
   } else if (shipment.transportMode === 'AIR') {
     mandatory.push('air_awb_fee', 'export_customs')
+  } else if (shipment.transportMode === 'EXPRESS') {
+    mandatory.push('air_fsc', 'export_customs')
+  } else if (shipment.transportMode === 'RAIL') {
+    mandatory.push('rail_smgs_waybill', 'export_customs')
   } else if (shipment.transportMode === 'FCL') {
     mandatory.push('origin_thc', 'doc_fee', 'seal_fee', 'vgm_fee')
   }
@@ -156,7 +161,7 @@ export function compareForwarderQuotes(params: {
 
       quotedTotalMinor += settleAtOfferFx
 
-      // Unify Ocean Freight & All-In, THC & ORC, and AWB & DOC under apples-to-apples rows
+      // Unify Ocean Freight & All-In, THC & ORC, Air AWB & DOC, Rail SMGS & DOC, Express & Air Freight under apples-to-apples rows
       const rowKey =
         norm.canonicalId === 'ocean_freight_all_in'
           ? 'ocean_freight'
@@ -164,7 +169,11 @@ export function compareForwarderQuotes(params: {
             ? 'origin_thc'
             : shipment.transportMode === 'AIR' && norm.canonicalId === 'doc_fee'
               ? 'air_awb_fee'
-              : (norm.canonicalId ?? `custom::${item.rawName.trim().toLowerCase()}`)
+              : shipment.transportMode === 'RAIL' && norm.canonicalId === 'doc_fee'
+                ? 'rail_smgs_waybill'
+                : shipment.transportMode === 'EXPRESS' && norm.canonicalId === 'air_freight'
+                  ? 'express_freight'
+                  : (norm.canonicalId ?? `custom::${item.rawName.trim().toLowerCase()}`)
 
       if (norm.canonicalId) {
         presentCanonicalIds.add(norm.canonicalId)
@@ -172,6 +181,12 @@ export function compareForwarderQuotes(params: {
         if (norm.canonicalId === 'ocean_freight_all_in') presentCanonicalIds.add('ocean_freight')
         if (shipment.transportMode === 'AIR' && norm.canonicalId === 'doc_fee') {
           presentCanonicalIds.add('air_awb_fee')
+        }
+        if (shipment.transportMode === 'RAIL' && norm.canonicalId === 'doc_fee') {
+          presentCanonicalIds.add('rail_smgs_waybill')
+        }
+        if (shipment.transportMode === 'EXPRESS' && norm.canonicalId === 'air_freight') {
+          presentCanonicalIds.add('express_freight')
         }
       }
 
