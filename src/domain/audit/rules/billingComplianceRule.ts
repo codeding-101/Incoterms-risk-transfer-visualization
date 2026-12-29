@@ -94,7 +94,8 @@ export const billingComplianceRule: AuditRule = {
         continue
       }
 
-      if (line.item.unit === 'per_day' && line.item.quantity > LONG_PER_DAY_THRESHOLD) {
+      const longPerDayDays = ctx.ruleThresholds?.longPerDayThresholdDays ?? LONG_PER_DAY_THRESHOLD
+      if (line.item.unit === 'per_day' && line.item.quantity > longPerDayDays) {
         findings.push({
           id: `R18_LONG_PER_DAY_${line.item.id}`,
           ruleId: this.id,
@@ -103,13 +104,13 @@ export const billingComplianceRule: AuditRule = {
           lineItemId: line.item.id,
           titleZh: `超长天数按日计费待逐日核验（${line.item.quantity} 天）`,
           titleEn: `Extended Per-Day Charge Requires Day-by-Day Verification (${line.item.quantity} days)`,
-          detailZh: `「${line.item.rawName}」按 ${line.item.quantity} 天计费（${formatMoney(line.billedSettlementMinor, ccy)}，超出 ${LONG_PER_DAY_THRESHOLD} 天警戒线）。建议在「D&D 逐日核查台」核实免费期、周末假日顺延及船东/码头未放行豁免天数，避免按全额粗算多付。`,
-          detailEn: `"${line.item.rawName}" bills ${line.item.quantity} day(s) (${formatMoney(line.billedSettlementMinor, ccy)}, > ${LONG_PER_DAY_THRESHOLD}d threshold). Verify free time, holiday skips, and FMC availability in the D&D Workbench before approving.`,
+          detailZh: `「${line.item.rawName}」按 ${line.item.quantity} 天计费（${formatMoney(line.billedSettlementMinor, ccy)}，超出 ${longPerDayDays} 天警戒线）。建议在「D&D 逐日核查台」核实免费期、周末假日顺延及船东/码头未放行豁免天数，避免按全额粗算多付。`,
+          detailEn: `"${line.item.rawName}" bills ${line.item.quantity} day(s) (${formatMoney(line.billedSettlementMinor, ccy)}, > ${longPerDayDays}d threshold). Verify free time, holiday skips, and FMC availability in the D&D Workbench before approving.`,
           disputedAmountMinor: 0,
           isAdvisory: true,
           evidence: {
             billedDays: line.item.quantity,
-            thresholdDays: LONG_PER_DAY_THRESHOLD,
+            thresholdDays: longPerDayDays,
           },
         })
       }

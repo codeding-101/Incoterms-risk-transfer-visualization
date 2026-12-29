@@ -72,7 +72,8 @@ export const chargeableWeightRule: AuditRule = {
     const findings: AuditFinding[] = []
     const { settlementCurrency } = ctx.shipment
     const targetUnit = metrics.mode === 'LCL' ? 'per_cbm' : 'per_kg'
-    const toleranceFactor = 1.02 // 2% rounding tolerance
+    const tolPct = ctx.ruleThresholds?.chargeableWeightTolerancePct ?? 2
+    const toleranceFactor = 1 + Math.max(0, tolPct) / 100
 
     for (const line of ctx.lines) {
       const { item } = line

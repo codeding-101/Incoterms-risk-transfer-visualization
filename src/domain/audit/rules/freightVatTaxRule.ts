@@ -34,10 +34,11 @@ export const freightVatTaxRule: AuditRule = {
       if (line.normalized.canonicalId !== 'freight_vat_tax') continue
       if (line.billedSettlementMinor <= 0) continue
 
-      // 13a. Illegal goods-rate VAT (> 9%, e.g. 13%) on logistics service
-      if (line.item.unit === 'percentage' && line.item.unitPrice > STATUTORY_LOGISTICS_VAT_MAX_PCT) {
+      // 13a. Illegal goods-rate VAT (> statutory logistics cap, e.g. 13%) on logistics service
+      const maxVatPct = ctx.ruleThresholds?.maxLogisticsVatPct ?? STATUTORY_LOGISTICS_VAT_MAX_PCT
+      if (line.item.unit === 'percentage' && line.item.unitPrice > maxVatPct) {
         const excessMinor = Math.round(
-          (line.billedSettlementMinor * (line.item.unitPrice - STATUTORY_LOGISTICS_VAT_MAX_PCT)) /
+          (line.billedSettlementMinor * (line.item.unitPrice - maxVatPct)) /
             line.item.unitPrice,
         )
         findings.push({
@@ -46,14 +47,14 @@ export const freightVatTaxRule: AuditRule = {
           category: 'tax_vat',
           severity: 'error',
           lineItemId: line.item.id,
-          titleZh: `物流税率超法定上限 (${line.item.unitPrice}% > ${STATUTORY_LOGISTICS_VAT_MAX_PCT}%)`,
-          titleEn: `Excessive Logistics VAT Rate (${line.item.unitPrice}% > ${STATUTORY_LOGISTICS_VAT_MAX_PCT}% Statutory Cap)`,
-          detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 收取税费（${formatMoney(line.billedSettlementMinor, settlementCurrency)}），超出物流/运输服务法定最高税率（代理 6% / 运输 9%）。建议按法定税率或国际货运免税政策重核，仅超税率部分即多收 ${formatMoney(excessMinor, settlementCurrency)}。`,
-          detailEn: `"${line.item.rawName}" bills ${line.item.unitPrice}% tax (${formatMoney(line.billedSettlementMinor, settlementCurrency)}), exceeding the statutory logistics/transport VAT cap (6% agency / 9% transport). At least ${formatMoney(excessMinor, settlementCurrency)} is strictly overcharged.`,
+          titleZh: `物流税率超法定上限 (${line.item.unitPrice}% > ${maxVatPct}%)`,
+          titleEn: `Excessive Logistics VAT Rate (${line.item.unitPrice}% > ${maxVatPct}% Statutory Cap)`,
+          detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 收取税费（${formatMoney(line.billedSettlementMinor, settlementCurrency)}），超出物流/运输服务法定最高税率（代理 6% / 上限 ${maxVatPct}%）。建议按法定税率或国际货运免税政策重核，仅超税率部分即多收 ${formatMoney(excessMinor, settlementCurrency)}。`,
+          detailEn: `"${line.item.rawName}" bills ${line.item.unitPrice}% tax (${formatMoney(line.billedSettlementMinor, settlementCurrency)}), exceeding the statutory logistics/transport VAT cap (${maxVatPct}%). At least ${formatMoney(excessMinor, settlementCurrency)} is strictly overcharged.`,
           disputedAmountMinor: Math.max(0, excessMinor),
           evidence: {
             billedTaxPct: line.item.unitPrice,
-            maxLogisticsVatPct: STATUTORY_LOGISTICS_VAT_MAX_PCT,
+            maxLogisticsVatPct: maxVatPct,
           },
         })
         continue

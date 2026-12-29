@@ -23,6 +23,9 @@ import { equipmentCoherenceRule } from './rules/equipmentCoherenceRule'
 import { historicalPriceDriftRule } from './rules/historicalPriceDriftRule'
 import { expressAndRailRule } from './rules/expressAndRailRule'
 import { billingComplianceRule } from './rules/billingComplianceRule'
+import { surchargeAndInsuranceRule } from './rules/surchargeAndInsuranceRule'
+import { truckingExamAndPortFeeRule } from './rules/truckingExamAndPortFeeRule'
+import { resolveRuleThresholds } from './ruleConfig'
 import type {
   AuditContext,
   AuditFinding,
@@ -53,6 +56,8 @@ export const DEFAULT_AUDIT_RULES: readonly AuditRule[] = [
   historicalPriceDriftRule,
   expressAndRailRule,
   billingComplianceRule,
+  surchargeAndInsuranceRule,
+  truckingExamAndPortFeeRule,
 ]
 
 function resolveEffectiveFxRate(
@@ -126,6 +131,9 @@ export function runFreightAudit(
     (l) => l.normalized.canonicalId === 'ocean_freight_all_in',
   )
 
+  const ruleThresholds = resolveRuleThresholds(input.ruleConfig)
+  const disabledRuleSet = new Set(input.ruleConfig?.disabledRuleIds ?? [])
+
   const ctx: AuditContext = {
     shipment: input.shipment,
     lines: preparedLines,
@@ -134,10 +142,12 @@ export function runFreightAudit(
     allInIncludedIds,
     priorLedgerRefs: input.priorLedgerRefs ?? [],
     customPolicies: input.customPolicies ?? [],
+    ruleThresholds,
   }
 
   const allFindings: AuditFinding[] = []
   for (const rule of rules) {
+    if (disabledRuleSet.has(rule.id)) continue
     allFindings.push(...rule.evaluate(ctx, rulesPack))
   }
 

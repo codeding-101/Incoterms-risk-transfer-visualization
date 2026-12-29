@@ -11,11 +11,17 @@ export const arithmeticRule: AuditRule = {
   evaluate(ctx: AuditContext): AuditFinding[] {
     const findings: AuditFinding[] = []
     const { settlementCurrency } = ctx.shipment
+    const toleranceMinor = Math.max(0, ctx.ruleThresholds?.arithmeticToleranceMinor ?? 0)
 
     for (const line of ctx.lines) {
       const { item } = line
 
-      if (line.billedOriginalMinor !== line.expectedOriginalMinor) {
+      // Percentage-billed lines (e.g. 0.85% marine insurance, 25% FSC, 6% VAT) store the rate %
+      // in `unitPrice` while `billedAmount` is applied to an external base (cargo value / freight).
+      if (
+        item.unit !== 'percentage' &&
+        Math.abs(line.billedOriginalMinor - line.expectedOriginalMinor) > toleranceMinor
+      ) {
         const diffOrigMinor = line.billedOriginalMinor - line.expectedOriginalMinor
         const overchargeSettlementMinor =
           diffOrigMinor > 0
@@ -42,7 +48,7 @@ export const arithmeticRule: AuditRule = {
 
       if (
         item.billedSettlementAmount !== undefined &&
-        line.billedSettlementMinor !== line.expectedSettlementMinor
+        Math.abs(line.billedSettlementMinor - line.expectedSettlementMinor) > toleranceMinor
       ) {
         const diffSettle = line.billedSettlementMinor - line.expectedSettlementMinor
         findings.push({

@@ -221,6 +221,136 @@
         "2027-10-02",
         "2027-10-03"
       ]
+    },
+    "AE_PORT_2026": {
+      "nameZh": "阿联酋迪拜杰贝阿里法定假日 (2026)",
+      "nameEn": "UAE Dubai Jebel Ali Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-03-20",
+        "2026-03-21",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-06-16",
+        "2026-12-02",
+        "2026-12-03"
+      ]
+    },
+    "AE_PORT_2027": {
+      "nameZh": "阿联酋迪拜杰贝阿里法定假日 (2027)",
+      "nameEn": "UAE Dubai Jebel Ali Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-09",
+        "2027-03-10",
+        "2027-05-16",
+        "2027-05-17",
+        "2027-06-06",
+        "2027-12-02",
+        "2027-12-03"
+      ]
+    },
+    "CA_PORT_2026": {
+      "nameZh": "加拿大温哥华法定假日 (2026)",
+      "nameEn": "Canada Vancouver Port Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-04-03",
+        "2026-05-18",
+        "2026-07-01",
+        "2026-09-07",
+        "2026-09-30",
+        "2026-10-12",
+        "2026-11-11",
+        "2026-12-25",
+        "2026-12-26"
+      ]
+    },
+    "CA_PORT_2027": {
+      "nameZh": "加拿大温哥华法定假日 (2027)",
+      "nameEn": "Canada Vancouver Port Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-03-26",
+        "2027-05-24",
+        "2027-07-01",
+        "2027-09-06",
+        "2027-09-30",
+        "2027-10-11",
+        "2027-11-11",
+        "2027-12-25",
+        "2027-12-27"
+      ]
+    },
+    "MX_PORT_2026": {
+      "nameZh": "墨西哥曼萨尼约法定假日 (2026)",
+      "nameEn": "Mexico Manzanillo Port Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-02-02",
+        "2026-03-16",
+        "2026-05-01",
+        "2026-09-16",
+        "2026-11-16",
+        "2026-12-25"
+      ]
+    },
+    "MX_PORT_2027": {
+      "nameZh": "墨西哥曼萨尼约法定假日 (2027)",
+      "nameEn": "Mexico Manzanillo Port Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-02-01",
+        "2027-03-15",
+        "2027-05-01",
+        "2027-09-16",
+        "2027-11-15",
+        "2027-12-25"
+      ]
+    },
+    "JP_PORT_2026": {
+      "nameZh": "日本东京港法定假日 (2026)",
+      "nameEn": "Japan Tokyo Port Holidays (2026)",
+      "dates": [
+        "2026-01-01",
+        "2026-01-12",
+        "2026-02-11",
+        "2026-02-23",
+        "2026-03-20",
+        "2026-04-29",
+        "2026-05-03",
+        "2026-05-04",
+        "2026-05-05",
+        "2026-07-20",
+        "2026-08-11",
+        "2026-09-21",
+        "2026-09-23",
+        "2026-10-12",
+        "2026-11-03",
+        "2026-11-23"
+      ]
+    },
+    "JP_PORT_2027": {
+      "nameZh": "日本东京港法定假日 (2027)",
+      "nameEn": "Japan Tokyo Port Holidays (2027)",
+      "dates": [
+        "2027-01-01",
+        "2027-01-11",
+        "2027-02-11",
+        "2027-02-23",
+        "2027-03-21",
+        "2027-04-29",
+        "2027-05-03",
+        "2027-05-04",
+        "2027-05-05",
+        "2027-07-19",
+        "2027-08-11",
+        "2027-09-20",
+        "2027-09-23",
+        "2027-10-11",
+        "2027-11-03",
+        "2027-11-23"
+      ]
     }
   },
   "templates": [
@@ -532,6 +662,105 @@
           { "fromDay": 1, "toDay": 4, "dailyRate": 165 },
           { "fromDay": 5, "toDay": 8, "dailyRate": 235 },
           { "fromDay": 9, "toDay": null, "dailyRate": 310 }
+        ]
+      }
+    },
+    {
+      "id": "AEJEA_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "Middle East Hub Typical",
+      "portCode": "AEJEA",
+      "portNameZh": "迪拜杰贝阿里港 (40HQ)",
+      "portNameEn": "Dubai Jebel Ali (AEJEA)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "AE_PORT_2026",
+      "combined": {
+        "freeDays": 5,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 95 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 145 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 210 }
+        ]
+      }
+    },
+    {
+      "id": "CAVAN_IMPORT_40HQ_SEPARATE",
+      "isReferenceTemplate": true,
+      "carrier": "Canada West Typical",
+      "portCode": "CAVAN",
+      "portNameZh": "温哥华港 (40HQ)",
+      "portNameEn": "Vancouver (CAVAN)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "separate",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "CA_PORT_2026",
+      "demurrage": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 195 },
+          { "fromDay": 5, "toDay": 8, "dailyRate": 275 },
+          { "fromDay": 9, "toDay": null, "dailyRate": 345 }
+        ]
+      },
+      "detention": {
+        "freeDays": 4,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 140 },
+          { "fromDay": 5, "toDay": null, "dailyRate": 205 }
+        ]
+      }
+    },
+    {
+      "id": "MXZLO_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "LATAM Mexico Typical",
+      "portCode": "MXZLO",
+      "portNameZh": "墨西哥曼萨尼约港 (40HQ)",
+      "portNameEn": "Manzanillo Mexico (MXZLO)",
+      "containerType": "40HQ",
+      "currency": "USD",
+      "mode": "combined",
+      "freeTimeDayType": "calendar",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": true,
+      "holidayPresetId": "MX_PORT_2026",
+      "combined": {
+        "freeDays": 7,
+        "tiers": [
+          { "fromDay": 1, "toDay": 5, "dailyRate": 115 },
+          { "fromDay": 6, "toDay": 10, "dailyRate": 165 },
+          { "fromDay": 11, "toDay": null, "dailyRate": 225 }
+        ]
+      }
+    },
+    {
+      "id": "JPTYO_IMPORT_40HQ_COMBINED",
+      "isReferenceTemplate": true,
+      "carrier": "Japan Import Typical (JPY)",
+      "portCode": "JPTYO",
+      "portNameZh": "日本东京港 (40HQ · 日元)",
+      "portNameEn": "Tokyo Import (JPTYO · JPY)",
+      "containerType": "40HQ",
+      "currency": "JPY",
+      "mode": "combined",
+      "freeTimeDayType": "working",
+      "chargeableDayType": "calendar",
+      "startDayInclusive": false,
+      "holidayPresetId": "JP_PORT_2026",
+      "combined": {
+        "freeDays": 6,
+        "tiers": [
+          { "fromDay": 1, "toDay": 4, "dailyRate": 12000 },
+          { "fromDay": 5, "toDay": 8, "dailyRate": 18000 },
+          { "fromDay": 9, "toDay": null, "dailyRate": 26000 }
         ]
       }
     }

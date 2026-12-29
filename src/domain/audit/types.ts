@@ -8,6 +8,7 @@ import type {
   TransportMode,
 } from '@/rules/types'
 import type { NormalizedCharge } from '@/domain/normalizer/chargeNormalizer'
+import type { AuditRuleConfig, AuditRuleThresholds } from './ruleConfig'
 
 export type AuditSeverity = 'error' | 'warning' | 'advisory'
 
@@ -31,6 +32,8 @@ export type AuditCategory =
   | 'historical_drift'
   | 'express_rail'
   | 'billing_compliance'
+  | 'surcharge_insurance'
+  | 'trucking_exam'
 
 export type CustomPolicyAction =
   | 'BLOCK_CHARGE'
@@ -181,6 +184,8 @@ export interface AuditInput {
   priorLedgerRefs?: PriorLedgerReference[]
   /** Optional user-defined enterprise audit redline policies (R14). */
   customPolicies?: CustomPolicyRule[]
+  /** Optional rule toggle (disabledRuleIds) & threshold overrides (R1–R20). */
+  ruleConfig?: AuditRuleConfig
 }
 
 export interface AuditContext {
@@ -191,6 +196,7 @@ export interface AuditContext {
   allInIncludedIds: ReadonlySet<string>
   priorLedgerRefs: PriorLedgerReference[]
   customPolicies: CustomPolicyRule[]
+  ruleThresholds?: AuditRuleThresholds
 }
 
 export interface AuditFinding {

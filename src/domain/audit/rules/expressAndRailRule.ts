@@ -124,11 +124,12 @@ export const expressAndRailRule: AuditRule = {
           continue
         }
 
-        // 17a. Express FSC > 30% ceiling
+        // 17a. Express FSC > configured ceiling (default 30%)
         if (cid === 'air_fsc') {
-          if (line.item.unit === 'percentage' && line.item.unitPrice > EXPRESS_FSC_MAX_PCT) {
+          const expFscMax = ctx.ruleThresholds?.expressFscMaxPct ?? EXPRESS_FSC_MAX_PCT
+          if (line.item.unit === 'percentage' && line.item.unitPrice > expFscMax) {
             const excessMinor = Math.round(
-              (line.billedSettlementMinor * (line.item.unitPrice - EXPRESS_FSC_MAX_PCT)) /
+              (line.billedSettlementMinor * (line.item.unitPrice - expFscMax)) /
                 line.item.unitPrice,
             )
             findings.push({
@@ -137,20 +138,20 @@ export const expressAndRailRule: AuditRule = {
               category: 'express_rail',
               severity: 'warning',
               lineItemId: line.item.id,
-              titleZh: `快递燃油附加费率高于参考上限 (${line.item.unitPrice}% > ${EXPRESS_FSC_MAX_PCT}%)`,
-              titleEn: `Express Fuel Surcharge Exceeds ${EXPRESS_FSC_MAX_PCT}% Reference (${line.item.unitPrice}%)`,
-              detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 计费，超出主流快递常规月度燃油指数区间（≤${EXPRESS_FSC_MAX_PCT}%），建议核对 DHL/FedEx/UPS 当月官网指数并争取核减约 ${formatMoney(excessMinor, settlementCurrency)}。`,
-              detailEn: `"${line.item.rawName}" applies ${line.item.unitPrice}% FSC (above ${EXPRESS_FSC_MAX_PCT}% reference ceiling; ~${formatMoney(excessMinor, settlementCurrency)} excess). Verify official monthly courier FSC table.`,
+              titleZh: `快递燃油附加费率高于参考上限 (${line.item.unitPrice}% > ${expFscMax}%)`,
+              titleEn: `Express Fuel Surcharge Exceeds ${expFscMax}% Reference (${line.item.unitPrice}%)`,
+              detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 计费，超出主流快递常规月度燃油指数区间（≤${expFscMax}%），建议核对 DHL/FedEx/UPS 当月官网指数并争取核减约 ${formatMoney(excessMinor, settlementCurrency)}。`,
+              detailEn: `"${line.item.rawName}" applies ${line.item.unitPrice}% FSC (above ${expFscMax}% reference ceiling; ~${formatMoney(excessMinor, settlementCurrency)} excess). Verify official monthly courier FSC table.`,
               disputedAmountMinor: Math.max(0, excessMinor),
               isAdvisory: true,
-              evidence: { billedFscPct: line.item.unitPrice, capPct: EXPRESS_FSC_MAX_PCT },
+              evidence: { billedFscPct: line.item.unitPrice, capPct: expFscMax },
             })
           } else if (baseFreightMinor > 0) {
             const impliedPct = Number(
               ((line.billedSettlementMinor / baseFreightMinor) * 100).toFixed(1),
             )
-            if (impliedPct > EXPRESS_FSC_MAX_PCT) {
-              const capMinor = Math.round((baseFreightMinor * EXPRESS_FSC_MAX_PCT) / 100)
+            if (impliedPct > expFscMax) {
+              const capMinor = Math.round((baseFreightMinor * expFscMax) / 100)
               const excessMinor = Math.max(0, line.billedSettlementMinor - capMinor)
               findings.push({
                 id: `R17_EXP_FSC_IMPLIED_${line.item.id}`,
@@ -158,13 +159,13 @@ export const expressAndRailRule: AuditRule = {
                 category: 'express_rail',
                 severity: 'warning',
                 lineItemId: line.item.id,
-                titleZh: `快递燃油费占基础运费 ${impliedPct}%（超出 ${EXPRESS_FSC_MAX_PCT}% 上限）`,
-                titleEn: `Express FSC Equals ${impliedPct}% of Base Freight (> ${EXPRESS_FSC_MAX_PCT}%)`,
+                titleZh: `快递燃油费占基础运费 ${impliedPct}%（超出 ${expFscMax}% 上限）`,
+                titleEn: `Express FSC Equals ${impliedPct}% of Base Freight (> ${expFscMax}%)`,
                 detailZh: `「${line.item.rawName}」(${formatMoney(line.billedSettlementMinor, settlementCurrency)}) 占基础快递运费达 ${impliedPct}%，请核查是否将偏远费/清关费错并入燃油基数（参考溢出约 ${formatMoney(excessMinor, settlementCurrency)}）。`,
-                detailEn: `"${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) equals ${impliedPct}% of base courier freight (~${formatMoney(excessMinor, settlementCurrency)} above ${EXPRESS_FSC_MAX_PCT}%). Verify FSC calculation base.`,
+                detailEn: `"${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) equals ${impliedPct}% of base courier freight (~${formatMoney(excessMinor, settlementCurrency)} above ${expFscMax}%). Verify FSC calculation base.`,
                 disputedAmountMinor: excessMinor,
                 isAdvisory: true,
-                evidence: { impliedFscPct: impliedPct, capPct: EXPRESS_FSC_MAX_PCT },
+                evidence: { impliedFscPct: impliedPct, capPct: expFscMax },
               })
             }
           }

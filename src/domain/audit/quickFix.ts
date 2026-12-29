@@ -7,7 +7,13 @@ import type { AuditFinding, BillLineItem, ShipmentContext } from './types'
 
 export interface QuickFixSuggestion {
   findingId: string
-  actionKind: 'FIX_ARITHMETIC' | 'FIX_UNIT_PER_BL' | 'FIX_FX_TO_BENCHMARK' | 'REMOVE_DUPLICATE_LINE'
+  actionKind:
+    | 'FIX_ARITHMETIC'
+    | 'FIX_UNIT_PER_BL'
+    | 'FIX_MIXED_CONTAINER_QTY'
+    | 'FIX_FX_TO_BENCHMARK'
+    | 'REMOVE_DUPLICATE_LINE'
+    | 'REMOVE_ERRONEOUS_LINE'
   labelZh: string
   labelEn: string
 }
@@ -63,6 +69,83 @@ export function getQuickFixSuggestion(
     }
   }
 
+  if (finding.ruleId === 'R12_TRADE_LANE_GEO_AUDIT' && finding.severity === 'error') {
+    return {
+      findingId: finding.id,
+      actionKind: 'REMOVE_ERRONEOUS_LINE',
+      labelZh: '剔除跨航线错收项',
+      labelEn: 'Remove Wrong-Lane Fee',
+    }
+  }
+
+  if (finding.ruleId === 'R15_EQUIPMENT_AND_CONTAINER_AUDIT' && finding.severity === 'error') {
+    if (finding.id.startsWith('R15_DRY_REEFER_')) {
+      return {
+        findingId: finding.id,
+        actionKind: 'REMOVE_ERRONEOUS_LINE',
+        labelZh: '剔除干箱冷柜费',
+        labelEn: 'Remove Reefer Fee',
+      }
+    }
+    const expectedContainers = finding.evidence?.expectedContainers
+    if (
+      finding.id.startsWith('R15_MIXED_QTY_') &&
+      typeof expectedContainers === 'number' &&
+      expectedContainers > 0
+    ) {
+      return {
+        findingId: finding.id,
+        actionKind: 'FIX_MIXED_CONTAINER_QTY',
+        labelZh: `改为实装柜数 ×${expectedContainers}`,
+        labelEn: `Fix Qty to ×${expectedContainers}`,
+      }
+    }
+  }
+
+  if (finding.ruleId === 'R17_EXPRESS_AND_RAIL_AUDIT' && finding.severity === 'error') {
+    return {
+      findingId: finding.id,
+      actionKind: 'REMOVE_ERRONEOUS_LINE',
+      labelZh: '剔除错套跨模式费用',
+      labelEn: 'Remove Wrong-Mode Fee',
+    }
+  }
+
+  if (
+    finding.ruleId === 'R18_BILLING_COMPLIANCE_AUDIT' &&
+    finding.severity === 'error' &&
+    finding.id.startsWith('R18_LATE_INTEREST_')
+  ) {
+    return {
+      findingId: finding.id,
+      actionKind: 'REMOVE_ERRONEOUS_LINE',
+      labelZh: '剔除违规滞纳金',
+      labelEn: 'Remove Late Penalty',
+    }
+  }
+
+  if (
+    finding.ruleId === 'R19_SURCHARGE_AND_INSURANCE_AUDIT' &&
+    finding.severity === 'error' &&
+    finding.id.startsWith('R19_BAF_EBS_STACK_')
+  ) {
+    return {
+      findingId: finding.id,
+      actionKind: 'REMOVE_ERRONEOUS_LINE',
+      labelZh: '剔除叠加 EBS 燃油费',
+      labelEn: 'Remove Stacked EBS',
+    }
+  }
+
+  if (finding.ruleId === 'R20_TRUCKING_EXAM_AND_PORT_FEE_AUDIT' && finding.severity === 'error') {
+    return {
+      findingId: finding.id,
+      actionKind: 'REMOVE_ERRONEOUS_LINE',
+      labelZh: '剔除非适用港拖费',
+      labelEn: 'Remove Invalid Port/Drayage Fee',
+    }
+  }
+
   return null
 }
 
@@ -77,7 +160,10 @@ export function applyQuickFix(
   const suggestion = getQuickFixSuggestion(finding, shipment, billItems)
   if (!suggestion) return billItems
 
-  if (suggestion.actionKind === 'REMOVE_DUPLICATE_LINE') {
+  if (
+    suggestion.actionKind === 'REMOVE_DUPLICATE_LINE' ||
+    suggestion.actionKind === 'REMOVE_ERRONEOUS_LINE'
+  ) {
     return billItems.filter((item) => item.id !== finding.lineItemId)
   }
 
@@ -85,6 +171,12 @@ export function applyQuickFix(
     if (item.id !== finding.lineItemId) return item
 
     if (suggestion.actionKind === 'FIX_ARITHMETIC') {
+      if (item.unit === 'percentage' || finding.id.startsWith('R1_SETTLE_')) {
+        return {
+          ...item,
+          billedSettlementAmount: undefined,
+        }
+      }
       const expectedOrigMinor = multiplyMinorByQuantity(
         toMinor(item.unitPrice, item.currency),
         item.quantity,
@@ -106,6 +198,21 @@ export function applyQuickFix(
         ...item,
         unit: 'per_bl',
         quantity: blQty,
+        billedAmount: fromMinor(expectedOrigMinor, item.currency),
+        billedSettlementAmount: undefined,
+      }
+    }
+
+    if (suggestion.actionKind === 'FIX_MIXED_CONTAINER_QTY') {
+      const expectedContainers = Number(finding.evidence?.expectedContainers)
+      if (!Number.isFinite(expectedContainers) || expectedContainers <= 0) return item
+      const expectedOrigMinor = multiplyMinorByQuantity(
+        toMinor(item.unitPrice, item.currency),
+        expectedContainers,
+      )
+      return {
+        ...item,
+        quantity: expectedContainers,
         billedAmount: fromMinor(expectedOrigMinor, item.currency),
         billedSettlementAmount: undefined,
       }
@@ -137,7 +244,7 @@ export function getFixableFindings(
 }
 
 /**
- * Purely applies all deterministic Quick-Fixes (R1 math -> R3 unit -> R5 FX -> R2 duplicate removal)
+ * Purely applies all deterministic Quick-Fixes (R3/R15 qty -> R1 math -> R5 FX -> R2/R12/R15/R17-R20 erroneous line removal)
  * in a safe dependency order so overlapping fixes on the same row never conflict.
  */
 export function applyAllQuickFixes(
@@ -147,9 +254,11 @@ export function applyAllQuickFixes(
 ): { items: BillLineItem[]; appliedCount: number } {
   const priority: Record<QuickFixSuggestion['actionKind'], number> = {
     FIX_UNIT_PER_BL: 1,
+    FIX_MIXED_CONTAINER_QTY: 1,
     FIX_ARITHMETIC: 2,
     FIX_FX_TO_BENCHMARK: 3,
     REMOVE_DUPLICATE_LINE: 4,
+    REMOVE_ERRONEOUS_LINE: 4,
   }
 
   const actionable = findings

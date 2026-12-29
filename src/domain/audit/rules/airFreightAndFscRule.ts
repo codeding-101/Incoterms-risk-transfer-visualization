@@ -98,14 +98,16 @@ export const airFreightAndFscRule: AuditRule = {
     }
 
     // 11b. Air Fuel Surcharge (FSC) & Security Surcharge (SSC) ceiling check
+    const airFscMaxPct = ctx.ruleThresholds?.airFscMaxPct ?? HEALTHY_AIR_FSC_MAX_PCT
+    const airFscTriggerPct = airFscMaxPct + (TRIGGER_AIR_FSC_PCT - HEALTHY_AIR_FSC_MAX_PCT)
     for (const line of ctx.lines) {
       const cid = line.normalized.canonicalId
       if (line.billedSettlementMinor <= 0) continue
 
       if (cid === 'air_fsc') {
-        if (line.item.unit === 'percentage' && line.item.unitPrice > HEALTHY_AIR_FSC_MAX_PCT) {
+        if (line.item.unit === 'percentage' && line.item.unitPrice > airFscMaxPct) {
           const excessMinor = Math.round(
-            (line.billedSettlementMinor * (line.item.unitPrice - HEALTHY_AIR_FSC_MAX_PCT)) /
+            (line.billedSettlementMinor * (line.item.unitPrice - airFscMaxPct)) /
               line.item.unitPrice,
           )
           findings.push({
@@ -114,25 +116,23 @@ export const airFreightAndFscRule: AuditRule = {
             category: 'air_surcharge',
             severity: 'warning',
             lineItemId: line.item.id,
-            titleZh: `空运/快递燃油附加费率偏高 (${line.item.unitPrice}% > ${HEALTHY_AIR_FSC_MAX_PCT}%)`,
-            titleEn: `Elevated Air / Express Fuel Surcharge (${line.item.unitPrice}% vs ${HEALTHY_AIR_FSC_MAX_PCT}% cap)`,
-            detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 收取燃油附加费（${formatMoney(line.billedSettlementMinor, settlementCurrency)}），高于常规航司/快递参考上限 ${HEALTHY_AIR_FSC_MAX_PCT}%，建议核对当月航司官网公布燃油指数并争取核减约 ${formatMoney(excessMinor, settlementCurrency)}。`,
-            detailEn: `"${line.item.rawName}" applies ${line.item.unitPrice}% FSC (${formatMoney(line.billedSettlementMinor, settlementCurrency)}), above the ${HEALTHY_AIR_FSC_MAX_PCT}% market reference ceiling (~${formatMoney(excessMinor, settlementCurrency)} excess). Verify official monthly carrier FSC index.`,
+            titleZh: `空运/快递燃油附加费率偏高 (${line.item.unitPrice}% > ${airFscMaxPct}%)`,
+            titleEn: `Elevated Air / Express Fuel Surcharge (${line.item.unitPrice}% vs ${airFscMaxPct}% cap)`,
+            detailZh: `「${line.item.rawName}」按 ${line.item.unitPrice}% 收取燃油附加费（${formatMoney(line.billedSettlementMinor, settlementCurrency)}），高于常规航司/快递参考上限 ${airFscMaxPct}%，建议核对当月航司官网公布燃油指数并争取核减约 ${formatMoney(excessMinor, settlementCurrency)}。`,
+            detailEn: `"${line.item.rawName}" applies ${line.item.unitPrice}% FSC (${formatMoney(line.billedSettlementMinor, settlementCurrency)}), above the ${airFscMaxPct}% market reference ceiling (~${formatMoney(excessMinor, settlementCurrency)} excess). Verify official monthly carrier FSC index.`,
             disputedAmountMinor: Math.max(0, excessMinor),
             isAdvisory: true,
             evidence: {
               billedFscPct: line.item.unitPrice,
-              referenceCapPct: HEALTHY_AIR_FSC_MAX_PCT,
+              referenceCapPct: airFscMaxPct,
             },
           })
         } else if (totalAirFreightSettlementMinor > 0) {
           const impliedPct = Number(
             ((line.billedSettlementMinor / totalAirFreightSettlementMinor) * 100).toFixed(1),
           )
-          if (impliedPct > TRIGGER_AIR_FSC_PCT) {
-            const capMinor = Math.round(
-              (totalAirFreightSettlementMinor * HEALTHY_AIR_FSC_MAX_PCT) / 100,
-            )
+          if (impliedPct > airFscTriggerPct) {
+            const capMinor = Math.round((totalAirFreightSettlementMinor * airFscMaxPct) / 100)
             const excessMinor = Math.max(0, line.billedSettlementMinor - capMinor)
             findings.push({
               id: `R11_FSC_IMPLIED_${line.item.id}`,
@@ -141,14 +141,14 @@ export const airFreightAndFscRule: AuditRule = {
               severity: 'warning',
               lineItemId: line.item.id,
               titleZh: `空运燃油附加费折合主运费 ${impliedPct}%，疑似虚高或扩大计费基数`,
-              titleEn: `Air FSC Equals ${impliedPct}% of Base Air Freight (Above ${HEALTHY_AIR_FSC_MAX_PCT}% Reference)`,
-              detailZh: `「${line.item.rawName}」(${formatMoney(line.billedSettlementMinor, settlementCurrency)}) 占基础空运费 (${formatMoney(totalAirFreightSettlementMinor, settlementCurrency)}) 高达 ${impliedPct}%，显著超出常规 ${HEALTHY_AIR_FSC_MAX_PCT}% 区间（溢出约 ${formatMoney(excessMinor, settlementCurrency)}）。请核查是否错误地将操作费/报关费纳入了燃油计费基数。`,
-              detailEn: `"${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) equals ${impliedPct}% of base air freight (${formatMoney(totalAirFreightSettlementMinor, settlementCurrency)}), exceeding the ${HEALTHY_AIR_FSC_MAX_PCT}% reference ceiling by ~${formatMoney(excessMinor, settlementCurrency)}. Check whether non-freight charges were inflated into the FSC base.`,
+              titleEn: `Air FSC Equals ${impliedPct}% of Base Air Freight (Above ${airFscMaxPct}% Reference)`,
+              detailZh: `「${line.item.rawName}」(${formatMoney(line.billedSettlementMinor, settlementCurrency)}) 占基础空运费 (${formatMoney(totalAirFreightSettlementMinor, settlementCurrency)}) 高达 ${impliedPct}%，显著超出常规 ${airFscMaxPct}% 区间（溢出约 ${formatMoney(excessMinor, settlementCurrency)}）。请核查是否错误地将操作费/报关费纳入了燃油计费基数。`,
+              detailEn: `"${line.item.rawName}" (${formatMoney(line.billedSettlementMinor, settlementCurrency)}) equals ${impliedPct}% of base air freight (${formatMoney(totalAirFreightSettlementMinor, settlementCurrency)}), exceeding the ${airFscMaxPct}% reference ceiling by ~${formatMoney(excessMinor, settlementCurrency)}. Check whether non-freight charges were inflated into the FSC base.`,
               disputedAmountMinor: excessMinor,
               isAdvisory: true,
               evidence: {
                 impliedFscPct: impliedPct,
-                referenceCapPct: HEALTHY_AIR_FSC_MAX_PCT,
+                referenceCapPct: airFscMaxPct,
               },
             })
           }

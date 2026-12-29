@@ -204,7 +204,7 @@
       "nameEn": "Container Drop-Off / Pre-Gate Fee",
       "expectedUnitFcl": "per_container",
       "expectedUnitLcl": "per_shipment",
-      "aliases": ["DROP OFF", "PRE-GATE", "PRE GATE", "落箱费", "预进港费", "提空落箱费", "异地还箱费"]
+      "aliases": ["DROP OFF", "DROP-OFF", "DROPOFF", "PRE-GATE", "PRE GATE", "落箱费", "预进港费", "提空落箱费", "异地还箱费"]
     },
     {
       "id": "freight_vat_tax",
@@ -641,6 +641,15 @@
       "expectedUnitFcl": "per_shipment",
       "expectedUnitLcl": "per_shipment",
       "aliases": ["LATE PAYMENT INTEREST", "LATE PAYMENT FEE", "LATE FEE", "FINANCE CHARGE", "OVERDUE INTEREST", "INTEREST CHARGE", "滞纳金", "逾期利息", "延期付款利息", "资金占用费"]
+    },
+    {
+      "id": "trucking_waiting",
+      "stage": "exception_dd",
+      "nameZh": "拖车压车 / 待时 / 过夜费 (Waiting / Layover)",
+      "nameEn": "Trucking Waiting Time / Driver Detention / Layover Fee",
+      "expectedUnitFcl": "per_container",
+      "expectedUnitLcl": "per_shipment",
+      "aliases": ["WAITING TIME", "WAITING FEE", "TRUCKING WAITING", "DRIVER DETENTION", "LAYOVER FEE", "OVERNIGHT FEE", "压车费", "拖车压车费", "压夜费", "过夜费", "待时费", "等时费", "超时费"]
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
 } from '@/domain/contracts/rateCardMatcher'
 import { formatMoney } from '@/domain/primitives/money'
 import { runFreightAudit } from './auditPipeline'
+import type { AuditRuleConfig } from './ruleConfig'
 import type {
   AuditFinding,
   AuditReport,
@@ -60,6 +61,8 @@ export interface BatchSoaInput {
   forcedRateCardId?: string
   /** Optional user-defined enterprise audit redline policies (R14). */
   customPolicies?: CustomPolicyRule[]
+  /** Optional rule toggle & threshold configuration (R1–R20). */
+  ruleConfig?: AuditRuleConfig
   rulesPack?: RulesPack
 }
 
@@ -132,6 +135,7 @@ export function runBatchSoaAudit(input: BatchSoaInput): BatchSoaAuditReport {
         quoteItems: activeCard?.items,
         priorLedgerRefs: input.priorLedgerRefs,
         customPolicies: input.customPolicies,
+        ruleConfig: input.ruleConfig,
       },
       { rulesPack },
     )
@@ -148,8 +152,9 @@ export function runBatchSoaAudit(input: BatchSoaInput): BatchSoaAuditReport {
   }
 
   // R15 Cross-B/L Duplicate Container Billing Check across Monthly SOA shipments
+  const r15Disabled = input.ruleConfig?.disabledRuleIds.includes('R15_EQUIPMENT_AND_CONTAINER_AUDIT')
   const seenContainerCharge = new Map<string, { blNo: string; rawName: string }>()
-  for (const s of shipments) {
+  for (const s of r15Disabled ? [] : shipments) {
     const ccy = s.report.settlementCurrency
     const lineSummaryById = new Map(s.report.lineSummaries.map((ls) => [ls.lineItemId, ls]))
     const extraFindings: AuditFinding[] = []

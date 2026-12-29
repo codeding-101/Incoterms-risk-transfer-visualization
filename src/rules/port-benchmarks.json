@@ -489,6 +489,98 @@
           "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 }
         }
       }
+    },
+    "AEJEA": {
+      "nameZh": "迪拜杰贝阿里港 (进口目的港)",
+      "nameEn": "Dubai Jebel Ali (AEJEA · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 210, "max": 325, "typical": 265 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 80, "max": 155, "typical": 115 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 85, "max": 175, "typical": 120 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 310, "max": 465, "typical": 385 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 80, "max": 155, "typical": 115 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 85, "max": 175, "typical": 120 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 32, "max": 82, "typical": 52 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 80, "max": 155, "typical": 115 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 85, "max": 175, "typical": 120 }
+        }
+      }
+    },
+    "CAVAN": {
+      "nameZh": "温哥华港 (进口目的港)",
+      "nameEn": "Vancouver (CAVAN · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 295, "max": 450, "typical": 365 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 55, "max": 115, "typical": 80 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 },
+          "aci_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 360, "max": 540, "typical": 445 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 55, "max": 115, "typical": 80 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 },
+          "aci_filing": { "currency": "USD", "unit": "per_bl", "min": 25, "max": 45, "typical": 35 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 40, "max": 95, "typical": 62 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 55, "max": 115, "typical": 80 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 95, "max": 195, "typical": 135 }
+        }
+      }
+    },
+    "MXZLO": {
+      "nameZh": "曼萨尼约港 (墨西哥进口目的港)",
+      "nameEn": "Manzanillo Mexico (MXZLO · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 230, "max": 360, "typical": 290 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 140, "max": 280, "typical": 195 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "USD", "unit": "per_container", "min": 290, "max": 445, "typical": 360 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 140, "max": 280, "typical": 195 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "USD", "unit": "per_cbm", "min": 38, "max": 90, "typical": 58 },
+          "dest_do_fee": { "currency": "USD", "unit": "per_bl", "min": 75, "max": 150, "typical": 105 },
+          "import_customs": { "currency": "USD", "unit": "per_bl", "min": 140, "max": 280, "typical": 195 }
+        }
+      }
+    },
+    "JPTYO": {
+      "nameZh": "东京港 (日本进口目的港)",
+      "nameEn": "Tokyo (JPTYO · Import)",
+      "role": "destination",
+      "benchmarks": {
+        "20GP": {
+          "dest_thc": { "currency": "JPY", "unit": "per_container", "min": 36000, "max": 52000, "typical": 44000 },
+          "dest_do_fee": { "currency": "JPY", "unit": "per_bl", "min": 6000, "max": 12000, "typical": 8500 },
+          "import_customs": { "currency": "JPY", "unit": "per_bl", "min": 11800, "max": 22000, "typical": 15000 },
+          "afr_filing": { "currency": "JPY", "unit": "per_bl", "min": 3500, "max": 5500, "typical": 4500 }
+        },
+        "40HQ": {
+          "dest_thc": { "currency": "JPY", "unit": "per_container", "min": 52000, "max": 76000, "typical": 63000 },
+          "dest_do_fee": { "currency": "JPY", "unit": "per_bl", "min": 6000, "max": 12000, "typical": 8500 },
+          "import_customs": { "currency": "JPY", "unit": "per_bl", "min": 11800, "max": 22000, "typical": 15000 },
+          "afr_filing": { "currency": "JPY", "unit": "per_bl", "min": 3500, "max": 5500, "typical": 4500 }
+        },
+        "LCL": {
+          "dest_cfs": { "currency": "JPY", "unit": "per_cbm", "min": 4500, "max": 9500, "typical": 6500 },
+          "dest_do_fee": { "currency": "JPY", "unit": "per_bl", "min": 6000, "max": 12000, "typical": 8500 },
+          "import_customs": { "currency": "JPY", "unit": "per_bl", "min": 11800, "max": 22000, "typical": 15000 }
+        }
+      }
     }
   }
 }

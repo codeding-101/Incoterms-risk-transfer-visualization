@@ -124,8 +124,8 @@ export const historicalPriceDriftRule: AuditRule = {
       )
       const isMainCarriage = normalized.entry?.stage === 'main_carriage'
       const thresholdPct = isMainCarriage
-        ? MAIN_CARRIAGE_DRIFT_THRESHOLD_PCT
-        : LOCAL_CHARGE_DRIFT_THRESHOLD_PCT
+        ? (ctx.ruleThresholds?.historicalMainDriftPct ?? MAIN_CARRIAGE_DRIFT_THRESHOLD_PCT)
+        : (ctx.ruleThresholds?.historicalLocalDriftPct ?? LOCAL_CHARGE_DRIFT_THRESHOLD_PCT)
       if (increasePct < thresholdPct) continue
 
       const excessUnitMinor = line.unitPriceMinor - medianPriorMinor

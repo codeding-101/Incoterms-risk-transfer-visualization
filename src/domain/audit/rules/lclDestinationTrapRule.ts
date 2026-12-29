@@ -144,8 +144,10 @@ export const lclDestinationTrapRule: AuditRule = {
       if (effectiveVol <= 0) return findings
 
       const totalDestMinor = destLocalLines.reduce((sum, l) => sum + l.billedSettlementMinor, 0)
+      const healthyUsdPerCbm =
+        ctx.ruleThresholds?.lclDestHealthyUsdPerCbm ?? HEALTHY_DEST_LCL_USD_PER_CBM
       const ceilingPerCbmMinor = convertUsdMinorToSettlement(
-        HEALTHY_DEST_LCL_USD_PER_CBM * 100,
+        healthyUsdPerCbm * 100,
         settlementCurrency,
         benchmarkFxRates,
       )

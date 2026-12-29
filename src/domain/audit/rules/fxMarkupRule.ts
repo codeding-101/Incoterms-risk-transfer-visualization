@@ -18,7 +18,14 @@ export const fxMarkupRule: AuditRule = {
   evaluate(ctx: AuditContext): AuditFinding[] {
     const findings: AuditFinding[] = []
     const { settlementCurrency, benchmarkFxRates } = ctx.shipment
-    const thresholdBps = ctx.shipment.fxMarkupThresholdBps ?? DEFAULT_FX_MARKUP_THRESHOLD_BPS
+    const thresholdBps =
+      ctx.shipment.fxMarkupThresholdBps ??
+      ctx.ruleThresholds?.fxMarkupThresholdBps ??
+      DEFAULT_FX_MARKUP_THRESHOLD_BPS
+    const severeBps = Math.max(
+      thresholdBps,
+      ctx.ruleThresholds?.fxSevereMarkupBps ?? SEVERE_FX_MARKUP_BPS,
+    )
 
     for (const line of ctx.lines) {
       if (line.billedOriginalMinor <= 0) continue
@@ -51,7 +58,7 @@ export const fxMarkupRule: AuditRule = {
         id: `R5_FX_${item.id}`,
         ruleId: this.id,
         category: 'fx',
-        severity: markupBps >= SEVERE_FX_MARKUP_BPS ? 'error' : 'warning',
+        severity: markupBps >= severeBps ? 'error' : 'warning',
         lineItemId: item.id,
         titleZh: `结算汇率暗扣 (+${markupPct}%)`,
         titleEn: `Excessive FX Markup (+${markupPct}%)`,

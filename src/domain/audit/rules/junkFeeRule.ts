@@ -118,11 +118,12 @@ export const junkFeeRule: AuditRule = {
         continue
       }
 
-      // 10c. Unrecognized high-value catch-all line (>= 15% of total invoice and >= $150 equiv)
+      // 10c. Unrecognized high-value catch-all line (>= configured % of total invoice and >= $150 equiv)
+      const minSharePct = ctx.ruleThresholds?.catchAllMinSharePct ?? 15
       if (
         totalInvoiceMinor > 0 &&
         line.billedSettlementMinor >= highValueFloorMinor &&
-        line.billedSettlementMinor * 100 >= totalInvoiceMinor * 15
+        line.billedSettlementMinor * 100 >= totalInvoiceMinor * minSharePct
       ) {
         const sharePct = Math.round((line.billedSettlementMinor / totalInvoiceMinor) * 100)
         findings.push({
